@@ -27,7 +27,9 @@ const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) 
 const res = await fetch('/__assets')
 const index = res.headers.get('content-type')?.startsWith('application/json') ? await res.json() : { error: 'models.html reads its index from the dev server: run npm start.' }
 if (index.error) { document.body.append(h('div', 'err', index.error)); throw new Error(index.error) }
-const ASSETS = index.assets.sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name))
+const KIND_NAMES = { npc: 'NPCs', tree: 'Nature - Trees', nature: 'Nature - Other', discarded: 'Discarded Props' }
+const kindName = (kind) => KIND_NAMES[kind] ?? kind.replace(/^./, (c) => c.toUpperCase()) + 's'
+const ASSETS = index.assets.sort((a, b) => kindName(a.kind).localeCompare(kindName(b.kind)) || a.name.localeCompare(b.name))
 const byId = new Map(ASSETS.map((a) => [a.id, a]))
 const BATCHES = index.batches
 
@@ -38,14 +40,33 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
 renderer.setClearColor(0x000000, 0)
 renderer.setScissorTest(true)
 
-function makeScene() {
+const GREEN = 0x3fae4a
+
+/** The ground a body stands on: a see-through sheet under a tree, whose roots run on below it, and gridlines under all else, a 1, 2 or 5 step apart. */
+function floorOf(a, { center, radius, reach, floor }) {
+  let ground
+  if (a.kind === 'tree') {
+    ground = new THREE.Mesh(new THREE.CircleGeometry(reach, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: GREEN, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }))
+    ground.name = 'sheet'
+  } else {
+    const ten = 10 ** Math.floor(Math.log10(radius / 2)), cell = [5, 2, 1].find((n) => n * ten <= radius / 2) * ten, cells = 2 * Math.ceil((1.2 * radius) / cell)
+    ground = new THREE.GridHelper(cells * cell, cells, GREEN, GREEN)
+    ground.name = 'grid'
+  }
+  ground.position.set(center.x, floor, center.z)
+  return ground
+}
+
+/** `body` lit, on its floor; `disposeFloor` frees what this added. */
+function makeScene(a, body) {
   const scene = new THREE.Scene()
   scene.add(new THREE.HemisphereLight(0xe4ecff, 0x5b4c3c, 1.8))
   const sun = new THREE.DirectionalLight(0xfff1dc, 2.2)
   sun.position.set(3, 5, 2)
-  scene.add(sun)
+  scene.add(sun, body.root, floorOf(a, body.frame))
   return scene
 }
+const disposeFloor = (scene) => { const { geometry, material } = scene.getObjectByName('sheet') ?? scene.getObjectByName('grid'); geometry.dispose(); material.dispose() }
 
 // Creatures and people face +X, all else +Z. An orbit is azimuth from the asset's front toward its right, elevation, a zoom on the framing
 // distance, and a pan in view heights.
@@ -89,7 +110,7 @@ const rosterKit = () => rosterLoad ??= loadRoster().then(({ roster, geo, anim, a
   }
 })
 
-const vatFrame = (body) => frameOf(new THREE.Box3(new THREE.Vector3(...body.bounds.min), new THREE.Vector3(...body.bounds.max)))
+const vatFrame = (body) => frameOf(new THREE.Box3(new THREE.Vector3(...body.bounds.min), new THREE.Vector3(...body.bounds.max)), 0)
 
 function vatBody(kit, key, clipName) {
   const body = kit.roster.forms[key], clip = body.clips[clipName], base = kit.geometry(key)
@@ -165,9 +186,10 @@ function glbBody(gltf, clipName) {
   return { root, tick: (t, dt) => mixer?.update(dt), frame: gltf.frame, stats: gltf.stats, dispose: () => mixer?.stopAllAction() }
 }
 
-function frameOf(box) {
-  const sphere = box.getBoundingSphere(new THREE.Sphere())
-  return { center: box.getCenter(new THREE.Vector3()), radius: sphere.radius }
+/** How a body in `box` is framed, the height of its `floor`, and how far from its middle the sheet under a tree reaches. */
+function frameOf(box, floor = box.min.y) {
+  const size = box.getSize(new THREE.Vector3())
+  return { center: box.getCenter(new THREE.Vector3()), radius: size.length() / 2, reach: 0.6 * Math.max(size.x, size.z, 0.5 * box.max.y), floor }
 }
 
 // The eggs shown side by side, by kind and seed.
@@ -203,7 +225,7 @@ async function natureBody(id, lod = 0, state = null) {
   const { root, mesh, box, tris, wire } = await natureMesh(id, lod, state)
   mesh.userData.wireMaterial = wire
   if (lod === 2) mesh.name = 'spin'
-  return { root, tick() {}, ...(lod === 2 && { face: facer(root, mesh) }), frame: frameOf(box), stats: `${tris.toLocaleString()} triangles · ${TEX_SIZE} px tiles of the shared texture array`, dispose: () => root.children.forEach((o) => o.geometry.dispose()) }
+  return { root, tick() {}, ...(lod === 2 && { face: facer(root, mesh) }), frame: frameOf(box, 0), stats: `${tris.toLocaleString()} triangles · ${TEX_SIZE} px tiles of the shared texture array`, dispose: () => root.children.forEach((o) => o.geometry.dispose()) }
 }
 
 /** The clips an asset can show, idle first, or a code-made one's variants; [] for a static mesh. */
@@ -303,7 +325,7 @@ async function cardOf(a, clip) {
   if (a.card === 'heading') return creatureCard(a)
   if (a.view.nature) {
     const { pixels, ext, size } = await natureCard(renderer, a.view.nature, clip)
-    return cardBody(flipRows(pixels, size), ext, frameOf((await natureMesh(a.view.nature)).box), false, 'far card, spun')
+    return cardBody(flipRows(pixels, size), ext, frameOf((await natureMesh(a.view.nature)).box, 0), false, 'far card, spun')
   }
   const frame = (await loadGlb(a.view.glb)).frame
   if (a.card === 'spun') return propCard(a, frame)
@@ -321,8 +343,7 @@ async function drawThumb(a) {
   const clips = await clipsOf(a)
   const body = await makeBody(a, clips[0] ?? null)
   body.tick(0.4, 0.4)
-  const scene = makeScene()
-  scene.add(body.root)
+  const scene = makeScene(a, body)
   const camera = new THREE.PerspectiveCamera(30, 1, 0.01, 100)
   aim(camera, body.frame, START_ORBIT, faceOf(a), 1)
   renderer.setRenderTarget(thumbTarget)
@@ -332,6 +353,7 @@ async function drawThumb(a) {
   renderer.readRenderTargetPixels(thumbTarget, 0, 0, THUMB_PX, THUMB_PX, px)
   renderer.setRenderTarget(null)
   body.dispose()
+  disposeFloor(scene)
   if (a.view.glb) forgetGlb(a.view.glb)
   // Bottom row first and premultiplied by the antialiased edge's coverage; a 2D canvas wants top row first and straight alpha.
   const img = new ImageData(THUMB_PX, THUMB_PX), row = THUMB_PX * 4
@@ -352,9 +374,6 @@ async function drawThumb(a) {
 
 // --- the grid -------------------------------------------------------------------
 
-const KIND_NAMES = { npc: 'NPCs', nature: 'Nature Props', discarded: 'Discarded Props' }
-const kindName = (kind) => KIND_NAMES[kind] ?? kind.replace(/^./, (c) => c.toUpperCase()) + 's'
-
 const tiles = new Map() // id -> tile element
 for (const a of ASSETS) {
   const tile = h('div', `tile qa-tile qa-${a.kind}`)
@@ -367,7 +386,7 @@ for (const a of ASSETS) {
   view.append(commentButton({ asset: a.id }, a.name))
   const cap = h('div', 'cap')
   cap.append(h('b', '', a.name), h('span', `stage stage-${a.stage}`, a.stage))
-  tile.append(view, cap, h('div', 'dim', [[kindName(a.kind), a.biome, a.plan, a.set].filter(Boolean).join(' / '), a.batch && `batch ${a.batch}`, a.tris && `${a.tris} tris`, a.texPx && `${a.texPx}px`].filter(Boolean).join(' · ')))
+  tile.append(view, cap, h('div', 'dim', [[kindName(a.kind), a.biome, a.plan].filter(Boolean).join(' / '), a.batch && `batch ${a.batch}`, a.tris && `${a.tris} tris`, a.texPx && `${a.texPx}px`].filter(Boolean).join(' · ')))
   tile.addEventListener('click', () => { location.hash = a.id })
   tiles.set(a.id, tile)
   $('#grid').append(tile)
@@ -406,7 +425,7 @@ async function pump() {
 
 const params = new URLSearchParams(location.search)
 const FILTERS = [...document.querySelectorAll('body > .bar select')]
-const LABEL = { kind: 'every type', biome: 'every biome', plan: 'every body plan', set: 'every set', stage: 'every stage', batch: 'every batch' }
+const LABEL = { kind: 'every type', biome: 'every biome', plan: 'every body plan', stage: 'every stage', batch: 'every batch' }
 for (const sel of FILTERS) {
   const key = sel.dataset.key
   sel.append(new Option(LABEL[key], ''))
@@ -418,9 +437,8 @@ for (const sel of FILTERS) {
     }
   } else {
     if (key === 'stage') sel.append(new Option('not shipped', '!shipped'))
-    // A creature's set is its evolution family, which the search box finds.
-    const from = key === 'set' ? ASSETS.filter((a) => a.kind !== 'creature' && a.kind !== 'npc') : ASSETS
-    sel.append(...[...new Set(from.map((a) => a[key]).filter(Boolean))].sort().map((v) => new Option(key === 'kind' ? kindName(v) : v, v)))
+    const named = key === 'kind' ? kindName : (v) => v
+    sel.append(...[...new Set(ASSETS.map((a) => a[key]).filter(Boolean))].sort((a, b) => named(a).localeCompare(named(b))).map((v) => new Option(named(v), v)))
   }
   sel.value = params.get(key) ?? ''
   sel.addEventListener('change', applyFilters)
@@ -467,16 +485,14 @@ const WIRE = new THREE.MeshBasicMaterial({ color: 0x000000, wireframe: true, tra
 
 // A view: one body in its own scene, drawn into `el`'s rectangle by `orbit`.
 function makeView(el, a, body, orbit) {
-  const scene = makeScene()
-  scene.add(body.root)
-  return { el, scene, body, orbit, face: faceOf(a), camera: new THREE.PerspectiveCamera(30, 1, 0.01, 100) }
+  return { el, scene: makeScene(a, body), body, orbit, face: faceOf(a), camera: new THREE.PerspectiveCamera(30, 1, 0.01, 100) }
 }
 
 // The triangles over a static mesh; a skinned or VAT body moves out from under a still overlay, so it gets none.
 function showWire(on) {
   for (const v of detailViews) {
     const meshes = []
-    v.body.root.traverse((o) => { if (o.isMesh && o.name !== 'ground') meshes.push(o) })
+    v.body.root.traverse((o) => { if (o.isMesh) meshes.push(o) })
     for (const o of meshes) {
       if (o.userData.wire) o.removeFromParent()
       else if (on && !o.isSkinnedMesh && !o.isInstancedMesh) { const w = new THREE.Mesh(o.geometry, o.userData.wireMaterial ?? WIRE); w.userData.wire = true; o.add(w) }
@@ -502,7 +518,7 @@ async function openDetail(id, keepScroll = false) {
   if (a.image) { const img = h('img'); img.src = a.image; head.append(img) }
   const text = h('div')
   const batch = BATCHES.find((b) => b.n === a.batch)
-  const facts = [kindName(a.kind), a.biome, a.plan, a.set, ...Object.entries(a.info).map(([k, v]) => `${k} ${v}`), `stage: ${a.stage}`, batch && `batch ${batch.n} (${batch.date})`, a.remeshed ? `remeshed ${a.remeshed}` : (a.view?.glb || a.view?.vat) && 'not remeshed yet'].filter(Boolean)
+  const facts = [kindName(a.kind), a.biome, a.plan, ...Object.entries(a.info).map(([k, v]) => `${k} ${v}`), `stage: ${a.stage}`, batch && `batch ${batch.n} (${batch.date})`, a.remeshed ? `remeshed ${a.remeshed}` : (a.view?.glb || a.view?.vat) && 'not remeshed yet'].filter(Boolean)
   const stats = h('p', 'stats qa-stats')
   text.append(h('h2', '', a.name), h('div', 'dim', `${a.id} -- ${facts.join(' / ')}`), stats)
   if (a.prompt) text.append(h('p', 'dim', a.prompt))
@@ -550,7 +566,7 @@ async function openDetail(id, keepScroll = false) {
 }
 
 function closeDetail(leave = true) {
-  for (const v of detailViews) v.body.dispose()
+  for (const v of detailViews) { v.body.dispose(); disposeFloor(v.scene) }
   detailViews = []
   $('.qa-head').replaceChildren()
   $('.qa-lods').replaceChildren()

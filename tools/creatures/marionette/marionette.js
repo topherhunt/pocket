@@ -152,22 +152,37 @@ class Studio {
     this.raw = new Uint8Array((px * SS) ** 2 * 4)
   }
 
-  /** Everything `build` photographs, once for each of the body's looks in turn: every look's block of pictures is laid out alike, so an instance picks its look by an offset. Returns the block's length. */
-  eachLook(skins, build) {
-    const first = this.layers.length
-    this.takes = []
+  #wear(skins, look) {
     this.mesh.material = skins ? this.skinned : this.plain
-    if (skins) { this.skins.uSkins.value = skins.texture; this.skins.uLayer.value = skins.looks[0].layer }
-    build()
-    const block = this.layers.length - first, takes = this.takes.slice()
-    for (const { layer } of skins?.looks.slice(1) ?? []) {
-      this.skins.uLayer.value = layer
-      for (const take of takes) this.shoot(...take)
-    }
-    return block
+    if (skins) { this.skins.uSkins.value = skins.texture; this.skins.uLayer.value = skins.looks[look].layer }
   }
 
-  /** One picture of `geometry` looking along -n with `up` upward, about origin `o`: pushes a layer, returns its rectangle [t0, t1, s0, s1] along up and right. */
+  /** What `build` photographs in the body's first look: returns `{ ...build(), first, block, skins, takes }`, its first picture, how many, and what `moreLooks` needs. */
+  firstLook(skins, build) {
+    const first = this.layers.length
+    this.takes = []
+    this.#wear(skins, 0)
+    return { ...build(), first, block: this.layers.length - first, skins, takes: this.takes }
+  }
+
+  /** The colours alone of `kind`'s other looks, each laid out as its first; called once every kind has its first, so the directions, which no look changes, fill a shorter array. */
+  moreLooks(kind) {
+    const { skins, takes, first } = kind
+    if (!(skins?.looks.length > 1)) return
+    kind.more = this.layers.length - first
+    for (let look = 1; look < skins.looks.length; look++) {
+      this.#wear(skins, look)
+      for (const [geometry, cam] of takes) this.#colour(geometry, cam)
+    }
+  }
+
+  #colour(geometry, cam) {
+    this.mesh.geometry = geometry
+    this.#photograph(this.rt, cam)
+    this.layers.push(this.#shrink())
+  }
+
+  /** One picture of `geometry` looking along -n with `up` upward, about origin `o`: pushes its colours and directions, returns its rectangle [t0, t1, s0, s1] along up and right. */
   shoot(geometry, o, n, up, rect = null) {
     const right = new THREE.Vector3().crossVectors(up, n)
     const P = geometry.attributes.position.array, idx = geometry.index.array, p = new THREE.Vector3()
@@ -189,9 +204,7 @@ class Studio {
     cam.matrixAutoUpdate = false
     cam.matrix.makeBasis(right, up, n).setPosition(cam.position)
     cam.updateMatrixWorld(true)
-    this.mesh.geometry = geometry
-    this.#photograph(this.rt, cam)
-    this.layers.push(this.#shrink())
+    this.#colour(geometry, cam)
     const worn = this.mesh.material
     this.mesh.material = this.facing
     this.#photograph(this.facingRt, cam)
@@ -204,7 +217,7 @@ class Studio {
     }
     this.mesh.material = worn
     this.bumps.push(bumps)
-    this.takes.push([geometry, o, n, up, rect])
+    this.takes.push([geometry, cam])
     return rect
   }
 
@@ -391,11 +404,12 @@ function buildAngled(studio, posed, body) {
 
 // ---- a set ------------------------------------------------------------------------------------------
 
-/** The set of every source's marionette (kind = its index) and angled card (kind = index + count), for `Marionettes`. A source is `{ body, rig, geometry, skins, posed() }`, `skins` null for a body coloured from `atlas`; without `angled` the cards and `posed` are left out. `pictures` counts the marionettes' alone. */
+/** The set of every source's marionette (kind = its index) and angled card (kind = index + count), for `Marionettes`. A source is `{ body, rig, geometry, skins, posed() }`, `skins` null for a body coloured from `atlas`; without `angled` the cards and `posed` are left out. `pictures` counts the marionettes' alone, every look. */
 export function buildSet(renderer, { sources, atlas, px = 64, flatRatio = 0.3, angled = true }) {
   const studio = new Studio(renderer, atlas, px)
-  const shootAll = (build) => sources.map((s) => { let kind; const block = studio.eachLook(s.skins, () => { kind = build(s) }); return { ...kind, block } })
-  const kinds = shootAll((s) => buildSpecies(studio, s, flatRatio)), pictures = studio.layers.length
+  const shootAll = (build) => sources.map((s) => studio.firstLook(s.skins, () => build(s)))
+  const kinds = shootAll((s) => buildSpecies(studio, s, flatRatio)), pictures = kinds.reduce((n, k) => n + k.block * (k.skins?.looks.length ?? 1), 0)
   if (angled) kinds.push(...shootAll((s) => buildAngled(studio, s.posed(), s.body)))
+  kinds.forEach((k) => studio.moreLooks(k))
   return { kinds, pictures, table: tableOf(kinds), ...studio.textures() }
 }

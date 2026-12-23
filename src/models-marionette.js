@@ -1,6 +1,6 @@
 // The marionettes of models.html: one creature or person at a time, built here and drawn as the game draws them all in one call (src/v2/render/marionettes.js).
 import * as THREE from 'three'
-import { Marionettes, QUADS, goneM, longestM, swapM } from './v2/render/marionettes.js'
+import { Marionettes, PERSON_GONE_M, QUADS, goneM, longestM, swapM } from './v2/render/marionettes.js'
 import { buildSet } from '../tools/creatures/marionette/marionette.js'
 import { loadPerson } from '../tools/creatures/marionette/people.js'
 
@@ -12,13 +12,13 @@ let rigLoad = null
 const rigs = () => rigLoad ??= fetch(new URL('../tools/creatures/marionette/rigs.json', import.meta.url)).then((r) => r.json())
 
 /** `{ clips, make( clip ) }`: its clips' names, idle first, and a view body of one, as models-main.js draws them. */
-function puppetOf(renderer, source, atlas, pose, fps) {
+function puppetOf(renderer, source, atlas, pose, fps, gone = goneM(longestM(source.body))) {
   const { body } = source
   const pool = new Marionettes(buildSet(renderer, { sources: [source], atlas, px: PX, angled: false }), { pose, max: 1 })
   const [kind] = pool.kinds, { geometry: quads, material } = pool.mesh
   const box = new THREE.Box3(new THREE.Vector3(...body.bounds.min), new THREE.Vector3(...body.bounds.max))
-  const frame = { center: box.getCenter(new THREE.Vector3()), radius: box.getBoundingSphere(new THREE.Sphere()).radius }
-  const stats = `marionette: ${kind.parts} parts on ${kind.rows.length} of the shared mesh's ${QUADS} quads · ${pool.pictures} pictures of ${PX}×${PX} · in the world from ${Math.round(swapM(longestM(body)))} m to ${Math.round(goneM(longestM(body)))} m`
+  const frame = { center: box.getCenter(new THREE.Vector3()), radius: box.getBoundingSphere(new THREE.Sphere()).radius, floor: 0 }
+  const stats = `marionette: ${kind.parts} parts on ${kind.rows.length} of the shared mesh's ${QUADS} quads · ${pool.pictures} pictures of ${PX}×${PX} · in the world from ${Math.round(swapM(longestM(body)))} m to ${Math.round(gone)} m`
   const make = (name) => {
     const clip = body.clips[name], g = new THREE.BufferGeometry().setIndex(quads.index)
     for (const n of ['position', 'normal']) g.setAttribute(n, quads.attributes[n])
@@ -53,5 +53,5 @@ export async function personMarionette(renderer, id) {
   data.set(texels)
   const pose = new THREE.DataTexture(data, POSE_W, height, THREE.RGBAFormat, THREE.HalfFloatType)
   pose.needsUpdate = true
-  return puppetOf(renderer, { ...person, skins: null }, asset.map, pose, FPS)
+  return puppetOf(renderer, { ...person, skins: null }, asset.map, pose, FPS, PERSON_GONE_M)
 }

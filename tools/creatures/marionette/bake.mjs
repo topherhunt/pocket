@@ -1,4 +1,4 @@
-// Ships the roster's marionettes to public/creatures/marionettes/ (design/pocket/wildlife/far-creatures.md "Shipping"): photographs every form in headless Chrome. Run it after export-rigs.mjs whenever the roster ships; scripts/check-marionettes.mjs fails until then.
+// Ships the marionettes of the roster and the peoples to public/creatures/marionettes/ (design/pocket/wildlife/far-creatures.md "Shipping"): photographs every form, and every people in every skin, in headless Chrome. Run it after export-rigs.mjs whenever the roster ships, and whenever a people's mesh, clips or skins do (scripts/skins/pack.mjs); scripts/check-marionettes.mjs fails until then.
 //   node tools/creatures/marionette/bake.mjs
 import { spawn, execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
@@ -31,13 +31,14 @@ try {
   })
   const save = async (file, ask) => { const path = join(out, file); writeFileSync(path, Buffer.from(await page.evaluate(ask), 'base64')); return path }
   await save('table.bin', 'window.__bake.table')
+  await save('poses.bin', 'window.__bake.poses')
   for (const name of ['colour', 'cover', 'bumps', 'glow']) {
     const png = await save(`${name}.png`, `window.__bake.sheet('${name}')`)
     execFileSync('cwebp', ['-quiet', ...(name === 'cover' || name === 'glow' ? ['-lossless', '-z', '9'] : ['-q', '90', '-m', '6', '-sharp_yuv']), png, '-o', join(out, `${name}.webp`)])
     rmSync(png)
   }
   writeFileSync(join(out, 'index.json'), JSON.stringify({ ...index, source: sourceHash() }))
-  const files = ['index.json', 'table.bin', 'colour.webp', 'cover.webp', 'bumps.webp', 'glow.webp']
+  const files = ['index.json', 'table.bin', 'poses.bin', 'colour.webp', 'cover.webp', 'bumps.webp', 'glow.webp']
   mkdirSync(SHIPPED, { recursive: true })
   for (const f of files) renameSync(join(out, f), join(SHIPPED, f))
   console.log(`${index.kinds.length} marionettes, ${index.pictures} pictures on ${index.layers} layers: ${files.map((f) => `${f} ${Math.round(statSync(join(SHIPPED, f)).size / 1024)} KB`).join(', ')}`)

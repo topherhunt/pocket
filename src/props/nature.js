@@ -14,11 +14,11 @@ import { ROCK_DEFAULTS, buildRock } from './rock.js'
 // The flora bank's species (public/flora/): Topher's verdict on each is its kind. A discarded one is kept only for its contours; none may be planted in the game he is building.
 const FLORA = {
   'palm-proc': ['discarded', 'tree', 'Palm'],
-  'joshua-proc': ['nature', 'tree', 'Joshua tree'],
+  'joshua-proc': ['tree', 'tree', 'Joshua tree'],
   'drowned-1': ['discarded', 'tree', 'Drowned tree'],
-  'candelabra-1': ['nature', 'tree', 'Candelabra cactus'],
-  'wellbarrel-1': ['nature', 'tree', 'Wellbarrel'],
-  'stonecup-1': ['nature', 'tree', 'Stonecup'],
+  'candelabra-1': ['tree', 'tree', 'Candelabra cactus'],
+  'wellbarrel-1': ['tree', 'tree', 'Wellbarrel'],
+  'stonecup-1': ['tree', 'tree', 'Stonecup'],
   'gulletwort-3': ['nature', 'plant', 'Gulletwort'],
   'snapjaw-1': ['nature', 'plant', 'Snapjaw'],
   'trumpetbloom-1': ['nature', 'plant', 'Trumpetbloom'],
@@ -104,7 +104,7 @@ const CODED = [
 ]
 
 const RAGGED_FILES = ['facade', 'forest', 'highland', 'index', 'jungle', 'kit', 'limb', 'moss', 'parts', 'pine-ragged-facade', 'pine-scots-facade', 'snow', 'swamp', 'zip'].map((f) => `src/props/ragged/${f}.js`)
-const RAGGED = RAGGED_TREES.map((t) => ({ id: t.id, kind: t.discarded ? 'discarded' : 'nature', stage: picked(t.id).length ? 'picked' : 'candidate', set: 'tree', biome: t.biome, name: t.name, files: RAGGED_FILES, build: t.build, tiers: t.tiers, note: t.note, card: true }))
+const RAGGED = RAGGED_TREES.map((t) => ({ id: t.id, kind: t.discarded ? 'discarded' : 'tree', stage: picked(t.id).length ? 'picked' : 'candidate', set: 'tree', biome: t.biome, name: t.name, files: RAGGED_FILES, build: t.build, tiers: t.tiers, note: t.note, card: true }))
 
 const BUILT = new Map([...CODED, ...RAGGED].map((t) => [t.id, t]))
 

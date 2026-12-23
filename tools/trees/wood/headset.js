@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { Input } from '/src/input.js'
 import { setHeadEye } from '/src/head-eye.js'
 import { setPropClock } from '/src/material.js'
+import { sharedCardsFor } from '/src/game/world/card-pool.js'
 import { createStage } from '/src/game/world/stage.js'
 import { Trees, loadTreeArt, photographTrees } from '/src/game/world/trees.js'
 import { swapDistance } from '/src/game/world/tree-swap.js'
@@ -18,7 +19,6 @@ const BIOMES = Object.keys(BIOME_TREES)
 const SPACING = { desert: 24, canyon: 16, forest: 6.5, jungle: 14, snow: 6.5, swamp: 9, coast: 12 }
 const FLOOR = { desert: 0xb99a63, canyon: 0xa8704a, forest: 0x55692f, jungle: 0x47602c, snow: 0xd9dee6, swamp: 0x4d5233, coast: 0xc7b483 }
 const REACHES = [[1, 'swap as planned'], [0.63, 'swap at 0.63x'], [1.25, 'swap at 1.25x'], [0, 'cards only']]
-const SIZES = [512, 256, 128]
 /** The speed test's ways of drawing one wood: swap distance multiplier and clumps. */
 const HOWS = { cards: [0, true], near: [0.63, true], game: [1, true], far: [1.25, true], single: [1, false], mesh: [Infinity, false] }
 
@@ -34,21 +34,14 @@ const ground = new THREE.Mesh(new THREE.RingGeometry(0, 900, 48, 60).rotateX(-Ma
 stage.lighting.patch(ground.material, { mode: 'vertex', cacheKey: 'wood-floor' })
 scene.add(ground)
 
-const art = await loadTreeArt(), pools = new Map()
-/** The trees with their card pictures `size` px a side; one pool is in the scene at a time. */
-function treesAt(size) {
-  if (!pools.has(size)) {
-    const photos = photographTrees(renderer, art, { size })
-    stage.lighting.patch(photos.cards.material, { mode: 'vertex', cacheKey: 'game-tree-card' })
-    pools.set(size, new Trees(art, photos, MAX, { lighting: stage.lighting }))
-  }
-  return pools.get(size)
-}
+const art = await loadTreeArt(), cards = sharedCardsFor(scene)
+stage.lighting.patch(cards.material, { mode: 'vertex', cacheKey: 'game-tree-card' })
+const trees = new Trees(art, photographTrees(renderer, art, cards), MAX, { lighting: stage.lighting })
+scene.add(trees.group)
 
 const pick = (name, list, fallback) => { const v = params.get(name) ?? fallback; if (!list.map(String).includes(String(v))) throw new Error(`?${name} is one of ${list.join(', ')}, not ${v}`); return list.findIndex((x) => String(x) === String(v)) }
-const S = { biome: pick('biome', BIOMES, 'forest'), view: pick('view', ['wood', 'lineup'], 'wood'), reach: 0, clumps: params.get('clumps') !== '0', size: pick('px', SIZES, 512) }
+const S = { biome: pick('biome', BIOMES, 'forest'), view: pick('view', ['wood', 'lineup'], 'wood'), reach: 0, clumps: params.get('clumps') !== '0' }
 if (params.has('reach')) S.reach = pick('reach', REACHES.map((r) => r[0]), 1)
-let trees = null
 
 const unit = (a, b, s) => hash2(a, b, s) / 4294967296
 function woodOf(biome) {
@@ -75,12 +68,7 @@ function lineupOf(biome) {
 }
 
 function replant() {
-  const next = treesAt(SIZES[S.size]), biome = BIOMES[S.biome]
-  if (trees !== next) {
-    if (trees) { trees.group.removeFromParent(); trees.photos.cards.group.removeFromParent() }
-    trees = next
-    scene.add(trees.group, trees.photos.cards.group)
-  }
+  const biome = BIOMES[S.biome]
   ground.material.color.set(FLOOR[biome])
   const list = S.view === 1 ? lineupOf(biome) : woodOf(biome)
   trees.plant(list)
@@ -103,7 +91,7 @@ function start() {
   if (S.view === 1) { S.view = 0; replant() }
   battery = new Battery('wood', Object.keys(HOWS).map((how) => ({ how, n: trees.trees.length })), {
     userAgent: navigator.userAgent, xr: renderer.xr.isPresenting, refreshHz: session?.frameRate ?? null, fbScale: fbscale, foveation: renderer.xr.getFoveation() ?? null,
-    pxPerDeg: +pxPerDeg().toFixed(2), biome: BIOMES[S.biome], trees: trees.trees.length, cardPx: SIZES[S.size],
+    pxPerDeg: +pxPerDeg().toFixed(2), biome: BIOMES[S.biome], trees: trees.trees.length, maxLayers: cards.deviceLayers,
   })
 }
 async function finish(aborted) {
@@ -128,11 +116,10 @@ const act = {
   view: () => { S.view = 1 - S.view; rig.position.set(0, 0, 0); replant() },
   reach: () => { S.reach = (S.reach + 1) % REACHES.length },
   clumps: () => { S.clumps = !S.clumps },
-  size: () => { S.size = (S.size + 1) % SIZES.length; replant() },
   hour: () => { stage.clock.skip(2) },
 }
-const KEYS = { t: 'test', n: 'biome', v: 'view', c: 'reach', u: 'clumps', p: 'size', h: 'hour' }
-const BUTTONS = [['right', 'PRIMARY', 'biome'], ['right', 'SECONDARY', 'view'], ['left', 'PRIMARY', 'reach'], ['left', 'SECONDARY', 'clumps'], ['left', 'GRIP', 'size'], ['right', 'GRIP', 'hour']]
+const KEYS = { t: 'test', n: 'biome', v: 'view', c: 'reach', u: 'clumps', h: 'hour' }
+const BUTTONS = [['right', 'PRIMARY', 'biome'], ['right', 'SECONDARY', 'view'], ['left', 'PRIMARY', 'reach'], ['left', 'SECONDARY', 'clumps'], ['right', 'GRIP', 'hour']]
 const keys = {}
 addEventListener('keydown', (e) => { const k = e.key.toLowerCase(); keys[k] = true; if (KEYS[k] && !e.repeat && (!battery || k === 't')) act[KEYS[k]]() })
 addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false })
@@ -179,11 +166,11 @@ renderer.setAnimationLoop(() => {
     [trees.reach, trees.clumping] = how ? HOWS[how] : S.view === 1 ? [1, false] : [REACHES[S.reach][0], S.clumps]
     trees.update(at)
   }
-  const { meshes, cards, clumps } = trees.stats
+  const { meshes, cards: alone, clumps } = trees.stats
   if (battery) hud.show(`HOLD STILL  ${battery.at + 1} of ${battery.steps.length}`, '#ffd48f')
   else if (note && now < note.until) hud.show(note.text, note.color)
-  else hud.show(S.view === 1 ? `${BIOMES[S.biome]}: mesh, card  ${SIZES[S.size]} px` : `${BIOMES[S.biome]}  ${REACHES[S.reach][1]}`, '#cfe3ff')
-  statusEl.textContent = note && now < note.until ? note.text : `${BIOMES[S.biome]}, ${REACHES[S.reach][1]}, clumps ${S.clumps ? 'on' : 'off'}, ${SIZES[S.size]} px cards: ${meshes} meshes, ${cards} cards, ${clumps} clumps, ${renderer.info.render.calls} draws`
+  else hud.show(S.view === 1 ? `${BIOMES[S.biome]}: mesh, card` : `${BIOMES[S.biome]}  ${REACHES[S.reach][1]}`, '#cfe3ff')
+  statusEl.textContent = note && now < note.until ? note.text : `${BIOMES[S.biome]}, ${REACHES[S.reach][1]}, clumps ${S.clumps ? 'on' : 'off'}: ${meshes} meshes, ${alone} cards, ${clumps} clumps, ${renderer.info.render.calls} draws`
   const t1 = performance.now()
   renderer.render(scene, camera)
   const t2 = performance.now()
@@ -194,4 +181,4 @@ renderer.setAnimationLoop(() => {
   if (battery.done) finish(false)
 })
 const show = (biome) => { S.biome = BIOMES.indexOf(biome); replant() }
-window.__wood = { S, act, show, biomes: BIOME_TREES, renderer, scene, rig, camera, stage, art, get trees() { return trees }, get battery() { return battery } }
+window.__wood = { S, act, show, biomes: BIOME_TREES, renderer, scene, rig, camera, stage, art, trees, get battery() { return battery } }

@@ -5,7 +5,7 @@ const pad = (v, n) => String(v).padStart(n)
 export function reportWood(t) {
   const c = t.context, mean = (rows, f) => rows.reduce((s, r) => s + r[f], 0) / rows.length
   console.log(`${t.startedAt}  WOOD  git ${t.git.commit}${t.git.dirtyFiles ? ` +${t.git.dirtyFiles} dirty` : ''}  ${t.seconds}s${t.aborted ? '  STOPPED EARLY' : ''}`)
-  console.log(`xr ${c.xr}  ${c.refreshHz ?? '?'} Hz  fb ${c.fbScale}  fov ${c.foveation}  ${c.pxPerDeg} px/degree  ${c.biome} wood of ${c.trees} trees, cards ${c.cardPx} px`)
+  console.log(`xr ${c.xr}  ${c.refreshHz ?? '?'} Hz  fb ${c.fbScale}  fov ${c.foveation}  ${c.pxPerDeg} px/degree  ${c.biome} wood of ${c.trees} trees  the card pool can hold ${c.maxLayers} pictures here`)
   if (!c.xr) console.log('NOT A HEADSET RUN: its speeds mean nothing')
   console.log('\nms is the frame, late the share of frames that missed the display\'s rate, cpu the page\'s own work (js + render); calls and tris are both eyes')
   console.log('drawn            ms r1    r2   late     js   rend  calls      tris')

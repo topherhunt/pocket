@@ -841,6 +841,14 @@ export class BakedPuppet {
     if (!this.done) active.add(this)
   }
 
+  /** Tier 0 alone, `share` of its pixels kept, by a caller that runs the dissolve on its own clock: call after each step(). */
+  hold(share) {
+    this.to = 0
+    this.from = -1
+    this.fade = share
+    active.add(this)
+  }
+
   get feet() {
     if (!this.vat.feet) throw new Error('BakedPuppet: this body has no legs named -- re-ship it')
     return this.vat.feet

@@ -20,3 +20,4 @@ for (const mesh of ['human-male-a', 'human-female-a']) {
   writeFileSync(`${OUT}/${mesh}.json`, `${JSON.stringify({ tile: TILE, cols: COLS, looks: worn }, null, 1)}\n`)
   console.log(`${sheet}: ${worn.length} skins, ${(statSync(sheet).size / 1024).toFixed(0)} KB`)
 }
+console.log('Next: node tools/creatures/marionette/bake.mjs, which photographs every skin for how people look from afar')

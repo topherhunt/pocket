@@ -16,18 +16,21 @@ const ACROSS = 8 // species side by side in the table, so that no roster makes i
 export const longestM = ({ bounds: { min, max } }) => Math.max(...max.map((v, i) => v - min[i]))
 /** Where a being drawn `size` metres long, growth included, stops being its mesh, in metres (far-creatures.md "Where it shows"). */
 export const swapM = (size) => Math.min(60, 8 + 12 * size)
-/** Where it vanishes. */
+/** Where a creature vanishes; a person does at PERSON_GONE_M, whatever their size. */
 export const goneM = (size) => 3 * swapM(size)
+export const PERSON_GONE_M = 70
 /** Seconds a swap, an appearance or a vanishing takes to dither through. */
 const DISSOLVE_S = 0.35
 /** Coming nearer, a being changes at this share of the distance it changed at going away, so that one standing on a line does not flicker. */
 const RETURN = 0.9
+/** A move this long in one update is a teleport, which cuts where a step would dissolve. */
+export const CUT_M = 10
 export const GONE = 0, FAR = 1, MESH = 2
 
-/** What a being `d` metres off is drawn as, being `was` until now. */
-export function rungAt(d, size, was) {
+/** What a being `d` metres off is drawn as, being `was` until now, when it vanishes at `gone`. */
+export function rungAt(d, size, was, gone = goneM(size)) {
   if (d < swapM(size) * (was === MESH ? 1 : RETURN)) return MESH
-  return d <= goneM(size) * (was === GONE ? RETURN : 1) ? FAR : GONE
+  return d <= gone * (was === GONE ? RETURN : 1) ? FAR : GONE
 }
 /** Put being `b` on `rung` with no dissolve. */
 export const settle = (b, rung) => { b.from = b.to = rung; b.p = 1 }
@@ -71,10 +74,10 @@ const VERT = /* glsl */ `
   uniform highp sampler2D uTable;
   attribute vec4 aInstA;
   attribute vec4 aInstB; // the clip it is leaving: first texel, frames, frame position, and how much of it is left
-  attribute vec3 aKind; // the species, the first picture of the look it wears, and its dissolve
+  attribute vec3 aKind; // the species, how far its look's colours lie past its first look's, and its dissolve
   flat varying float vPropFade;
   varying vec2 vMUv;
-  flat varying float vMPic;
+  flat varying vec2 vMPic;
   flat varying vec3 vMUp;
   flat varying vec3 vMOut;
   flat varying vec4 vMGlow;
@@ -104,7 +107,7 @@ const BODY = /* glsl */ `
   vec3 mFront = vec3( 0.0 );
   vec3 mP = vec3( 0.0 );
   vPropFade = aKind.z;
-  vMUv = vec2( 0.0 ); vMPic = 0.0; vMUp = vec3( 0.0 ); vMOut = vec3( 0.0 ); vMGlow = vec4( 0.0 );
+  vMUv = vec2( 0.0 ); vMPic = vec2( 0.0 ); vMUp = vec3( 0.0 ); vMOut = vec3( 0.0 ); vMGlow = vec4( 0.0 );
   vec4 m0 = mRow( 0 ), m1 = mRow( 1 ), m2 = mRow( 2 ), m7 = mRow( 7 );
   vec2 c = position.xy; // 0..1 across and along
   if ( m2.w > 0.5 ) {
@@ -159,7 +162,7 @@ const BODY = /* glsl */ `
     mFront = mP + normalize( eye - mP ) * m7.z;
     vec2 sz = vec2( r.w - r.z, r.y - r.x );
     vMUv = 0.5 + ( c - 0.5 ) * sz / max( sz.x, sz.y );
-    vMPic = m7.x + view + aKind.y;
+    vMPic = m7.x + view + vec2( aKind.y, 0.0 );
     vMGlow = mRow( 8 );
   }
 `
@@ -170,20 +173,20 @@ const FRAG = /* glsl */ `
   uniform highp sampler2DArray uBumps;
   uniform float uGlowTime;
   varying vec2 vMUv;
-  flat varying float vMPic;
+  flat varying vec2 vMPic; // its colours, and its directions, which every look of a species shares
   flat varying vec3 vMUp;
   flat varying vec3 vMOut;
   flat varying vec4 vMGlow; // colour, and 1 where it burns steady
-  vec4 mPicture( highp sampler2DArray pics, float lod ) {
+  vec4 mPicture( highp sampler2DArray pics, float pic, float lod ) {
     float width = float( textureSize( pics, 0 ).x / ${TILES} );
     lod = clamp( lod + log2( width ), 0.0, log2( width ) );
     float inset = 0.5 * exp2( ceil( lod ) ) / width;
-    vec2 tile = vec2( mod( vMPic, ${TILES}.0 ), mod( floor( vMPic / ${TILES}.0 ), ${TILES}.0 ) );
-    return textureLod( pics, vec3( ( tile + clamp( vMUv, inset, 1.0 - inset ) ) / ${TILES}.0, floor( vMPic / ${TILES * TILES}.0 ) ), lod );
+    vec2 tile = vec2( mod( pic, ${TILES}.0 ), mod( floor( pic / ${TILES}.0 ), ${TILES}.0 ) );
+    return textureLod( pics, vec3( ( tile + clamp( vMUv, inset, 1.0 - inset ) ) / ${TILES}.0, floor( pic / ${TILES * TILES}.0 ) ), lod );
   }
 `
 
-/** Every species of `set`, one InstancedMesh. A set is `{ kinds, pictures, table, pics, bumps }`: `kinds[k].block` the pictures one look of kind k takes, `pictures` how many there are, `table` from `tableOf`, `pics` and `bumps` arrays of TILES x TILES pictures a layer, the bumps' alpha the share of each texel that glows. */
+/** Every species of `set`, one InstancedMesh. A set is `{ kinds, pictures, table, pics, bumps }`: `pictures` how many there are, `kinds[k].block` the pictures one look of kind k takes and, when it has more looks than one, `kinds[k].more` how far past its first look's the second's start, `table` from `tableOf`, `pics` and `bumps` arrays of TILES x TILES pictures a layer, the bumps' alpha the share of each texel that glows. */
 export class Marionettes {
   constructor({ kinds, pictures, table, pics, bumps }, { pose, max }) {
     this.kinds = kinds
@@ -205,8 +208,8 @@ export class Marionettes {
         .replace('#include <project_vertex>', '#include <project_vertex>\nvec4 mF = projectionMatrix * modelViewMatrix * instanceMatrix * vec4( mFront, 1.0 );\ngl_Position.z = mF.z / mF.w * gl_Position.w;')
       s.fragmentShader = dissolves(s.fragmentShader)
         .replace('#include <common>', `#include <common>\n${FRAG}`)
-        .replace('#include <map_fragment>', 'vec2 mDx = dFdx( vMUv ), mDy = dFdy( vMUv );\nfloat mLod = 0.5 * log2( max( max( dot( mDx, mDx ), dot( mDy, mDy ) ), 1e-12 ) );\ndiffuseColor *= mPicture( uPics, mLod );')
-        .replace('#include <normal_fragment_begin>', 'vec4 mB = mPicture( uBumps, mLod );\nmB.xyz = mB.xyz * 2.0 - 1.0;\nvec3 normal = normalize( cross( vMUp, vMOut ) * mB.x + vMUp * mB.y + vMOut * mB.z );\nvec3 nonPerturbedNormal = normal;')
+        .replace('#include <map_fragment>', 'vec2 mDx = dFdx( vMUv ), mDy = dFdy( vMUv );\nfloat mLod = 0.5 * log2( max( max( dot( mDx, mDx ), dot( mDy, mDy ) ), 1e-12 ) );\ndiffuseColor *= mPicture( uPics, vMPic.x, mLod );')
+        .replace('#include <normal_fragment_begin>', 'vec4 mB = mPicture( uBumps, vMPic.y, mLod );\nmB.xyz = mB.xyz * 2.0 - 1.0;\nvec3 normal = normalize( cross( vMUp, vMOut ) * mB.x + vMUp * mB.y + vMOut * mB.z );\nvec3 nonPerturbedNormal = normal;')
         .replace('#include <emissivemap_fragment>', 'float mFlick = vMGlow.w > 0.5 ? 1.0 : 0.7 + 0.18 * sin( uGlowTime * 9.0 + vMUv.y * 20.0 ) + 0.12 * sin( uGlowTime * 23.0 + vMUv.x * 15.0 );\ntotalEmissiveRadiance += vMGlow.rgb * mB.a * mFlick;')
     }
     material.customProgramCacheKey = () => 'marionettes'
@@ -228,7 +231,8 @@ export class Marionettes {
     this.a.setXYZW(i, clip.start, clip.frames, clip.at, clip.joints)
     if (left > 0) this.b.setXYZW(i, from.start, from.frames, from.at, left)
     else this.b.setXYZW(i, 0, 1, 0, 0)
-    this.k.setXYZ(i, kind, look * this.kinds[kind].block, fade)
+    const { block, more } = this.kinds[kind]
+    this.k.setXYZ(i, kind, look === 0 ? 0 : more + (look - 1) * block, fade)
     if (tint) this.mesh.instanceColor.setXYZ(i, tint.r, tint.g, tint.b)
     else this.mesh.instanceColor.setXYZ(i, 1, 1, 1)
   }
@@ -283,33 +287,35 @@ async function readSheet(url, { width, layers, across }, out, take) {
   image.close()
 }
 
-/** The shipped set without its pictures, which is all a headless gate needs: `index` index.json, `rows` table.bin's buffer. `kindOf` is form key to kind. */
-export function setOf(index, rows) {
+/** The shipped set without its pictures, which is all a headless gate needs: `index` index.json, `rows` table.bin's buffer, `poses` poses.bin's. `kindOf` is form key, or people's mesh, to kind. `people` is each people's mesh to its `{ joints, sizeM, longestM, color, regions, clips, looks }`, the clips' starts counted from the first texel of `poses`. */
+export function setOf(index, rows, poses) {
   const table = new Float32Array(rows), n = COLS * 4
   let at = 0
-  const kinds = index.kinds.map(({ quads }) => ({ block: 0, rows: Array.from({ length: quads }, () => table.subarray(at, (at += n))) }))
+  const kinds = index.kinds.map(({ quads, block, more }) => ({ block, more, rows: Array.from({ length: quads }, () => table.subarray(at, (at += n))) }))
   if (at !== table.length) throw new Error(`marionettes: table.bin holds ${table.length / n} rows, the index ${at / n}`)
-  return { kinds, pictures: index.pictures, table: tableOf(kinds), kindOf: new Map(index.kinds.map(({ id }, k) => [id, k])) }
+  if (poses.byteLength !== index.poses * 8) throw new Error(`marionettes: poses.bin holds ${poses.byteLength / 8} texels, the index ${index.poses}`)
+  const people = new Map(index.kinds.filter((k) => k.person).map(({ id, person }) => [id, person]))
+  return { kinds, pictures: index.pictures, table: tableOf(kinds), kindOf: new Map(index.kinds.map(({ id }, k) => [id, k])), people, poses: new Uint16Array(poses) }
 }
 
-/** The roster's set as bake.mjs shipped it. Colour, cover and glow lie in opaque sheets of their own: a canvas loses the colour under a clear texel. */
+/** The set of every creature and person as bake.mjs shipped it. Colour, cover and glow lie in opaque sheets of their own: a canvas loses the colour under a clear texel. */
 export async function loadMarionettes(base = '/creatures/marionettes/') {
   const get = async (f, as) => {
     const r = await fetch(base + f)
     if (!r.ok) throw new Error(`marionettes: ${f} ${r.status}`)
     return r[as]()
   }
-  const [index, rows] = await Promise.all([get('index.json', 'json'), get('table.bin', 'arrayBuffer')])
-  const { px, layers, across } = index, wide = px * TILES, low = wide / BUMP
-  const pics = new Uint8Array(layers * wide * wide * 4), bumps = new Uint8Array(layers * low * low * 4)
+  const [index, rows, poses] = await Promise.all([get('index.json', 'json'), get('table.bin', 'arrayBuffer'), get('poses.bin', 'arrayBuffer')])
+  const { px, layers, bumpLayers, across } = index, wide = px * TILES, low = wide / BUMP
+  const pics = new Uint8Array(layers * wide * wide * 4), bumps = new Uint8Array(bumpLayers * low * low * 4)
   const colour = (from, out, at, i) => { out[at] = from[i]; out[at + 1] = from[i + 1]; out[at + 2] = from[i + 2] }
   await Promise.all([
     readSheet(`${base}colour.webp`, { width: wide, layers, across }, pics, colour),
     readSheet(`${base}cover.webp`, { width: wide, layers, across }, pics, (from, out, at, i) => { out[at + 3] = from[i] }),
-    readSheet(`${base}bumps.webp`, { width: low, layers, across }, bumps, colour),
-    readSheet(`${base}glow.webp`, { width: low, layers, across }, bumps, (from, out, at, i) => { out[at + 3] = from[i] }),
+    readSheet(`${base}bumps.webp`, { width: low, layers: bumpLayers, across }, bumps, colour),
+    readSheet(`${base}glow.webp`, { width: low, layers: bumpLayers, across }, bumps, (from, out, at, i) => { out[at + 3] = from[i] }),
   ])
-  const set = { ...setOf(index, rows), pics: layersOf(pics, wide, THREE.SRGBColorSpace), bumps: layersOf(bumps, low, THREE.NoColorSpace) }
+  const set = { ...setOf(index, rows, poses), pics: layersOf(pics, wide, THREE.SRGBColorSpace), bumps: layersOf(bumps, low, THREE.NoColorSpace) }
   // Fifty megabytes the graphics card has its own copy of.
   for (const t of [set.pics, set.bumps]) t.onUpdate = () => { t.image.data = null; t.onUpdate = null }
   return set

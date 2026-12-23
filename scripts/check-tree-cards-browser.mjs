@@ -69,7 +69,7 @@ try {
   children.push(chrome)
   const page = await Page.attach(CDP_PORT, chrome), js = (f) => page.evaluate(`(${f})()`)
   await page.send('Emulation.setDeviceMetricsOverride', { width: 560, height: 480, deviceScaleFactor: 1, mobile: false })
-  await page.send('Page.navigate', { url: `${BASE}/tools/trees/wood/headset.html?px=256` })
+  await page.send('Page.navigate', { url: `${BASE}/tools/trees/wood/headset.html` })
   if (!(await waitFor(() => js('() => window.__shot === true').catch(() => false), 90000))) throw new Error('the wood page did not come up')
   const ratios = await js(brightness)
   for (const [id, r] of Object.entries(ratios)) id.endsWith('-white') ? console.log(`       ${id}: card ${r.toFixed(2)}x its mesh, the snow it shows more of`) : check(Math.abs(r - 1) <= OFF, `${id}: its card is as bright as its mesh`, `${r.toFixed(3)}x`)

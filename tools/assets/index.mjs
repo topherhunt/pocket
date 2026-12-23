@@ -43,7 +43,7 @@ const titleCase = (id) => id.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCa
 
 export const THUMBS = 'tmp/asset-thumbs'
 // Raise it when models-main.js draws its stills differently: every key changes, so every still is drawn again.
-const THUMB_REV = 1
+const THUMB_REV = 2
 
 /** Local YYYY-MM-DD. */
 const day = (ms) => new Date(ms).toLocaleDateString('sv')
@@ -94,7 +94,7 @@ export function saveThumb(root, id, key, webp) {
 }
 
 /** Every asset as { id, kind, name, set, biome, plan, stage, view, image, prompt, info, batch, tris, texPx, remeshed, thumb, thumbKey, bytes, dense, card, marionette }.
- * `kind` is creature, npc, building, prop, item (what a player picks up or uses), nature, or discarded (a plant Topher turned down, kept for its contours); a `stage` of 'picked' is a tree he chose for a biome, 'candidate' one that awaits his pick or lost it.
+ * `kind` is creature, npc, building, prop, item (what a player picks up or uses), tree, nature (every other natural thing), or discarded (a plant Topher turned down, kept for its contours); a `stage` of 'picked' is a tree he chose for a biome, 'candidate' one that awaits his pick or lost it.
  * `view` is null, { vat: rosterKey }, { glb: url }, { code: id } (CODE_MADE) or { nature: id } (nature.js), `tris` and `texPx` its triangles and map width; `remeshed` the day the current adaptive
  * build made it, or null where it never has; `thumb` the URL of its current still or null; `bytes` a GLB's size with its textures;
  * `dense` the URL of the generation the adaptive build reduced; `card` its baked still card ('spun', 'heading', 'front'); `marionette` whether it has one, as every moving being the game keeps does; a meshed

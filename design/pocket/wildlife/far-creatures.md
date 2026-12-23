@@ -1,16 +1,16 @@
 # Far creatures that move
 
-**Every being that moves, creature or person of any people, is a marionette past its mesh, all the way out to where it vanishes, with no still card** (Topher, 2026-12-22). In the game this holds for every creature: wild ones, guardians, patrols, trainers' and her own ([renderer.md](renderer.md) "Drawing"). People are still to come: a person is a mesh to 70 m and then nothing at all (`SHOW_M`, `src/game/world/people.js`). models.html shows the marionette of every form and person beside its LOD0 (`src/models-marionette.js`). It has not been measured on a Quest 2 ("The headset test"). Topher's complaint about the still cards: you are often in the wilds with creatures all round you, and a deer that glides over the ground with still legs, or never shows its face when it turns to you, breaks the sense that it is real. Objects and plants keep their cards, which are convincing.
+**Every being that moves, creature or person of any people, is a marionette past its mesh, all the way out to where it vanishes, with no still card** (Topher, 2026-12-22). In the game this holds for every creature: wild ones, guardians, patrols, trainers' and her own ([renderer.md](renderer.md) "Drawing"), and for every NPC, human or not (`src/game/world/people.js`). The one exception is another player in co-op, whose body follows their real head and hands, not a clip: a mesh to 120 m (`PEER_DRAW_M`, `src/v2/render/avatar.js`). models.html shows the marionette of every form and person beside its LOD0 (`src/models-marionette.js`). None of it has been measured on a Quest 2 ("The headset test"). Topher's complaint about the still cards: you are often in the wilds with creatures all round you, and a deer that glides over the ground with still legs, or never shows its face when it turns to you, breaks the sense that it is real. Objects and plants keep their cards, which are convincing.
 
 ## Where it shows
 
-**The rule, for creatures and people alike** (Topher, 2026-12-23): a being is its mesh to 8 m + 12 x its size, at most 60 m, then a marionette to three times that distance, then nothing. Size is the longest dimension as drawn, with level growth and any other scale in it. The game and the trial pages share it (`swapM`, `goneM`, `longestM` in `src/v2/render/marionettes.js`). Pixel heights are estimates for the Quest 2:
+**The rule** (Topher, 2026-12-23): a being is its mesh to 8 m + 12 x its size, at most 60 m, then a marionette, then nothing: past three times that distance for a creature, past 70 m for a person of any people (`PERSON_GONE_M`). Size is the longest dimension as drawn, with level growth and any other scale in it. The game and the trial pages share it (`swapM`, `goneM`, `longestM` in `src/v2/render/marionettes.js`). Pixel heights are estimates for the Quest 2:
 
 | Size | Swaps at | Vanishes at |
 |---|---|---|
 | 0.3 m | 12 m, 22 px | 35 m, 7 px |
 | 1.1 m, the roster's median | 21 m, 45 px | 64 m, 15 px |
-| 1.8 m, a person | 30 m, 52 px | 89 m, 17 px |
+| 1.8 m, a person | 30 m, 52 px | 70 m, 22 px |
 | 4.2 m, the largest at level 1 | 58 m, 62 px | 175 m, 21 px |
 | 10.4 m, the largest at level 100 in an uncleared zone | 60 m, 149 px | 180 m, 50 px |
 
@@ -53,11 +53,11 @@ One InstancedMesh whose geometry is 32 loose, identical quads. An instance is on
 
 **It plays the real clips.** Every roster creature's animation is already in one shared pose texture (`anim.bin`), and the marionette reads the same texels as the mesh, so it is in step with it at the swap with no second animation set.
 
-**Cost.** One more draw. At the 320-creature limit, 320 x 32 quads is 20,480 triangles, spare ones included. Pictures are the real cost: over the trial's ten, a species averages 15 parts and 65 pictures (four per turning part, two per sheet, ten per head, two more per torso or body segment), and all 149 forms come to 9,492. At 32 px that is about 52 MB on the GPU uncompressed with mips, and 13 MB more for the pictures of surface directions ("Light"); the download is 4.8 MB as WebP. Compressed on the GPU at 8 bits a texel (ASTC 4x4) it would be about 16 MB in all. Pictures are packed 64 to a layer, 149 layers, since WebGL2 promises only 256, and the CPU copy is freed after upload. Square tiles waste about 38% outside each part's rectangle, which tight packing would recover. 32 px is enough: at the swap the median part spans 11 to 21 pixels, and only the jelly's are mostly larger than 32. Frame cost on the Quest 2 is not measured ("The headset test").
+**Cost.** One more draw. At the 320-creature limit, 320 x 32 quads is 20,480 triangles, spare ones included. Pictures are the real cost: over the trial's ten, a species averages 15 parts and 65 pictures (four per turning part, two per sheet, ten per head, two more per torso or body segment), and all 149 forms come to 9,492. The peoples in all their looks bring the set to 14,712. At 32 px that is about 80 MB on the GPU uncompressed with mips, and 14 MB more for the pictures of surface directions ("Light"); the download is 9.5 MB, 3 MB of it the people's poses. Compressed on the GPU at 8 bits a texel (ASTC 4x4) the pictures would be about 23 MB in all. Pictures are packed 64 to a layer, 230 layers of the 256 WebGL2 promises, and the CPU copy is freed after upload. **Room is left for about 1,670 pictures**: some 26 more creatures or 34 more human skins. Past that the set needs a second array. Square tiles waste about 38% outside each part's rectangle, which tight packing would recover. 32 px is enough: at the swap the median part spans 11 to 21 pixels, and only the jelly's are mostly larger than 32. Frame cost on the Quest 2 is not measured ("The headset test").
 
-**People** go in the same pool and the same draw. Their clips are sampled into the creatures' pose format, and their shared skeleton gives one list of parts: torso, head, two pieces an arm and a leg, and two more for a tail or each tentacle. **A look costs pictures:** every outfit is photographed again, in the same layout, and an instance adds its look's offset. A human's look is 48 pictures, so all 60 wardrobe skins come to 2,880: about 16 MB uncompressed at 32 px, 4 MB as ASTC. The nonhuman peoples take 48 to 80 a look, and the game rolls each one's colours individually, so the bake will photograph a few looks of each and a far person wears the nearest.
+**People** go in the same pool and the same draw. Their clips, all 27 of them, are sampled into the creatures' pose format at the roster's 12 frames a second (`poses.bin`), and their shared skeleton gives one list of parts: torso, head, two pieces an arm and a leg, and two more for a tail or each tentacle. **A look costs pictures:** every skin is photographed again, in the same layout, and an instance adds its look's offset. A human's look is 48 pictures, and all 60 wardrobe skins are in. The nonhuman peoples take 48 to 80 a look, and the game rolls each one's colours individually, so six looks of each are photographed: a far person wears the nearest (`lookGap`, each region counting by how much of the body it covers), tinted to the average colour of their own (`lookTint`). A person is a mesh only while one of the pool's puppets is free, and a marionette otherwise.
 
-**Light.** A far being must be as bright as its mesh in the same light (Topher, 2026-12-22). So each picture has a second one, half its width, of the mesh's surface directions, and the quad is lit by those: one more texture fetch a pixel. Directions are stored again for every look, though they are the same for all of a body's looks; the people's bake should store them once. Mean brightness against the mesh, 50 px tall, over 6 headings and 6 suns:
+**Light.** A far being must be as bright as its mesh in the same light (Topher, 2026-12-22). So each picture has a second one, half its width, of the mesh's surface directions, and the quad is lit by those: one more texture fetch a pixel. Directions are stored once for each body, since all its looks share them. Mean brightness against the mesh, 50 px tall, over 6 headings and 6 suns:
 
 | who, seen from | page's sun | range over the 6 suns | the existing still card, page's sun |
 |---|---|---|---|
@@ -74,7 +74,7 @@ These are averages: single bodies stray further, the bonewardens (80 to 93% from
 
 ## Shipping
 
-`node tools/creatures/marionette/bake.mjs` makes the roster's set, `public/creatures/marionettes/`, in about 40 s: it needs no art, only the shipped roster and `rigs.json`. It gives each triangle of the LOD0 to a part by its strongest joint, then photographs each part alone. Run it after anything that changes the roster, the rigs or `marionette.js`; `scripts/check-marionettes.mjs` fails on a set made from anything else.
+`node tools/creatures/marionette/bake.mjs` makes the whole set, `public/creatures/marionettes/`, in about a minute: every roster form, and every people's mesh in every skin of its wardrobe (`public/creatures/skins/`). It needs no new art, only what already ships and `rigs.json`. It gives each triangle of the LOD0 to a part by its strongest joint, then photographs each part alone. Run it after anything that changes the roster, the rigs, a people's mesh, an NPC skin (after `scripts/skins/pack.mjs`), `marionette.js` or `people.js`; `scripts/check-marionettes.mjs` fails on a set made from anything else, and on a people or a skin without its marionette. A new people also needs its name in `PEOPLE` in `tools/creatures/marionette/people.js`.
 
 ## Angled cards (fallback)
 
@@ -101,13 +101,13 @@ Topher, 2026-12-22, on seeing it: "extremely impressive", "if it's performant on
 
 ## The headset test
 
-Built, not yet run on a Quest. It answers: does it hold the frame rate, is 32 px sharp enough, how many pixels tall a creature really is at the swap, and does the change of picture as one turns show, to one eye or both.
+Built, not yet run on a Quest. It waits until the whole game is polished and nominally ready to deliver, as every headset test does (Topher, 2026-12-23). It answers: does it hold the frame rate, is 32 px sharp enough, how many pixels tall a creature really is at the swap, and does the change of picture as one turns show, to one eye or both.
 
 1. `npm start`, headset on USB, `adb reverse tcp:6271 tcp:6271`, then `http://localhost:6271/tools/creatures/marionette/headset.html` in Quest Browser. The page lists the buttons.
 2. **Look:** the creatures in pairs, mesh left and stand-in right, each at its own swap distance; A steps through 32 px, 64 px, the still card and the mesh, and the right stick brings them closer. B goes on to the people, then the meadow. The strip shows the real pixel height.
 3. **Measure:** pull the trigger, look straight ahead and hold still for 90 seconds. It draws marionettes, still cards and meshes at 160 beings (the game's limit for creatures), 640 and 1,280, creatures and people mixed, forward and then in reverse. The big crowds are there because a cost that fits inside a frame does not show.
 4. `node scripts/trace-report.mjs` prints the result.
 
-**It passes** if 160 marionettes hold the display's rate with frame time to spare, which 640 holding it would show, and 32 px looks as good as 64 beside the mesh. The scene is nearly empty, so the cost inside the real game is measured there too.
+**It passes** if 160 marionettes hold the display's rate with frame time to spare, which 640 holding it would show, and 32 px looks as good as 64 beside the mesh. The scene is nearly empty, so the cost inside the real game is measured there too, three ways: marionettes, still cards, and nothing drawn ([../roadmap.md](../roadmap.md) "Performance testing").
 
-Still to do whatever it says: every people in every look, baked and drawn in the game, and a sheet to review the 149 creatures on. A body that comes out badly has its parts fixed, not a still card.
+Still to do whatever it says: a sheet to review the 149 creatures on. A body that comes out badly has its parts fixed, not a still card.

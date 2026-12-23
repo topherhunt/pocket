@@ -2,19 +2,21 @@
 import * as THREE from 'three'
 import { cloneBones } from '/src/v2/render/puppet.js'
 import { varyFlat } from '/src/v2/render/baked-puppet.js'
-import { HUMAN_MESH, LAYERS, loadPeopleMesh, loadWardrobe, nativeLook } from '/src/v2/render/humans.js'
+import { HUMAN_MESH, LAYERS, loadPeopleMesh, loadWardrobe, lookGap, nativeLook } from '/src/v2/render/humans.js'
 
 export const PEOPLE = {
   'human-male-a': 'Human man', 'human-female-a': 'Human woman', 'leafkin-female-a': 'Leafkin', 'windsworn-male-a': 'Windsworn', 'mirefolk-male-a': 'Mirefolk man', 'mirefolk-female-a': 'Mirefolk woman',
   'bonewardens-male-a': 'Bonewarden man', 'bonewardens-female-a': 'Bonewarden woman', 'rememberers-female-e': 'Rememberer',
 }
-/** The skins the page photographs, by name; the wardrobes hold 30 each. */
+/** The skins the trial page photographs, by name; the bake takes the whole wardrobe. */
 const OUTFITS = {
   'human-male-a': ['m-farmer', 'm-hermit', 'm-enchanter'],
   'human-female-a': ['f-herbalist', 'f-innkeeper', 'f-enchanter'],
 }
 const BIOMES = ['snow', 'jungle', 'desert']
-const NATIVE_LOOKS = 1 // the trial keeps one picture a layer, and an array holds 2,048
+const NATIVE_LOOKS = 6 // of each nonhuman mesh: a far person wears the nearest of them
+const ROLLS = 256 // people they are picked from
+/** The trial page's clips, under the names a creature's have. */
 const CLIPS = { idle: 'idle', walk: 'walk', run: 'run', attack: 'threaten', sleep: 'lie-idle', sit: 'sit-idle', talk: 'talk-gesture' }
 const LOOK_PX = 512
 
@@ -44,7 +46,7 @@ function bakeClips(asset, k, fps, base, names) {
   const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3()
   const texels = [], clips = {}
   for (const [name, from] of Object.entries(names)) {
-    const clip = asset.clips.find((c) => c.name === from), loop = name !== 'attack', dur = clip.duration
+    const clip = asset.clips.find((c) => c.name === from), loop = !/^attack$|-(in|out)$/.test(name), dur = clip.duration
     const frames = loop ? Math.max(2, Math.round(dur * fps)) : Math.floor(dur * fps) + 1
     mixer.stopAllAction()
     const action = mixer.clipAction(clip).play()
@@ -82,32 +84,45 @@ function geometryOf(asset, k) {
   return g
 }
 
+/** The looks that stand for a nonhuman people: of ROLLS rolled ones, those that between them leave every other the least far from one. */
+function nativeLooks(id, vary) {
+  const rolls = Array.from({ length: ROLLS }, (_, i) => nativeLook(id.includes('-male-') ? 'male' : 'female', vary, i * 7919 + 3, null))
+  const near = rolls.map(() => Infinity), picked = []
+  while (picked.length < NATIVE_LOOKS) {
+    const left = rolls.map((l) => rolls.reduce((sum, o, i) => sum + Math.min(near[i], lookGap(l, o, vary.texels)), 0))
+    const best = rolls[left.indexOf(Math.min(...left))]
+    rolls.forEach((o, i) => { near[i] = Math.min(near[i], lookGap(best, o, vary.texels)) })
+    picked.push(best)
+  }
+  return picked.map(({ skin, hair, cloth, accent, layer }) => ({ skin, hair, cloth, accent, layer }))
+}
+
 /** A nonhuman people's recoloured skins, each flattened to a whole texture: the game mixes the four colours in the mesh's shader, and a photograph needs only the result. */
-function flattenLooks(renderer, asset, id) {
+function flattenLooks(renderer, asset, looks) {
   const { material, wear } = varyFlat(asset.map, asset.vary), linear = (hex) => new THREE.Color().setHex(hex, THREE.SRGBColorSpace)
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material), scene = new THREE.Scene().add(quad), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 2)
   cam.position.z = 1
-  const rt = new THREE.WebGLRenderTarget(LOOK_PX, LOOK_PX, { colorSpace: THREE.SRGBColorSpace }), size = LOOK_PX * LOOK_PX * 4, data = new Uint8Array(size * NATIVE_LOOKS)
-  for (let i = 0; i < NATIVE_LOOKS; i++) {
-    const look = nativeLook(id.includes('-male-') ? 'male' : 'female', asset.vary, i * 7919 + 3, null)
+  const rt = new THREE.WebGLRenderTarget(LOOK_PX, LOOK_PX, { colorSpace: THREE.SRGBColorSpace }), size = LOOK_PX * LOOK_PX * 4, data = new Uint8Array(size * looks.length)
+  looks.forEach((look, i) => {
     wear({ skin: linear(look.skin), hair: linear(look.hair), cloth: linear(look.cloth), accent: linear(look.accent), layer: look.layer === null ? 0 : LAYERS.indexOf(look.layer) + 1 })
     renderer.setRenderTarget(rt)
     renderer.render(scene, cam)
     renderer.readRenderTargetPixels(rt, 0, 0, LOOK_PX, LOOK_PX, data.subarray(i * size, (i + 1) * size))
-  }
+  })
   renderer.setRenderTarget(null)
   rt.dispose()
-  const texture = new THREE.DataArrayTexture(data, LOOK_PX, LOOK_PX, NATIVE_LOOKS)
+  const texture = new THREE.DataArrayTexture(data, LOOK_PX, LOOK_PX, looks.length)
   texture.colorSpace = THREE.SRGBColorSpace
   texture.minFilter = THREE.LinearMipmapLinearFilter
   texture.magFilter = THREE.LinearFilter
   texture.generateMipmaps = true
   texture.needsUpdate = true
-  return { texture, looks: Array.from({ length: NATIVE_LOOKS }, (_, i) => ({ layer: i, name: `look ${i + 1}` })) }
+  return { texture, looks: looks.map((look, i) => ({ layer: i, name: `look ${i + 1}`, look })) }
 }
 
-async function humanLooks(id) {
+async function humanLooks(id, all) {
   const { texture, looks } = await loadWardrobe(id)
+  if (all) return { texture, looks: looks.map(({ name }, layer) => ({ layer, name })) }
   const names = [...OUTFITS[id], ...BIOMES.map((b) => looks.find((l) => l.set === b).name)]
   return { texture, looks: names.map((name) => {
     const layer = looks.findIndex((l) => l.name === name)
@@ -130,13 +145,14 @@ export async function loadPerson(id, { fps, base = 0, names = null }) {
   return { asset, person: { id, geometry, rig: { joints, parts: partsFor(joined) }, body }, texels }
 }
 
-/** Every people: `{ people: [{ id, body, geometry, rig, skins: { texture, looks } }], texels }`, `texels` the poses to append to the roster's at texel `base`. */
-export async function loadPeople(renderer, { fps, base }) {
+/** Every people: `{ people: [{ id, body, geometry, rig, color, skins: { texture, looks } }], texels }`, `texels` the poses to append to the roster's at texel `base`. With `all`, as the game ships them, every clip and every look; else the trial page's few, which its pictures at 64 have room for. */
+export async function loadPeople(renderer, { fps, base = 0, all = false }) {
   const texels = [], people = []
   for (const id of Object.keys(PEOPLE)) {
-    const { asset, person, texels: poses } = await loadPerson(id, { fps, base: base + texels.length / 4, names: CLIPS })
+    const { asset, person, texels: poses } = await loadPerson(id, { fps, base: base + texels.length / 4, names: all ? null : CLIPS })
     for (const v of poses) texels.push(v)
-    people.push({ ...person, skins: Object.values(HUMAN_MESH).includes(id) ? await humanLooks(id) : flattenLooks(renderer, asset, id) })
+    const human = Object.values(HUMAN_MESH).includes(id)
+    people.push({ ...person, color: asset.vary.color, regions: asset.vary.texels, skins: human ? await humanLooks(id, all) : flattenLooks(renderer, asset, nativeLooks(id, asset.vary).slice(0, all ? NATIVE_LOOKS : 1)) })
   }
   return { people, texels }
 }

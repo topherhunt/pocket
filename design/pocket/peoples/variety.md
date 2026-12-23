@@ -28,7 +28,7 @@ Per-instance data is packed to stay inside 16 vertex attributes: `aVaryA/B/C` ho
 
 ## One draw per mesh
 
-A baked puppet batches by its settled `plain` material. Townsfolk and town residents share one plain per mesh (`human-male-a`, `human-female-a`), so all of them are one InstancedMesh whatever their role; the settlement folk do the same per nonhuman mesh. `lookFor` throws if one plain is worn by two skeletons. The mesh is the adaptive LOD0 (2000 triangles), then a far card (design/05-rendering.md "What the runtime draws").
+A baked puppet batches by its settled `plain` material. Townsfolk and town residents share one plain per mesh (`human-male-a`, `human-female-a`), so all of them are one InstancedMesh whatever their role; the settlement folk do the same per nonhuman mesh. `lookFor` throws if one plain is worn by two skeletons. The mesh is the adaptive LOD0 (2000 triangles), then a marionette (design/05-rendering.md "What the runtime draws").
 
 ## Open points
 

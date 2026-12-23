@@ -31,12 +31,12 @@ For combat: before you are near a wild creature or a trainer, nothing tells you 
 
 ## Far creatures that move
 
-Past its mesh a creature in the game is a marionette: camera-facing body parts, every species in one draw call. A person past its mesh is not drawn at all yet, and is to join them. The design is in [wildlife/far-creatures.md](wildlife/far-creatures.md).
+Past its mesh a creature or person in the game is a marionette: camera-facing body parts, every species and people in one draw call. The design is in [wildlife/far-creatures.md](wildlife/far-creatures.md).
 
 - [x] **The trial:** ten very different creatures and all nine people, humans in several outfits, on a bench page (`tools/creatures/marionette/index.html`), as mesh, marionette, still card and an eight-angle card at headset pixel size. Topher is delighted with the marionette. models.html shows it for every form and person.
 - [x] **Creatures, in the game:** all 149 forms baked, swapping, appearing and vanishing at the distances in far-creatures.md "Where it shows", each change dithered.
-- [ ] **The headset test:** "Performance testing" below.
-- [ ] **People:** the bake of every people in every look, then the same in the game.
+- [x] **People, in the game:** all nine meshes baked, humans in all 60 skins, on the same swap rule and gone at 70 m.
+- [ ] **The headset test:** "Performance testing" below, once the whole game is ready for it.
 - [ ] **A sheet to review** the 149 creatures' marionettes on.
 - [ ] **Hand over closer in?** See whether meshes can, to save draws.
 
@@ -91,13 +91,13 @@ Soon after the terrain is locked (00-requirements.md "Leafy and needly trees are
 
 - [x] **Topher picks the trees of each biome** (00-requirements.md "The trees of each biome"; `BIOME_TREES` in `src/props/nature.js`).
 - [x] **Give each pick its far card**, and forest and snow their clump cards ([flora/ragged-trees.md](flora/ragged-trees.md) "What the game draws").
-- [ ] **Look at the test wood in the headset** (`tools/trees/wood/headset.html`, ready to run): the sizes, the swap and the pictures' sharpness. Its speed test is under Performance testing.
-- [ ] **Plant them in the real terrain** once Topher says it is ready (v19), in place of the stand-ins, with the approved plants: the plantain palm on shores, the cactuses and the Joshua tree in the desert and canyon. The older client at `/` still plants the discarded species (`src/game/world/foliage-art.js`).
+- [ ] **Look at the test wood in the headset** (`tools/trees/wood/headset.html`, ready to run): the sizes, the swap, and whether 128 px pictures are sharp enough. Its speed test is under Performance testing.
+- [ ] **Plant them in the real terrain** once Topher says it is ready (v19) and its towns and roads are placed, which trees must keep clear of ([27-placing-content.md](27-placing-content.md)), in place of the stand-ins, with the approved plants: the plantain palm on shores, the cactuses and the Joshua tree in the desert and canyon. The older client at `/` still plants the discarded species (`src/game/world/foliage-art.js`).
 - [ ] **Fill the jobs the discarded plants had**, or drop them: see "Verdicts" in [flora/species.md](flora/species.md).
 
 ## The game content placer
 
-What puts the finished pieces on the ground once v17's terrain is ready, by rule and by script, so that a new bake places them all again. It works by sector: 10 of them, each with about an equal share of the six biomes. How the world itself works is to be revisited and mapped again first (00-requirements.md "The world is to be reassessed").
+What puts the finished pieces on the ground once the terrain is ready, by rule and by script, so that a new bake places them all again. **The order to build it in, what to place, and what of the older planners is worth keeping: [27-placing-content.md](27-placing-content.md)**, a proposal Topher is thinking through. It works by sector: 10 of them, each with about an equal share of the six biomes. How the world itself works is to be revisited and mapped again first (00-requirements.md "The world is to be reassessed").
 
 - [ ] **The town planner**, likely a part of the content placer, whose structure is not planned yet (00-requirements.md "Towns feel lived in"). It lays a town's props so the town feels full, lush and varied, not only round its centre: houses have yards, some fenced partly or all round, with things in the backyards; the handler's pen, the woodcutter's pile, gates, boats and the shore row; signposts at the exits; crops in the garden beds and fish on the racks. Today the game lays only a kit's market ring and doorstep clutter (`src/game/world/town-props.js`), so yard and edge pieces (the loom, drying slab, singing stone, blizzard horn and the forest's yard pieces) stand in the market ring for now. It waits until every biome has a rich vocabulary of props.
 
@@ -250,12 +250,15 @@ Much of this can be checked by machine once the game runs on v17: a gate that co
 
 ## Performance testing
 
-On the Quest 2, once Topher is ready to test in VR. The goal is 80 to 90 fps at full resolution.
+On the Quest 2. **None of the headset tests on this page happens until the full game is polished and nominally ready to deliver** (Topher, 2026-12-23): until then they are prepared, never the next step. The goal is 80 to 90 fps at full resolution.
 
-**What do marionettes cost against one still card per creature, when you overlook a meadow with a hundred creatures roaming?** ([wildlife/far-creatures.md](wildlife/far-creatures.md) "The headset test")
+**Are marionettes reasonably performant, when you overlook a meadow with a hundred creatures roaming?** Would still cards be substantially cheaper, or drawing nothing at all? ([wildlife/far-creatures.md](wildlife/far-creatures.md) "The headset test")
 
 - [ ] **On the test page** (`tools/creatures/marionette/headset.html`, ready to run): marionettes, still cards and real meshes at 160, 640 and 1,280 creatures in a nearly empty scene, and whether 32 px pictures are sharp enough.
-- [ ] **In the real game:** stand over a meadow with about a hundred creatures roaming, terrain, plants and all, and measure the same view with marionettes and with the far creatures hidden. Record frame time, missed frames and draw calls for each; the gap is what the far creatures cost. This one decides whether marionettes stay.
+- [ ] **In the real game:** stand over a meadow with about a hundred creatures roaming, terrain, plants and all, and measure the same view three ways, in turn and then in reverse. Record frame time, missed frames, CPU time by phase and draw calls for each. This one decides whether marionettes stay.
+  - **Marionettes**, as shipped.
+  - **Baked still cards** in their place, from the shared card pool, at the same distances. The gap is what moving limbs cost. To build: each form's and look's card, and a switch.
+  - **Nothing drawn past the mesh.** The gap is what drawing far creatures costs at all. Hide only the draw (`far.mesh.visible`, set after `end()`, which turns it back on each frame): every far creature must still decide, move, be posed and have its instance written, or the test also skips that CPU work and makes marionettes look dearer than they are. Hiding does skip uploading the instances to the GPU, which is part of drawing them. CPU time by phase should come out equal to the first run's; if not, the run is void. What the CPU work itself costs is a separate question, under Instruments.
 - [ ] **Only if marionettes prove too slow:** try fewer quads than 32 each ([wildlife/far-creatures.md](wildlife/far-creatures.md) "How many quads"). If they are fast enough, 32 stays.
 
 **What do the trees cost, and would a middle tier save anything?** ([flora/ragged-trees.md](flora/ragged-trees.md) "The test wood")

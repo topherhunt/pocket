@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { FAR, GONE, MESH, Marionettes, fading, longestM, rungAt, sendFirst, settle, share, stepRung } from './marionettes.js'
+import { CUT_M, FAR, GONE, MESH, Marionettes, fading, longestM, rungAt, sendFirst, settle, share, stepRung } from './marionettes.js'
 import { levelScale } from '../../pocket/stats.js'
 import { glowKey, glowShader, glowTime } from '../../creature-glow.js'
 import { easeAir, flyOnly, hoverM } from '../../pocket/posture.js'
@@ -12,7 +12,7 @@ export const DRAW = {
   blendS: 0.2, // seconds to cross-fade between clips
 }
 
-const CUT_M = 10 // she moved this far in one update: a teleport, which cuts where a step would dissolve
+export const FAR_GUESTS = 64 // people the shared marionettes have room for beside `max` creatures
 const AIR_FLY_M = 0.4
 const FLOWN = new Set(['idle', 'walk', 'run', 'alert', 'graze'])
 
@@ -162,9 +162,13 @@ export class WildCreatures {
 
     this.geo = geo
     this.atlas = atlas
-    const { width, height, texels } = roster.anim
+    if (!marionettes) throw new Error('WildCreatures: needs the marionettes its far creatures are drawn from')
+    // The peoples' poses follow the roster's, so one texture poses everyone the marionettes draw.
+    const { width, texels } = roster.anim, height = Math.ceil((texels + marionettes.poses.length / 4) / width)
     const poseData = new Uint16Array(width * height * 4)
     poseData.set(new Uint16Array(anim, 0, texels * 4))
+    poseData.set(marionettes.poses, texels * 4)
+    this.people = new Map([...marionettes.people].map(([id, p]) => [id, { ...p, kind: marionettes.kindOf.get(id), clips: Object.fromEntries(Object.entries(p.clips).map(([name, c]) => [name, { ...c, start: c.start + texels }])) }]))
     const pose = new THREE.DataTexture(poseData, width, height, THREE.RGBAFormat, THREE.HalfFloatType)
     pose.minFilter = pose.magFilter = THREE.NearestFilter
     pose.needsUpdate = true
@@ -176,10 +180,10 @@ export class WildCreatures {
     this.mesh = new THREE.Group()
     this.mesh.name = 'wild-creatures'
     this.pools = new Map()
-    if (!marionettes) throw new Error('WildCreatures: needs the marionettes its far creatures are drawn from')
     this.kindOf = marionettes.kindOf
     for (const key of Object.keys(this.bodies)) if (!this.kindOf.has(key)) throw new Error(`WildCreatures: no marionette of ${key}; run tools/creatures/marionette/bake.mjs`)
-    this.far = new Marionettes(marionettes, { pose, max })
+    this.far = new Marionettes(marionettes, { pose, max: max + FAR_GUESTS })
+    this.guests = []
     this.live = new Map() // actor id -> { from, to, p (marionettes.js stepRung), anim, animAt, prev, prevAt, xfAt, stamp }
     this.you = null // where she was at the last update
     this.pseudo = new Map() // extras' actors by id
@@ -192,6 +196,8 @@ export class WildCreatures {
   }
 
   get creatures() { return this.world.creatures }
+  /** `draw(far)` puts up to FAR_GUESTS others, the people, into the shared marionettes each update. */
+  joinFar(draw) { this.guests.push(draw) }
   /** `cb(event)` for the roster's creatures and for patrols that engage her (id `lp:...`, one-member pack; they return to their round on their own, so freeze, release and remove skip them). */
   onEncounter(cb) {
     this.world.onEncounter(cb)
@@ -342,7 +348,8 @@ export class WildCreatures {
     const cands = []
     const lists = this.solo ? [this.actors.values()] : [this.world.creatures, this.pseudo.values(), this.actors.values()]
     for (const list of lists) for (const c of list) {
-      const d = Math.hypot(c.x - you.x, c.z - you.z)
+      // Her height counts too: she flies.
+      const d = Math.hypot(c.x - you.x, c.z - you.z, camera ? c.y - camera.matrixWorld.elements[13] : 0)
       const body = this.bodies[c.key], size = this.sizes.get(c.key) * (c.scale === undefined ? 1 : c.scale)
       const inView = !camera || _f.intersectsSphere(_ball.set(_p.set(c.x, c.y + size * 0.5, c.z), size * 0.8 + 1))
       let e = this.live.get(c.id)
@@ -361,6 +368,8 @@ export class WildCreatures {
     this.far.begin()
     for (const pool of this.pools.values()) pool.n = 0
     for (const { c, body, e } of cands) this.#place(c, body, e, now)
+    this.stats.marionettes = this.far.n
+    if (!this.solo) for (const draw of this.guests) draw(this.far)
     this.far.end()
     let meshes = 0
     for (const pool of this.pools.values()) {
@@ -371,7 +380,6 @@ export class WildCreatures {
     }
     this.stats.drawn = cands.length
     this.stats.meshes = meshes
-    this.stats.marionettes = this.far.n
   }
 
   #clipOf(c, body, name, since, now) {

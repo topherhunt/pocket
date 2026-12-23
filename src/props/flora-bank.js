@@ -1,7 +1,7 @@
 import THREE from '../three-instance.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { mulberry32 } from '../sim/mathx.js'
-import { FLORA_LAYERS, TEX_SIZE } from '../textures.js'
+import { FLORA_LAYERS } from '../textures.js'
 import { bakeImpostor, impostorCardExtents } from './impostor.js'
 import { turnLimbs } from './ragged/limb.js'
 import { CARD_EXPOSURE } from './tree-bank.js'
@@ -58,9 +58,9 @@ export function floraCard(species) {
   return { kind: 'spun', canopy: true, cx: 0, cy: ext.height / 2 - ext.sink, hw: ext.width / 2, hh: ext.height / 2 }
 }
 
-/** Each species photographed into its `floraCard` frame, lit the way the tree cards are, after the flora layers have reached `texArray`: per species `{ id, pixels }`, `size` px square, top row first. A species' `gain` (1 if left out) brightens its photograph, alone and in a clump. */
-export function bakeFloraCards(renderer, texArray, bank, size = TEX_SIZE) {
-  return bank.map((s) => ({ id: s.id, pixels: bakeImpostor(renderer, s.geometry, texArray, null, { ...frameOf(s), vertexColors: true, exposure: CARD_EXPOSURE * (s.gain ?? 1), size }).pixels }))
+/** Each species photographed into its `floraCard` frame, lit the way the tree cards are, after the flora layers have reached `texArray`: per species `{ id, pixels }`, top row first. A species' `gain` (1 if left out) brightens its photograph, alone and in a clump. */
+export function bakeFloraCards(renderer, texArray, bank) {
+  return bank.map((s) => ({ id: s.id, pixels: bakeImpostor(renderer, s.geometry, texArray, null, { ...frameOf(s), vertexColors: true, exposure: CARD_EXPOSURE * (s.gain ?? 1) }).pixels }))
 }
 
 // A clump card is props/tree-clump.js's idea for one biome class: `count` of its stems, drawn by weight,
@@ -111,15 +111,15 @@ function composeClump({ id, count, spacing, members }, seed) {
   return geometry
 }
 
-/** Each clump photographed into its floraClumpCard frame: per clump `{ id, pixels }`, `size` px square. Throws if a composition outgrows the frame. */
-export function bakeFloraClumps(renderer, texArray, clumps, size = TEX_SIZE) {
+/** Each clump photographed into its floraClumpCard frame: per clump `{ id, pixels }`. Throws if a composition outgrows the frame. */
+export function bakeFloraClumps(renderer, texArray, clumps) {
   return clumps.map((c, i) => {
     const frame = clumpFrame(c)
     const geometry = composeClump(c, CLUMP_SEED + i)
     geometry.computeBoundingBox()
     const bb = geometry.boundingBox
     if (Math.max(-bb.min.x, bb.max.x) * 2 > frame.width || bb.max.y > frame.height) throw new Error(`bakeFloraClumps: ${c.id} clump outgrows its ${frame.width.toFixed(1)} x ${frame.height.toFixed(1)} frame`)
-    const pixels = bakeImpostor(renderer, geometry, texArray, null, { ...frame, vertexColors: true, exposure: CARD_EXPOSURE, size }).pixels
+    const pixels = bakeImpostor(renderer, geometry, texArray, null, { ...frame, vertexColors: true, exposure: CARD_EXPOSURE }).pixels
     geometry.dispose()
     return { id: c.id, pixels }
   })

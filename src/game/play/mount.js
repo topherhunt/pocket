@@ -86,7 +86,7 @@ export async function mountPlay(ctx) {
   const townProps = await Wrecks.groups(scene, { ground, renderer, groups: places.towns.map(layTownProps), name: 'town-props' })
   const settleReady = (s) => [[0, 0], [s.r, 0], [-s.r, 0], [0, s.r], [0, -s.r]].every(([dx, dz]) => { const o = tileOf(s.x + dx, s.z + dz); return tiles.has(tileName(o.i, o.j)) })
   const settlements = new Settlements(scene, { sites: [...places.settlements, places.hut, ...places.hermitages, ...places.forts, ...places.labyrinths], ground, ready: settleReady })
-  const people = await mountPeople({ scene, camera, world: game.world, ground, trainers: [...game.trainers.cast, ...game.guardians.keepers(), ...game.questGates.keepers()], whereabouts: () => game.trainers.whereabouts(), movers: () => game.trainers.movers() })
+  const people = await mountPeople({ scene, camera, creatures: creatures.wc, world: game.world, ground, trainers: [...game.trainers.cast, ...game.guardians.keepers(), ...game.questGates.keepers()], whereabouts: () => game.trainers.whereabouts(), movers: () => game.trainers.movers() })
   const landmarks = mountLandmarks({ THREE, scene, world: game.world, open: { vault: vault.vaultOpen, portal: (id) => game.progress.portals.has(id) }, door: { plates: APEXES.map((a) => ({ biome: a.biome, layer: creatures.cards.picture(a.form) })), pics: creatures.cards.cards.texture, touched: () => game.progress.touched }, drawM: DRAW_M })
   const farRes = await fetch(`${source.base}far.mesh`)
   if (!farRes.ok) throw new Error(`mountPlay: ${source.base}far.mesh: HTTP ${farRes.status}`)

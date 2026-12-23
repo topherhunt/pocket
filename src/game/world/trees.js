@@ -7,7 +7,6 @@ import { MOSS_STATES } from '../../props/ragged/moss.js'
 import { photoSubject } from '../../props/tree-photo.js'
 import { TEX_SIZE, buildTextureArray, loadImageLayers } from '../../textures.js'
 import { PropArena, PropMeshes } from '../../v2/render/prop-arena.js'
-import { SharedCards } from '../../v2/render/shared-cards.js'
 import { CARD_TILT } from './foliage-art.js'
 import { CLUMP_COUNT, CLUMP_M, groupTrees, isFar, swapDistance } from './tree-swap.js'
 
@@ -39,12 +38,12 @@ export async function loadTreeArt() {
   return { atlas, species }
 }
 
-/** Photographs every tree and clump at `size` px a side into a card pool of the trees' own: `{ cards, picture(id, moss), clump(biome, lead) }`. A load-time hitch, once. */
-export function photographTrees(renderer, { atlas, species }, { size = 512, capacity = 4096 } = {}) {
-  const cards = new SharedCards(capacity, { size, room: 32 }), singles = new Map(), clumps = new Map()
+/** Photographs every tree and clump into `cards`, the one shared pool (card-pool.js), a slot each: `{ cards, picture(id, moss), clump(biome, lead) }`. A load-time hitch, once. */
+export function photographTrees(renderer, { atlas, species }, cards) {
+  const singles = new Map(), clumps = new Map()
   for (const s of species.values()) singles.set(s.id, (s.moss ? MOSS_STATES : MOSS_STATES.slice(0, 1)).map(({ hide }) => {
     const subject = photoSubject(s.id, s.geometry, hide), picture = cards.addPicture({ ...floraCard(subject), tilt: CARD_TILT })
-    cards.setPixels(picture, bakeFloraCards(renderer, atlas, [subject], size)[0].pixels)
+    cards.setPixels(picture, bakeFloraCards(renderer, atlas, [subject])[0].pixels)
     subject.geometry.dispose()
     return picture
   }))
@@ -54,7 +53,7 @@ export function photographTrees(renderer, { atlas, species }, { size = 512, capa
       return { species: { geometry, gain: CARD_GAIN[id], height: b.max.y, radius: Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z) }, scale: mid(id) }
     })
     const sorts = ids.map((lead) => ({ id: `${biome} ${lead}`, count: CLUMP_COUNT, spacing: CLUMP_SPACING, members: members.map((m, k) => ({ ...m, weight: ids[k] === lead ? LEAD : 1 })) }))
-    const pictures = bakeFloraClumps(renderer, atlas, sorts, size)
+    const pictures = bakeFloraClumps(renderer, atlas, sorts)
     sorts.forEach((c, k) => {
       const picture = cards.addPicture({ ...floraClumpCard(c), tilt: CARD_TILT })
       cards.setPixels(picture, pictures[k].pixels)

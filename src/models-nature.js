@@ -7,8 +7,6 @@ import { buildNature } from './props/nature.js'
 import { MOSS_STATES } from './props/ragged/moss.js'
 import { TEX_SIZE, buildTextureArray, loadImageLayers } from './textures.js'
 
-const GROUND = 0x3fae4a // the see-through sheet at height 0
-
 let kitLoad = null
 const kit = () => kitLoad ??= (async () => {
   const atlas = buildTextureArray()
@@ -44,18 +42,14 @@ const hideOf = (state) => { const s = MOSS_STATES.find((s) => s.name === state);
 /** The moss states nature asset `id` can be shown in, by name; [] for one without. */
 export const mossStates = async (id) => ((await subject(id)).getAttribute('aMoss') ? MOSS_STATES.map((s) => s.name) : [])
 
-/** `{ root, mesh, box, tris, wire }` of nature asset `id` at mesh tier `lod`, in moss state `state` if it has them: its mesh over a sheet marking the ground it is to stand in, its LOD0's bounds, and the material that draws its triangles. */
+/** `{ root, mesh, box, tris, wire }` of nature asset `id` at mesh tier `lod`, in moss state `state` if it has them: its mesh, the ground at height 0, its LOD0's bounds, and the material that draws its triangles. */
 export async function natureMesh(id, lod = 0, state = null) {
   const { plain, snowy, mossy, wire, mossWire } = await kit(), geometry = await subject(id, lod), moss = geometry.getAttribute('aMoss')
   // The game sets aMossHide per instance; this lone mesh says it on every vertex.
   if (moss) geometry.setAttribute('aMossHide', new THREE.Float32BufferAttribute(new Float32Array(moss.count).fill(state ? hideOf(state) : 0), 1))
   const mesh = new THREE.Mesh(geometry, moss ? mossy : geometry.getAttribute('aSnow') ? snowy : plain), b = (lod ? await subject(id) : geometry).boundingBox
   mesh.frustumCulled = false
-  const reach = 0.6 * Math.max(b.max.x - b.min.x, b.max.z - b.min.z, 0.5 * b.max.y)
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(reach, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: GROUND, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }))
-  ground.position.set((b.min.x + b.max.x) / 2, 0, (b.min.z + b.max.z) / 2)
-  ground.name = 'ground'
-  return { root: new THREE.Group().add(mesh, ground), mesh, box: b, tris: (geometry.index ?? geometry.attributes.position).count / 3, wire: moss ? mossWire : wire }
+  return { root: new THREE.Group().add(mesh), mesh, box: b, tris: (geometry.index ?? geometry.attributes.position).count / 3, wire: moss ? mossWire : wire }
 }
 
 /** Its far card, in moss state `state` if it has them, as the game photographs it: `{ pixels, ext, size }`, the square picture top row first, the quad it fills and its width. */

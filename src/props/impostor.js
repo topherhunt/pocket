@@ -177,7 +177,7 @@ export function bakeImpostor(
   renderer, geometry, texArray, layer,
   {
     width, height, foot = 0, azimuth = 0, tint = null, vertexColors = false, hemFray = null,
-    bounce = BAKE_GROUND, unlit = false, exposure = 1, size = TEX_SIZE,
+    bounce = BAKE_GROUND, unlit = false, exposure = 1,
   }
 ) {
   if (!(width > 0) || !(height > 0)) {
@@ -218,7 +218,7 @@ export function bakeImpostor(
     Math.sin(azimuth) * reach * 0.9, reach * 2.1, Math.cos(azimuth) * reach * 0.9)
 
   const pixels = captureLayer(
-    renderer, geometry, texArray, layer, cam, key, { tint, vertexColors, hemFray, bounce, unlit, exposure, size })
+    renderer, geometry, texArray, layer, cam, key, { tint, vertexColors, hemFray, bounce, unlit, exposure })
   return { width: cardW, height: cardH, sink, pixels, meanLuma: coveredLuma(pixels), coverage: coverage(pixels) }
 }
 

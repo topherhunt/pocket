@@ -1,0 +1,172 @@
+# Placing the game's content
+
+**(proposal)** How towns, roads, quests, trees, creatures and finds get onto the finished terrain, in what order, and what of the older planners deserves to come along. Written to think with: nothing here is built or ruled unless a ruling is named. The rulings are in [00-requirements.md](00-requirements.md); [12-placing-the-game-on-rooms.md](12-placing-the-game-on-rooms.md) lists every old placement rule and the question each one raises (Q1 to Q73).
+
+## The short version
+
+1. **Your order is right, and villages do come before trees.** I would add one step at the front, a survey of the land, and four in the middle that your list leaves out: the coast and water, corruption, gates with their keys, and the places quests need.
+2. **Bake whatever other things depend on; compute whatever nothing depends on.** Towns, roads, places, trees and large rocks are baked by a script. Shrubs, grass, pebbles, creatures and travellers are worked out live from a seed. So yes, I agree about the small plants.
+3. **Judge placement in a terrain viewer page, not at `/`.** Start on v18 now and rerun on v19 when it is locked.
+4. **One step at a time, each seen and approved before the next is built on it.** That is the main guard against another hands-off build.
+5. **Of v5's placement code I would keep one algorithm whole, the town fitter, if it wins you over by eye, and four small rules.** The rest goes.
+
+## The build order
+
+Each step reads only the steps above it and writes one file of its own. Rerunning a step means rerunning those below it, never those above.
+
+| # | Step | What it decides | Why it sits here |
+|---|---|---|---|
+| 1 | **Terrain and paths** | Ground, water, the walk graph | v18 is locked, v19 is baking |
+| 2 | **Survey of the land** (new) | For every spot: walking distance from the start, district, biome, distance to water and coast, dead end or through way, chokepoint, shelter, view, room for a building | Every later step asks these questions, and should get one answer |
+| 3 | **The fixed points** | The opening cove, wreck and hut; the Vault | They have the fewest possible sites, so they choose first |
+| 4 | **Towns and settlements** | Site, houses, doors, yards, safe ground | The largest footprints after the Vault |
+| 5 | **Roads** | Which paths become visible roads, signposts at forks | They join the towns, and most later things are placed near a road or far from one |
+| 6 | **Large lone places** | Cave mouths, portals, forts, labyrinths, hermits, homesteads, docks, shipwrecks | They keep clear of towns and need roads near or far |
+| 7 | **Difficulty and the encouraged route** | A level for every spot, and the way through the game a new player is drawn along | It needs the start, towns and roads |
+| 8 | **Gates and keys** (new) | Which chokepoints are shut, by what, and where the thing that opens each one is | It cuts the world into the regions the route passes through |
+| 9 | **Corruption** (new) | Zones, seeds, guardians | It must never cut clean ground in two or bury a key, so it follows gates |
+| 10 | **Quest places** (new) | Where each quest's people, foes and objects stand | It needs levels, gates and corruption settled |
+| 11 | **Small finds and encounters** | Chests, camps, nests, trainers, shrines and the rest of the list below | They fill the ground the large places left empty |
+| 12 | **Trees and large rocks** | Every tree and boulder | They wrap round everything above and hide or frame it |
+| 13 | **Shrubs, grass, small rocks** | Worked out live | They keep off roads and floors, and nothing depends on them |
+| 14 | **Creatures** | Worked out live, changing daily | They read biome, level, roads, water and time of day |
+| 15 | **Travellers** | Who is on which road at this hour | They need roads, towns and a clock |
+
+Three places where the order bends:
+
+- **Steps 6 to 10 will loop.** A gate may show that a fort sits on the wrong side. The script checks and reports; it does not quietly shuffle things.
+- **A few trees belong to a place, not to step 12:** those nestled round the hut, the dark forest wall behind the cove, a village's orchard. The place owns them, and step 12 plants round them.
+- **The inside of caves comes later.** Only the mouths are needed now, so that levels, roads and trees respect them.
+
+### The unit to plan in
+
+A walk-graph "room" is too small to plan with: v18 has about 15,000 of them on 5.6 km² of floor, and nine in ten are under 900 m². I suggest two larger units the terrain already has:
+
+- **The sector**, 10 of them, about 0.56 km² of floor each, all with every biome. Difficulty is already ruled to rise by sector, and gates to stand at or near sector borders.
+- **The district**, one biome's patch within one sector, about 60 in all. This is the unit for "at most one town here" or "two hermits per biome, in different districts".
+
+Everything finer is in metres of walking, which is already ruled.
+
+## Baked or live
+
+The test: **does anything else need to know where it is?**
+
+| | Baked by script | Live from a seed |
+|---|---|---|
+| What | Towns, roads, places, gates, corruption, chest sites, nest sites, trees, large rocks | Shrubs, grass, small rocks, which creatures are out, who is on the road, what a chest holds today |
+| Why | Paths, gates, quests, saves and other players all rely on them; checks can prove nothing is blocked; you can look at one, reject it and move it | Far too many to store; harmless if one lands badly; meant to change by the day |
+
+**Trees are baked** because they must keep off doors, roads, cave mouths and sightlines, and because a tree is large enough to spoil a view or block a doorway. They are also cheap to store: v18's stand-ins are 9,805 trees and 5,803 boulders, 312 KB in all as plain floats.
+
+**Live does not mean random.** The same spot, seed and day must give the same grass and the same creatures to every player and every visit. Live things read small baked masks: biome, road, floor of a house, distance to water, corruption.
+
+**Baked does not mean fixed.** Every step is a script that reruns on new terrain. Your own corrections live in a separate file of pins ("this town goes here", "nothing on this ledge") that the script obeys on every rerun, and it stops with an error if a pin no longer fits the ground.
+
+**Names that last.** Every placed thing gets an id kept in its file, never one computed from its order in a list or its room's number. Saves and other players refer to it, and a rebake must not turn one chest into another.
+
+## Where to look at it
+
+**A viewer page.** Your v18 page shows real terrain and paths already. A page of its own would draw the same terrain and add one switch per step: towns, roads, levels as colour, gates, trees. It needs two views: from above, to judge the spread, and at eye height, to judge the feel.
+
+**Why not `/` yet.** The game at `/` runs on the 42-room island, and no game code reads v17, v18 or v19. Moving it over means new ground loading, collision and water, and everything that asks "which room am I in": levels, guardians, medals, wild creatures, saves. That work is needed, but it would show you terrain with nothing on it. The natural moment is after steps 3 to 5, when there is a cove, a hut, a town and a road to walk between them.
+
+**The cost of the viewer.** It does not run in VR today, and size and distance are judged best in a headset. So I would plan a headset look at the first town before building the rest.
+
+**v18 or v19.** Rivers and lakes change v19's paths, so v18's town sites will not all survive. The scripts will. Work done on v18 is only wasted if it is done by hand.
+
+**A small trial for the trees, if you want one while v19 bakes.** The viewer already stands a cone or blob at each of those 9,805 spots. Swapping in your picked trees at the same spots would show their size, spacing and distance on real ground, with no placement rules and nothing to keep. It says nothing about where trees belong, only how they look there.
+
+## What there is to place
+
+### Large places
+
+Already ruled, in number or in kind: the Vault; the opening cove, wreck and hut; human towns in all six biomes; 2 or 3 settlements for each of five other peoples; 24 portals; 12 hermit huts; at least 5 cave mouths per biome, fewer in the swamp; about 18 forts and labyrinths that give medals; six apex haunts; docks, shipwrecks and homesteads.
+
+**That is at least 100 large places, one for every 220 m square of floor or closer.** So the island does not lack large places. What is thin is the ground between them, which is what your question about scattered content is really about.
+
+### Scattered content: the ideas you thought had evaporated
+
+Most are in [maybe-ideas.md](maybe-ideas.md) "Room fillers", the wish list and the roadmap. Gathered here, with yours from 2026-12-23 marked *new*. None of the brainstormed ones is approved until you pick it.
+
+| What it gives you | Things |
+|---|---|
+| **A fight** | A flock of one family that all join in (*new*; how many is conflict C116) · a nest guarded by its parents · a creature blocking a road · a trainer who challenges you · a roaming apex to flee from · a sleeping giant to creep past · a nest robbed, its parents on the warpath |
+| **Someone to meet** | A friendly wanderer · a trainer who needs help · a trainer cornered by a wild creature · a lost child or a stray tame · a pedlar's camp that moves · a hermit · a farm family · a fisher who trades · a toll-keeper at a bridge · a trainer's camp with a sparring ring |
+| **Something to take** | A treasure chest · a builder relic · a dead traveller's pack under a ledge · a crate on the tideline · a satchel snagged in a tree · herbs, mushrooms, berries and honeycomb for brewing · a Pocket lost in the grass of an old battlefield · an egg |
+| **Somewhere to rest** | A lean-to with one healing bed · a hot spring that heals creatures · a cold campsite with a page of someone's journal |
+| **Something to wonder at** | A lookout with a cairn · a ruined Builder tower or obelisk · a huge carcass with scavengers at it · a watering hole where many kinds gather · shed antlers, scales and feathers that hint at what lives near · a small people's shrine that takes offerings · standing stones · the Vault's buried road |
+| **A way onward** | A cave mouth · an abandoned mine that becomes one · a portal · a rope, ladder or log to a high ledge · an island you can only swim to |
+
+### Making them feel worth finding
+
+Four rules I would try. All are proposals:
+
+- **Every dead end pays.** If a path stops, something is there. v18's graph has up to about 1,900 dead ends (some are only paths cut at a sector's edge), so most pay with something small.
+- **You glimpse it before you reach it.** A lantern, smoke, a cairn on a skyline. The survey's view measure serves this.
+- **Never the same kind twice running.** The check walks the likely routes and flags repeats and long empty stretches.
+- **Each district gets one thing found nowhere near it.** That is what gives a place a name in your memory.
+
+### What your list leaves out
+
+- **The coast and water:** docks, wrecks, islands worth swimming to, and what the water shows you before you can swim.
+- **Getting back:** a return from every drop, island and failed quest.
+- **The road itself:** its painted surface, lanterns, fences, bridges, milestones.
+- **Inside things:** houses, caves, the Vault.
+- **Sound and light by place:** a village heard before it is seen, windows lit at night.
+- **The second visit:** what restocks, what stays beaten, what changes once a corruption zone is cleared.
+- **Portal views:** the travel plane is captured from the finished world, so it comes last of all.
+
+## What to keep of the older planners
+
+The test for each piece: does it hold a rule that is still right, and is it cheaper to carry over than to write again?
+
+### v5, piece by piece
+
+I read `content.js`, `places.js`, `towns.js`, `scatter.js` and about half of `wild.js` in `src/v5/`.
+
+**Your distrust is earned, and here is the mechanism.** `planContent` ends by topping up every room to at least two places of interest: a dock if the room can take one, else a homestead, else a trainer. Many of those are never given a spot: the code calls them "planned counts only". The plan looked full on paper because the counts were met by filler.
+
+| Piece | Verdict | The argument |
+|---|---|---|
+| **Town fitter**, `fitTown` | **Keep, once you have seen it work** | It solves the hardest geometry here. It tries each house at 16 angles, refuses ground that varies over 1 m under it, keeps off paths, gives each door a short lane to one, prefers a cliff at its back, and tests that no house cuts a path off. That matches your ruling that towns tuck in beside paths. It needs work: it uses the old houses' footprints, places 6 to 15 buildings where you ruled 8 to 20, knows only one flat room, and lays no yards. **The proof would be three towns on v18 for you to walk through. If they look wrong, it goes.** |
+| **"Can you reach it?"**, `checkReach` | **Keep the rule** | It walks the world as a player would, with gates shut and one-way drops counted, and stops the build if any place can't be reached. Short to write again for the new graph |
+| **Clean ground stays joined**, in `pickCorrupt` | **Keep the rule** | Before corrupting a region it checks that the rest can still be crossed |
+| **Growth order**, `growthOf` | **Keep the idea** | It opens the easiest reachable ground next, but avoids always picking the neighbour, so difficulty spreads as the patch you asked for. Its numbers are for 42 rooms |
+| **Opening cove and hut trees**, in `places.js` | **Keep the measurements** | The beach band, the hut 10 to 30 m from the sea, trees nestled round it with the doorway open. They restate your rulings; the code itself reads one flat room |
+| Quotas and filler | **Discard** | The cause of the trouble above |
+| Levels by number of rooms crossed | **Discard** | A room no longer has a standard size. Metres of walking replace it |
+| Portals, apex lairs, Vault site | **Discard** | They contradict later rulings: 24 portals, none in towns; no apex at levels 30 to 60; the Vault on or near the highest peak |
+| Tree scatter | **Discard** | Its own header calls it a placeholder |
+| Wild creatures, `wild.js` | **Discard** | A version of the older spawn rule re-tied to rooms. The original is better, below |
+
+### Older or newer than v5
+
+- **`scripts/plan-portal-doors.mjs` is the pattern to copy.** It is a short script that reads the real terrain, picks 24 sheltered dead ends by stated rules, and reruns on any bake. It already has an empty slot waiting for towns, so it must run after step 4.
+- **The spawn rule in `src/pocket/spawn.js`: keep.** What lives at a spot depends only on position, seed, day and hour, with no rooms at all, so it fits any terrain. Its density needs raising: you ruled one creature every 15 to 30 m.
+- **The planting tables in [flora/scatter.md](flora/scatter.md): keep the densities you tuned,** such as sparser oaks and almost no grass in the desert. Replace the species with your picks.
+- **The road web of [35-roads.md](../35-roads.md): keep the idea,** which is to join near towns, add a link where the way round is long, and drop duplicates. Its 8 m height grid cannot see bridges or ladders, so v19's roads must be picked from the walk graph.
+- **The corruption planner in `src/pocket/corruption.js`: probably keep.** By its doc it works from position, biome and coast, not rooms. I have not read its code.
+
+**Not read, so not judged:** the rest of `wild.js`; `src/v2/layers/world-plan.js` and `wrecks.js`; the game's own town props, trainers, medals and gate quests; `src/v4/graph.js`; [32-towns.md](../32-towns.md); [41-palisade-labyrinths.md](../41-palisade-labyrinths.md); [42-valuables.md](../42-valuables.md).
+
+## How each step earns trust
+
+1. **You see it before the next one starts,** from above and at eye height, with a clickable link to its best and worst examples.
+2. **It says what it could not do.** "Desert has one hermit, wanted two" is printed. No filler makes up a count.
+3. **It is checked for harm:** nothing blocked, nothing unreachable, nothing floating or buried.
+4. **It is saved as its own version,** so a good result survives the next experiment.
+
+A passing check means nothing is broken. Only your eye says it is good.
+
+## What to decide next
+
+In the order they block work:
+
+1. **Is this the right order?** Above all, are towns, then roads, then lone places right for you?
+2. **How many human towns?** The ruling is 2 or 3 settlements per people, but the roadmap has human towns in all six biomes, and their buildings are made. Is that one per biome, or 2 or 3 per biome? It sets the shape of the road network.
+3. **How firm is the encouraged route?** A main road you can leave at will, or a line whose gates mostly hold you to it?
+4. **How often should you meet something?** On 5.6 km² of floor, one small find per 100 m square is about 560; per 50 m square, about 2,200.
+5. **How large is a flock?** Six is the most that fight on a side today (C116).
+6. **Which scattered ideas do you want?** Strike or star the table above.
+
+The first thing I would build, once you agree, is the survey (step 2) as colours on the v18 terrain. It places nothing, everything needs it, and you can check it at a glance.

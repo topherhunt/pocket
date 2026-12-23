@@ -80,16 +80,16 @@ try {
   const shownIds = () => js(`[...document.querySelectorAll('.qa-tile')].filter((t) => t.style.display !== 'none').map((t) => t.dataset.id).sort().join()`)
   await pickIn('batch', '')
   const kinds = await js(`[...document.querySelectorAll('.qa-kind option')].map((o) => o.value).filter(Boolean).join()`)
-  check(kinds === 'building,creature,discarded,item,nature,npc,prop', 'the type filter lists every type', kinds)
-  for (const kind of ['building', 'item', 'nature', 'discarded']) {
+  check(kinds === 'building,creature,discarded,item,nature,tree,npc,prop', 'the type filter lists every type by name, the two kinds of Nature together', kinds)
+  for (const kind of ['building', 'item', 'nature', 'tree', 'discarded']) {
     await pickIn('kind', kind)
     check(await shownIds() === assets.filter((a) => a.kind === kind).map((a) => a.id).sort().join(), `the ${kind} type shows its own alone`)
   }
   await pickIn('kind', '')
   check(await shownIds() === assets.filter((a) => a.kind !== 'discarded').map((a) => a.id).sort().join(), 'with no type chosen the discarded plants are hidden')
 
-  const sets = await js(`[...document.querySelectorAll('.qa-set option')].map((o) => o.value).filter(Boolean).join()`)
-  check(sets === [...new Set(assets.filter((a) => a.kind !== 'creature' && a.kind !== 'npc').map((a) => a.set))].sort().join(), 'the set filter lists every set but the creature families', sets)
+  const filters = await js(`[...document.querySelectorAll('body > .bar select')].map((s) => s.dataset.key).join()`)
+  check(filters === 'kind,biome,plan,stage,batch', 'the filters are type, biome, body plan, stage and batch', filters)
 
   // Back to the list lands where the list was left, and on the asset seen last when Prev/Next moved off it.
   const ids = await js(`[...document.querySelectorAll('.qa-tile')].filter((t) => t.style.display !== 'none').map((t) => t.dataset.id)`)
@@ -127,9 +127,17 @@ try {
   }
   const lods = async (a) => { await open(a, 'lod0'); return js(`[...document.querySelectorAll('.qa-lods button')].map((b) => b.className.match(/qa-lod-(\\w+)/)[1]).join()`) }
 
-  await open(assets.find((a) => a.id === 'dead-cypress'), 'lod0')
-  const sheet = await js(`(() => { const { root } = window.__assets.detailViews[0].body, g = root.getObjectByName('ground'); g.geometry.computeBoundingBox(); const { min, max } = g.geometry.boundingBox; return [Math.abs(g.position.y) + Math.abs(min.y) + Math.abs(max.y) < 1e-6, g.material.transparent, root.children[0].geometry.boundingBox.min.y < -1].join() })()`)
-  check(sheet === 'true,true,true', 'a tree stands in a see-through sheet at ground level, its foot running on below', sheet)
+  const FLOOR = `(() => { const { scene, body } = window.__assets.detailViews[0], find = (n) => scene.getObjectByName(n), g = find('sheet') ?? find('grid'); g.geometry.computeBoundingBox(); const { min, max } = g.geometry.boundingBox; return { sheet: Boolean(find('sheet')), grid: Boolean(find('grid')), y: g.position.y, thick: max.y - min.y, foot: body.root.children[0]?.geometry?.boundingBox?.min.y } })()`
+  for (const mode of ['lod0', 'card']) {
+    await open(assets.find((a) => a.id === 'dead-claw-mossy'), mode)
+    const f = await js(FLOOR)
+    check(f.sheet && !f.grid && f.y === 0 && f.thick < 1e-6 && (mode === 'card' || f.foot < -1), `a tree's ${mode} stands in the sheet at ground level${mode === 'lod0' ? ', its foot running on below' : ''}`, JSON.stringify(f))
+  }
+  for (const [a, mode] of [[building, 'lod0'], [creature, 'lod0'], [creature, 'marionette'], [assets.find((a) => a.id === 'boulder'), 'lod0'], [assets.find((a) => a.id === 'dead-cypress'), 'lod0']]) {
+    await open(a, mode)
+    const f = await js(FLOOR)
+    check(f.grid && !f.sheet && f.thick < 1e-6 && Number.isFinite(f.y), `${a.id}'s ${mode} stands on gridlines, no sheet`, JSON.stringify(f))
+  }
 
   check(await lods(building) === 'lod0,card,dense', `${building.id} offers LOD0, far card and source mesh`)
   const lod0 = await open(building, 'lod0')

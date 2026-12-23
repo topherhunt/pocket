@@ -44,7 +44,7 @@ Each region owns a palette and a motif so it reads at game distance (`region-she
 
 Run: `node --env-file=.env scripts/skins/make-skin.mjs --look=m-farmer --budget=4` (or `--mesh --name --clothes`; `--reuse` re-projects an existing sheet for free). Rerunning a look rerolls it; FLUX 3 takes no seed. `scripts/skins/make-all.mjs --budget=<ledger total + run cost> [--redo=a,b]` makes every look that lacks a master, three at a time.
 
-Output: masters at `tools/peoples/skins/<mesh>--<name>.webp`, 512x512 over the mesh's UV square (twice the shipped size, so the downsample antialiases). `scripts/skins/pack.mjs` then scales each master to 256 px and writes the shipped pair `public/creatures/skins/<mesh>.webp` (a 6-column sheet, about 760 KB) and `<mesh>.json` (`tile`, `cols`, and each look's `name`, `set`, `role`).
+Output: masters at `tools/peoples/skins/<mesh>--<name>.webp`, 512x512 over the mesh's UV square (twice the shipped size, so the downsample antialiases). `scripts/skins/pack.mjs` then scales each master to 256 px and writes the shipped pair `public/creatures/skins/<mesh>.webp` (a 6-column sheet, about 760 KB) and `<mesh>.json` (`tile`, `cols`, and each look's `name`, `set`, `role`). Then run `node tools/creatures/marionette/bake.mjs`, which photographs every skin for how people look from afar ([far-creatures.md](../wildlife/far-creatures.md) "Shipping"); `scripts/check-marionettes.mjs` fails until it has.
 
 ## Cost
 

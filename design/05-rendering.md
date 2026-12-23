@@ -19,14 +19,15 @@ The rule for anything new. Each shape repeated is one `InstancedMesh`; textures 
 
 | what | near | far | reach |
 |---|---|---|---|
-| creatures | LOD0, skinned and animated | a baked card (`meshCardRung`) | mesh to `distAt(size, LOD_DEG)` x4, card to x16, then culled with its AI |
-| people (avatars, townsfolk, peers) | LOD0 on the shared human skeleton; skins share its texel weighting | nothing yet | mesh to `SHOW_M` (70 m, `src/game/world/people.js`), then absent |
+| creatures | LOD0, skinned and animated | a marionette, every one of them in one draw (`src/v2/render/marionettes.js`) | mesh to 8 m + 12 x size, 60 m at most (`swapM`), marionette to three times that (`goneM`), then nothing |
+| people, human or not (`src/game/world/people.js`) | LOD0 on the shared human skeleton; skins share its texel weighting | a marionette, in the creatures' draw | mesh to `swapM` (about 29 m), marionette to 70 m (`PERSON_GONE_M`), then nothing |
+| other players in co-op | as people | nothing: a clip cannot stand in for live head and hands | mesh to 120 m (`PEER_DRAW_M`, `src/v2/render/avatar.js`) |
 | generated props (gen-props scatters) | LOD0 | a baked spun card | `PROP_STEPS` in `gen-props.js`: mesh to 9 sizes (`propReach(size, 0)`), card to 72 (`propCull`) |
-| the picked trees (built, not yet in the game) | LOD0 | a spun card in a pool of the trees' own; clump cards past 50 m in forest and snow | mesh to 24 m x √(crown width / 6 m) (`src/game/world/tree-swap.js`, `design/pocket/flora/ragged-trees.md` "What the game draws") |
+| the picked trees (built, not yet in the game) | LOD0 | a spun card in the shared pool; clump cards past 50 m in forest and snow | mesh to 24 m x √(crown width / 6 m) (`src/game/world/tree-swap.js`, `design/pocket/flora/ragged-trees.md` "What the game draws") |
 | towns' and wrecks' props | merged, one mesh per cut, within `TOWN_BANDS.near` (60 m) of the group's edge | each piece a spun card to its own `propCull(size)`, its arc on a Quest 2 eye buffer | the merge holds until the cards have dissolved in (`src/game/world/wrecks.js`) |
 | village buildings (meshed, not yet placed) | merged as the props are | each a spun card of the house turned 45 degrees to the right, its front wall and left wall showing: photograph and size it from `buildingCard` (`src/v2/render/building-card.js`), never flat-on | as the props |
 
-**Creatures** are marionettes past their mesh, all in one draw, with no still card in the world: the mesh to 8 m + 12 x size (at most 60 m), gone at three times that, each change dithered over 0.35 s (`design/pocket/wildlife/far-creatures.md`). **Planned:** people the same. **Undecided:** large objects may need a hard-coded cull distance on top of `propCull`'s arc rule.
+**Creatures** are marionettes past their mesh, all in one draw, with no still card in the world: the mesh to 8 m + 12 x size (at most 60 m), gone at three times that, each change dithered over 0.35 s (`design/pocket/wildlife/far-creatures.md`). People are the same, but gone at 70 m. **Undecided:** large objects may need a hard-coded cull distance on top of `propCull`'s arc rule.
 
 **Exceptions: the older client's procedural trees, rocks, ferns and grass, and procedural houses when they come.** They are generated per tier rather than collapsed from one mesh, so a tier is cheap to make, and their dense populations were tuned on their own terms; their ladders are the tables below. **Not yet on the rule:** the Aurora leafkin (their own skinned ladder, kept until the glades are rebuilt), mushrooms (two mesh rungs, §24), and the crafted town props (`craft-props.js`), which still build a coarse tier that nothing draws.
 

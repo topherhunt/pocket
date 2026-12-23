@@ -42,7 +42,7 @@ export async function loadPeopleMesh(id) {
   texture.flipY = false
   texture.generateMipmaps = false
   texture.minFilter = texture.magFilter = THREE.LinearFilter
-  return { ...asset, ...asset.extras, vary: { texture, columns: meta.columns, luma: meta.regionLuma, color: meta.regionColor } }
+  return { ...asset, ...asset.extras, vary: { texture, columns: meta.columns, luma: meta.regionLuma, color: meta.regionColor, texels: meta.regionTexels } }
 }
 
 // A person is drawn as the mesh (at most 36 of them at TOWNSFOLK.puppets a body, about 72k triangles, against frames that already carry 200-400k) out to twice the distance a person subtends LOD_DEG of arc, then as a card of the shared pool out to the wildlife cards' reach, then not at all. `humanRung` is 0 for the mesh, 1 for the card, HUMAN_RUNGS for neither.
@@ -177,6 +177,22 @@ export function nativeLook(gender, vary, key, role) {
   const [skin, hair, cloth, accent] = vary.color
   const layer = rand() < 0.2 ? 'wear' : rand() < 0.15 ? 'grime' : null
   return humanLook({ gender, skin: jitter(skin, rand, 0.08), tints: { hair: jitter(hair, rand, 0.1), cloth: jitter(cloth, rand, 0.14), accent: jitter(accent, rand, 0.1) }, layer, scale: role === 'elder' ? 1.03 : 0.97 + rand() * 0.06 })
+}
+
+const REGIONS = ['skin', 'hair', 'cloth', 'accent'] // in the order of a mesh's `vary.texels`, the texels each covers
+/** How unlike two looks are on a body whose regions cover `texels`, 0 for the same. */
+export function lookGap(a, b, texels) {
+  const all = texels.reduce((x, y) => x + y)
+  let gap = a.layer === b.layer ? 0 : 0.01
+  REGIONS.forEach((region, i) => { for (const s of [16, 8, 0]) gap += (texels[i] / all) * ((((a[region] >> s) & 255) - ((b[region] >> s) & 255)) / 255) ** 2 })
+  return gap
+}
+
+/** The tint that gives a body painted in look `b` the mean colour of look `a`. */
+export function lookTint(a, b, texels) {
+  const mean = (look) => REGIONS.reduce((sum, region, i) => sum.add(_c.setHex(look[region], THREE.SRGBColorSpace).multiplyScalar(texels[i])), new THREE.Color(0, 0, 0))
+  const to = mean(a), from = mean(b)
+  return new THREE.Color(to.r / from.r, to.g / from.g, to.b / from.b)
 }
 
 // The townsfolk roles (layers/trades.js bodies), each on the man's mesh or the woman's, with the cloth and accent its trade wears. A `fixed` role never rolls skin or hair (the shopkeepers: a name points at one face). A `layer` of undefined rolls one with the person; `heightM` is the role's stature, so the child stands on the woman's mesh at a child's height.
