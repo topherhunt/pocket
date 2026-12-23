@@ -61,37 +61,38 @@ const CODED = [
   coded('stump-oak', 'deadwood', 'forest', 'Broken oak trunk', 'deadwood-bank.js', () => deadwood(1), null),
 ]
 
-const RAGGED_FILES = ['forest', 'highland', 'jungle', 'swamp', 'index', 'kit', 'limb', 'parts', 'zip'].map((f) => `src/props/ragged/${f}.js`)
-const RAGGED = RAGGED_TREES.map((t) => ({ id: t.id, kind: 'nature', stage: 'candidate', set: t.low ? 'bush' : 'tree', biome: t.biome, name: t.name, files: RAGGED_FILES, build: t.build, note: t.note, card: false, snow: !!t.snow }))
+const RAGGED_FILES = ['facade', 'forest', 'highland', 'index', 'jungle', 'kit', 'limb', 'parts', 'pine-ragged-facade', 'pine-scots-facade', 'snow', 'swamp', 'zip'].map((f) => `src/props/ragged/${f}.js`)
+const RAGGED = RAGGED_TREES.map((t) => ({ id: t.id, kind: 'nature', stage: 'candidate', set: t.low ? 'bush' : 'tree', biome: t.biome, name: t.name, files: RAGGED_FILES, build: t.build, tiers: t.tiers, note: t.note, card: true }))
 
 const BUILT = new Map([...CODED, ...RAGGED].map((t) => [t.id, t]))
 
-/** A code-built one's `{ geometry, snow }`, carrying every attribute the prop material reads. */
-export function buildNature(id) {
+/** A code-built one's geometry at mesh tier `lod`, carrying every attribute the prop material reads. */
+export function buildNature(id, lod = 0) {
   const t = BUILT.get(id)
   if (!t) throw new Error(`nature: nothing here builds "${id}"`)
-  const g = t.build(), n = g.attributes.position.count
+  if (lod && !t.tiers?.[lod - 1]) throw new Error(`nature: ${id} has no LOD${lod}`)
+  const g = lod ? t.tiers[lod - 1]() : t.build(), n = g.attributes.position.count
   if (!g.getAttribute('color')) tinted(g, [1, 1, 1])
   if (!g.getAttribute('hem')) g.setAttribute('hem', new THREE.Float32BufferAttribute(n, 1))
   g.computeBoundingBox()
-  return { geometry: g, snow: !!t.snow }
+  return g
 }
 
 let sizes = null // code-built id -> { tris, heightM }, measured once
 const measured = () => sizes ??= new Map([...BUILT].map(([id, t]) => {
-  const { geometry: g } = buildNature(id), b = g.boundingBox
+  const g = buildNature(id), b = g.boundingBox
   return [id, { tris: (g.index ?? g.attributes.position).count / 3, heightM: t.set === 'tree' ? b.max.y : b.max.y - Math.min(0, b.min.y) }]
 }))
 
-/** Every one as `{ id, kind, stage, set, biome, name, note, card, tris, heightM, texPx, files, mesh }`, `files` what its picture is made from and `mesh` its adaptive build's stamp or null; `flora` is public/flora/flora.json. */
+/** Every one as `{ id, kind, stage, set, biome, name, note, card, lods, tris, heightM, texPx, files, mesh }`, `lods` how many mesh tiers it has, `files` what its picture is made from and `mesh` its adaptive build's stamp or null; `flora` is public/flora/flora.json. */
 export function natureList(flora) {
   const lost = Object.keys(FLORA).filter((id) => !flora[id])
   if (lost.length) throw new Error(`nature: flora.json has no ${lost.join(', ')}`)
   const bank = Object.entries(flora).map(([id, m]) => {
     if (!FLORA[id]) throw new Error(`nature: ${id} is in flora.json but nature.js FLORA gives it no kind`)
     const [kind, set, name] = FLORA[id]
-    return { id, kind, stage: kind === 'discarded' ? 'candidate' : 'shipped', set, biome: m.biome.toLowerCase(), name, note: null, card: true, tris: m.indices / 3, heightM: m.height, files: [`public/flora/${id}.bin`, ...m.layers.map((_, k) => `public/flora/${id}-${k}.webp`)], mesh: m.mesh ?? null }
+    return { id, kind, stage: kind === 'discarded' ? 'candidate' : 'shipped', set, biome: m.biome.toLowerCase(), name, note: null, card: true, lods: 1, tris: m.indices / 3, heightM: m.height, files: [`public/flora/${id}.bin`, ...m.layers.map((_, k) => `public/flora/${id}-${k}.webp`)], mesh: m.mesh ?? null }
   })
-  const code = [...BUILT.values()].map(({ build, snow, ...t }) => ({ ...t, ...measured().get(t.id), mesh: null }))
+  const code = [...BUILT.values()].map(({ build, tiers = [], ...t }) => ({ ...t, lods: 1 + tiers.length, ...measured().get(t.id), mesh: null }))
   return [...bank, ...code].map((t) => ({ ...t, files: [...t.files, 'src/models-nature.js'], texPx: TEX_SIZE }))
 }

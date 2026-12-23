@@ -9,8 +9,8 @@ const NEEDLES = { layer: LAYER.MAT_PINE }
 const PINE_WOOD = { layer: LAYER.BARK_PINE, tint: [0.78, 0.76, 0.76] }
 
 /** A tree on tree-v8.js's pine trunk line, with a root crown of its own: `{ T, params, frame, at(t) }`. */
-function onPineTrunk(seed) {
-  const T = new Tree(seed), params = treeV8Species('pine'), { geometry, frame } = buildTrunkV8(params), r = params.trunkRadius * params.height
+function onPineTrunk(seed, o) {
+  const T = new Tree(seed, o), params = treeV8Species('pine'), { geometry, frame } = buildTrunkV8(params), r = params.trunkRadius * params.height
   geometry.dispose()
   const up = [0, 0.12, 0.35, 0.65, 1]
   T.wood(up.map((f) => frame.at(f)), up.map((f) => r * (1 - f)), { ...PINE_WOOD, sides: 10, lobes: [5, 0.1], tile: params.height / params.barkRepeat, roots: rootCrown(new Tree(seed + 100), 5, r * 0.95) })
@@ -18,9 +18,9 @@ function onPineTrunk(seed) {
   return { T, params, frame }
 }
 
-/** The ragged pine: tree-v8.js's boughs in their own seats, each one a connected sheet with a mildly ragged hem, and a closed tip. */
-export function raggedPine(seed) {
-  const { T, params, frame } = onPineTrunk(seed), cur = buildFoliageV8(params, frame), at0 = cur.attributes.position, R = (a, b) => T.R(a, b), P = (i) => V().fromBufferAttribute(at0, i), Y = V(0, 1, 0)
+/** The ragged pine (`{ coarse }` for its LOD1, as scotsPine's): tree-v8.js's boughs in their own seats, each one a connected sheet with a mildly ragged hem, and a closed tip. */
+export function raggedPine(seed, o) {
+  const { T, params, frame } = onPineTrunk(seed, o), cur = buildFoliageV8(params, frame), at0 = cur.attributes.position, R = (a, b) => T.R(a, b), P = (i) => V().fromBufferAttribute(at0, i), Y = V(0, 1, 0)
   // One bough's ten vertices are its spine of four, butt to tip, then each side's hem of three.
   const BOUGH = 10, N = at0.count / BOUGH
   if (!Number.isInteger(N)) throw new Error(`ragged pine: tree-v8.js's boughs no longer have ${BOUGH} vertices each`)
@@ -34,8 +34,9 @@ export function raggedPine(seed) {
     S.forEach(seat); H.flat().forEach(seat)
     const rows = H.map((h) => [S[0], ...h, S[3]]), at = [0, 0.24, 0.55, 0.83, 1]
     const hem = (side, u) => { const h = rows[side > 0 ? 0 : 1]; let j = 0; while (j < 3 && u > at[j + 1]) j++; return h[j].clone().lerp(h[j + 1], (u - at[j]) / (at[j + 1] - at[j])) }
+    // A coarse bough misses the dark notches, so it is toned down to the full one's brightness.
     const s = [0, 1, 2, 3].map((j) => cur.attributes.color.getX(v + j)), L = S[0].distanceTo(S[3])
-    T.bough({ ...NEEDLES, spine: S, hem, teeth: Math.round(Math.min(5, Math.max(2, L * 1.25))), cut: [0.08, 0.3], split: [0.42, 0.62], splitChance: 0.2, reach: [1.02, 1.2], ripple: 0.16, tone: R(0.86, 1.1), sky: 0.5, outward: 0.2,
+    T.bough({ ...NEEDLES, spine: S, hem, teeth: Math.round(Math.min(5, Math.max(2, L * 1.25))), cut: [0.08, 0.3], split: [0.42, 0.62], splitChance: 0.2, reach: [1.02, 1.2], ripple: 0.16, tone: R(0.86, 1.1) * (T.coarse ? 0.87 : 1), sky: 0.5, outward: 0.2,
       shade: (u, e) => { const k = Math.min(2.999, u * 3), j = Math.floor(k), a = s[j] + (s[j + 1] - s[j]) * (k - j); return (0.25 + 0.75 * u) * (a + (1 - a) * e * 0.9) } })
   }
   cur.dispose()
@@ -56,7 +57,8 @@ function pineCap(T, tip) {
   for (let k = 0; k <= SIDES; k++) { const c = col[k % SIDES], turn = c.a + (k === SIDES ? Math.PI * 2 : 0); ring.push(add(c.a, c.r, c.y, 0.85, turn)); notch.push(add(c.a, c.hr, c.hy, 0.8, turn)) }
   for (let k = 0; k < SIDES; k++) {
     const c = col[k], next = col[(k + 1) % SIDES].a + (k === SIDES - 1 ? Math.PI * 2 : 0), tooth = add(c.a + (next - c.a) * c.lean, c.tr, c.ty, 1)
-    for (const i of [top, ring[k + 1], ring[k], ring[k], ring[k + 1], notch[k + 1], ring[k], notch[k + 1], notch[k], notch[k], notch[k + 1], tooth]) T.index.push(base + i)
+    const body = T.coarse ? [top, notch[k + 1], notch[k]] : [top, ring[k + 1], ring[k], ring[k], ring[k + 1], notch[k + 1], ring[k], notch[k + 1], notch[k]]
+    for (const i of [...body, notch[k], notch[k + 1], tooth]) T.index.push(base + i)
   }
 }
 
@@ -64,8 +66,8 @@ function pineCap(T, tip) {
 const C = { turn: -Math.PI * 0.75, limbs: 36, yLow: 3.2, yHigh: 10.1, crowd: 0.92, R: 3.1, taper: 0.7, skirt: 0.85, runt: 0.15, rise: [-0.05, 0.5], sag: 0.16, lift: 0.1, wide: [0.36, 0.34, 1.35], roll: 0.5, dome: [0, 0.42], bare: 0.18, butt: 0.1, dark: 0.32, light: 0.38, teeth: 1.7, cut: [0.1, 0.34], split: 0.25 }
 
 /** The Scots pine: grown limb by limb, each limb taking the emptiest side of the trunk and carrying one broad ragged pad, with bare wood showing inside. */
-export function scotsPine(seed) {
-  const { T, frame } = onPineTrunk(seed), H = frame.height, { rand } = T, Y = V(0, 1, 0), R = (a, b) => T.R(a, b)
+export function scotsPine(seed, o) {
+  const { T, frame } = onPineTrunk(seed, o), H = frame.height, { rand } = T, Y = V(0, 1, 0), R = (a, b) => T.R(a, b)
   const axis = (y) => frame.at(Math.min(1, Math.max(0, y / H)))
   const envelope = (y) => C.R * Math.pow(Math.max(0, (H + 0.3 - y) / (H - C.yLow)), C.taper) * (y < C.yLow + 0.6 ? C.skirt : 1)
   const placed = [], pads = []
@@ -94,7 +96,7 @@ export function scotsPine(seed) {
         return (C.dark + C.light * u + 0.4 * e * (0.4 + 0.6 * u)) * (1 - 0.11 * Math.min(3, above))
       } })
     // The limb under the pad, bare from the trunk to a third of the way in.
-    if (p.len > 1.2) { const w = 0.035 + p.len * 0.017, end = p.bare + 0.3; T.ribbon([p.at(0), p.at(end * 0.6), p.at(end)], [w * 0.7, w * 0.65, 0], { ...PINE_WOOD, shade: (t) => 0.3 + 0.1 * t }) }
+    if (p.len > 1.2) { const w = 0.035 + p.len * 0.017, end = p.bare + 0.3; T.ribbon([0, ...(T.coarse ? [] : [end * 0.6]), end].map(p.at), [w * 0.7, ...(T.coarse ? [] : [w * 0.65]), 0], { ...PINE_WOOD, shade: (t) => 0.3 + 0.1 * t }) }
   }
   // The leader: one small tuft closing the top.
   for (let k = 0; k < 4; k++) {

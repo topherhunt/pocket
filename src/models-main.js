@@ -183,10 +183,25 @@ function eggBody(label) {
   return { root, tick() {}, frame: frameOf(new THREE.Box3().setFromObject(root)), stats: `${shape.index.length / 3} triangles · texture ${SKIN_PX}×${SKIN_PX}, drawn from the egg's seed`, dispose: () => { geometry.dispose(); map.dispose() } }
 }
 
-async function natureBody(id) {
-  const { root, mesh, box, tris, wire } = await natureMesh(id)
+/** Turns `pivot`, inside `root`, about Y to the camera: all the way, or at most 45 degrees (`heading`, critters.js HEADING_CARD_VERTEX). */
+function facer(root, pivot, heading = false) {
+  const eye = new THREE.Vector3()
+  return (camera) => {
+    root.updateMatrixWorld()
+    root.worldToLocal(eye.copy(camera.position))
+    let yaw = Math.atan2(eye.x, eye.z)
+    // The quad's axis never turns past its body's: seen from behind, it shows the picture's back.
+    if (heading) yaw = THREE.MathUtils.clamp(Math.atan(Math.tan(yaw)), -Math.PI / 4, Math.PI / 4)
+    pivot.rotation.y = yaw
+  }
+}
+
+/** Mesh tier `lod` of a natural thing, framed as its LOD0; the last of three is a facade, which turns to the camera. */
+async function natureBody(id, lod = 0) {
+  const { root, mesh, box, tris, wire } = await natureMesh(id, lod)
   mesh.userData.wireMaterial = wire
-  return { root, tick() {}, frame: frameOf(box), stats: `${tris.toLocaleString()} triangles · ${TEX_SIZE} px tiles of the shared texture array`, dispose: () => root.children.forEach((o) => o.geometry.dispose()) }
+  if (lod === 2) mesh.name = 'spin'
+  return { root, tick() {}, ...(lod === 2 && { face: facer(root, mesh) }), frame: frameOf(box), stats: `${tris.toLocaleString()} triangles · ${TEX_SIZE} px tiles of the shared texture array`, dispose: () => root.children.forEach((o) => o.geometry.dispose()) }
 }
 
 /** The clips an asset can show, idle first, or a code-made one's variants; [] for a static mesh. */
@@ -207,8 +222,7 @@ async function makeBody(a, clip) {
 
 // --- far cards: photographed by the game's own bake, as the game photographs each kind ------------------------------------------------------
 
-/** A card body: `data` a TEX_SIZE square picture bottom row first, on a quad of `ext` (cardPicture's) that turns about Y to the camera,
- * all the way (spun) or at most 45 degrees (heading, critters.js HEADING_CARD_VERTEX). */
+/** A card body: `data` a TEX_SIZE square picture bottom row first, on a quad of `ext` (cardPicture's) that turns to the camera as `facer` does. */
 function cardBody(data, ext, frame, heading, label) {
   const map = new THREE.DataTexture(data, TEX_SIZE, TEX_SIZE, THREE.RGBAFormat, THREE.UnsignedByteType)
   map.colorSpace = THREE.SRGBColorSpace
@@ -220,16 +234,7 @@ function cardBody(data, ext, frame, heading, label) {
   quad.position.y = ext.cy
   const pivot = new THREE.Group().add(quad)
   const root = new THREE.Group().add(pivot)
-  const eye = new THREE.Vector3()
-  const face = (camera) => {
-    root.updateMatrixWorld()
-    root.worldToLocal(eye.copy(camera.position))
-    let yaw = Math.atan2(eye.x, eye.z)
-    // The quad's axis never turns past its body's: seen from behind, it shows the picture's back.
-    if (heading) yaw = THREE.MathUtils.clamp(Math.atan(Math.tan(yaw)), -Math.PI / 4, Math.PI / 4)
-    pivot.rotation.y = yaw
-  }
-  return { root, tick() {}, face, frame, stats: `${label}: 2 triangles · picture ${TEX_SIZE}×${TEX_SIZE}`, dispose: () => { map.dispose(); quad.geometry.dispose() } }
+  return { root, tick() {}, face: facer(root, pivot, heading), frame, stats: `${label}: 2 triangles · picture ${TEX_SIZE}×${TEX_SIZE}`, dispose: () => { map.dispose(); quad.geometry.dispose() } }
 }
 
 const flipRows = (top, size) => {
@@ -446,8 +451,8 @@ applyFilters()
 // --- the detail view ----------------------------------------------------------------
 
 // What the game draws of an asset (design/05-rendering.md): its LOD0, then its far card; and the generation the LOD0 was built from.
-const MODES = { lod0: 'LOD0', card: 'far card', dense: 'source mesh' }
-const modesOf = (a) => ['lod0', ...(a.card ? ['card'] : []), ...(a.dense ? ['dense'] : [])]
+const MODES = { lod0: 'LOD0', lod1: 'LOD1', lod2: 'LOD2', card: 'far card', dense: 'source mesh' }
+const modesOf = (a) => [...Array.from({ length: a.lods }, (_, i) => `lod${i}`), ...(a.card ? ['card'] : []), ...(a.dense ? ['dense'] : [])]
 let mode = 'lod0'
 
 const detailOrbit = { ...START_ORBIT }
@@ -531,10 +536,10 @@ async function openDetail(id, keepScroll = false) {
       show(body, clip ?? 'static mesh', clip)
     }
   } else {
-    const body = mode === 'card' ? await cardOf(a) : glbBody(await loadGlb(a.dense), null)
+    const mesh = mode.startsWith('lod'), body = mesh ? await natureBody(a.view.nature, Number(mode[3])) : mode === 'card' ? await cardOf(a) : glbBody(await loadGlb(a.dense), null)
     if (token !== openToken) { body.dispose(); return }
     box.classList.add('one')
-    stats.textContent = mode === 'card' ? body.stats : `source mesh, before the adaptive build: ${body.stats}`
+    stats.textContent = mesh ? `${MODES[mode]}: ${body.stats}` : mode === 'card' ? body.stats : `source mesh, before the adaptive build: ${body.stats}`
     show(body, MODES[mode])
   }
   showWire($('.qa-wire').checked)

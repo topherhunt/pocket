@@ -192,7 +192,7 @@ export function assetIndex(root) {
   const batches = batchOf()
   for (const a of out.values()) {
     a.batch = batches.get(a.id) ?? null
-    Object.assign(a, { tris: null, texPx: null, remeshed: null, thumb: null, thumbKey: null, bytes: null, dense: null, card: null })
+    Object.assign(a, { tris: null, texPx: null, remeshed: null, thumb: null, thumbKey: null, bytes: null, dense: null, card: null, lods: 1 })
     if (!a.view) continue
     const glb = a.view.glb && glbFacts(path.join(root, a.view.glb))
     const build = [PROP_WORK, CREATURE_WORK].map((w) => `${w}/${a.id}/meshes/0-adaptive.glb`).find(has)
@@ -211,6 +211,7 @@ export function assetIndex(root) {
     const dense = [`${PROP_WORK}/${a.id}/meshes/0.glb`, `${CREATURE_WORK}/${a.id}/meshes/0.glb`].find(has)
     if (dense && url(dense) !== a.view.glb) a.dense = url(dense)
     a.card = natural ? (natural.card ? 'spun' : null) : a.view.code ? null : a.view.vat ? 'heading' : a.kind === 'npc' ? (a.set === 'classic' ? null : 'front') : a.kind === 'creature' ? null : 'spun'
+    if (natural) a.lods = natural.lods
     if (buildings.has(a.id)) a.front = frontOf(buildings.get(a.id))
   }
   return [...out.values()]

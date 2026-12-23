@@ -3,6 +3,17 @@ const cross2 = (pts, a, b, c) => pts[b].clone().sub(pts[a]).cross(pts[c].clone()
 /** How far across the thinnest way a triangle is, metres. */
 export const fat = (pts, a, b, c) => cross2(pts, a, b, c) / Math.max(pts[a].distanceTo(pts[b]), pts[b].distanceTo(pts[c]), pts[c].distanceTo(pts[a]), 1e-6)
 
+/** The chain `ids` with its ends and the `keep` inner points its shape needs most: the one spanning the least area goes first. */
+export function thin(pts, ids, keep) {
+  const out = [...ids]
+  while (out.length > keep + 2) {
+    let least = Infinity, at = 0
+    for (let i = 1; i < out.length - 1; i++) { const a = cross2(pts, out[i - 1], out[i], out[i + 1]); if (a < least) { least = a; at = i } }
+    out.splice(at, 1)
+  }
+  return out
+}
+
 /** Fills between two chains that share both ends: of every way to zip them, the one with the fewest slivers. */
 export function zip(pts, spine, hem, face) {
   const m = spine.length - 1, n = hem.length - 1, memo = new Map()

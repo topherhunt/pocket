@@ -3,18 +3,22 @@ import * as forest from './forest.js'
 import * as highland from './highland.js'
 import * as jungle from './jungle.js'
 import * as swamp from './swamp.js'
+import { pineFacade } from './facade.js'
+import { RAGGED_PINE_FACADE } from './pine-ragged-facade.js'
+import { SCOTS_PINE_FACADE } from './pine-scots-facade.js'
+import { snowed } from './snow.js'
 
 const tree = (id, biome, name, build, note, more) => ({ id, biome, name, build, note, ...more })
 
-/** Every ragged tree up for review: `build()` gives its one geometry (kit.js), always the same; `snow` draws it under the season's snow, `low` lets its leaves hang to the ground, `giant` gives it 1500 triangles where the rest have 1000, `feet` is how many pieces of solid wood reach the ground where that isn't one. */
+/** Every ragged tree up for review: `build()` gives its one geometry (kit.js), always the same; `tiers` builds its LOD1 and its LOD2, a facade that turns to face her; `snow` marks one with snow lying on it (snow.js), which its triangle limit leaves out; `low` lets its leaves hang to the ground, `giant` gives it 1500 triangles where the rest have 1000, `feet` is how many pieces of solid wood reach the ground where that isn't one. */
 export const RAGGED_TREES = [
-  tree('pine-ragged', 'forest', 'Ragged pine', () => forest.raggedPine(11), 'Aurora\'s first pine, bough for bough.'),
-  tree('pine-scots', 'forest', 'Scots pine', () => forest.scotsPine(9), 'Aurora\'s second pine: broad pads on bare limbs.'),
+  tree('pine-ragged', 'forest', 'Ragged pine', () => forest.raggedPine(11), 'Aurora\'s first pine, bough for bough.', { tiers: [() => forest.raggedPine(11, { coarse: true }), () => pineFacade(RAGGED_PINE_FACADE)] }),
+  tree('pine-scots', 'forest', 'Scots pine', () => forest.scotsPine(9), 'Aurora\'s second pine: broad pads on bare limbs.', { tiers: [() => forest.scotsPine(9, { coarse: true }), () => pineFacade(SCOTS_PINE_FACADE)] }),
   tree('oak-ragged', 'forest', 'Ragged oak', () => forest.oak(4), 'A broadleaf by the pines\' rules: heaped domes of leaf, sky between the heaps.'),
   tree('oak-copper', 'forest', 'Copper oak', () => forest.oak(12, { layer: LAYER.MAT_ASPEN, tint: [0.95, 0.85, 0.8] }), 'The same oak from another seed, in autumn leaf.'),
-  tree('pine-ragged-snow', 'snow', 'Ragged pine in snow', () => forest.raggedPine(11), 'The forest\'s pine under the season\'s snow.', { snow: true }),
-  tree('pine-scots-snow', 'snow', 'Scots pine in snow', () => forest.scotsPine(9), 'The forest\'s pine under the season\'s snow.', { snow: true }),
-  tree('spruce-snow', 'snow', 'Snow spruce', () => highland.snowSpruce(5), 'A narrow spire whose boughs hang like wet sleeves.', { snow: true }),
+  tree('pine-ragged-snow', 'snow', 'Ragged pine in snow', () => snowed(forest.raggedPine(11)), 'The forest\'s pine with snow lying on the boughs the sky can reach.', { snow: true }),
+  tree('pine-scots-snow', 'snow', 'Scots pine in snow', () => snowed(forest.scotsPine(9)), 'The forest\'s pine with snow lying on the boughs the sky can reach.', { snow: true }),
+  tree('spruce-snow', 'snow', 'Snow spruce', () => snowed(highland.snowSpruce(5)), 'A narrow spire whose boughs hang like wet sleeves.', { snow: true }),
   tree('bristlecone-bare-a', 'snow', 'Bare bristlecone A', () => highland.bristlecone(3), 'A great twisted bare trunk with a few boughs that will not die.'),
   tree('bristlecone-bare-b', 'snow', 'Bare bristlecone B', () => highland.bristlecone(8), 'Another seed of the same.'),
   tree('juniper-old', 'canyon', 'Old juniper', () => highland.juniper(6), 'For the high canyons near snow: a wrung trunk, crooked arms, foliage in clumps at their ends.'),

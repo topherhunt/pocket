@@ -17,6 +17,21 @@ export const limbNormal = (along) => {
 /** Where a vertex 1 m of half width out stands from the centre line of a ribbon with marked normal `n`. */
 export const limbOffset = (n) => new THREE.Vector3(-n.z, 0, n.x).setLength(LIMB_TILT[0]).setY(LIMB_TILT[1])
 
+/** Turns `geometry`'s ribbons in place to face an eye far off toward the unit vector `out`, shaded as LIMB_VERTEX does: for a picture taken by a material without `limbTurn`. */
+export function turnLimbs(geometry, out) {
+  const { position, normal, uvProj, color } = geometry.attributes, p = new THREE.Vector3(), n = new THREE.Vector3()
+  for (let i = 0; i < position.count; i++) {
+    n.fromBufferAttribute(normal, i)
+    if (n.lengthSq() < 1.5) continue
+    const half = uvProj.getX(i), off = limbOffset(n), axis = n.clone().normalize(), f = out.clone().addScaledVector(axis, -out.dot(axis)).normalize(), side = axis.clone().cross(f)
+    p.fromBufferAttribute(position, i).addScaledVector(off, -half).addScaledVector(side, half)
+    f.addScaledVector(side, Math.sign(half)).normalize()
+    const k = 0.8 + 1.2 * THREE.MathUtils.smoothstep(f.y, -0.6, 0.5)
+    position.setXYZ(i, p.x, p.y, p.z); normal.setXYZ(i, f.x, f.y, f.z); color.setXYZ(i, color.getX(i) * k, color.getY(i) * k, color.getZ(i) * k)
+  }
+  return geometry
+}
+
 /** Vertex stage, before `defaultnormal_vertex`: the ribbon's own frame facing the head at `eye` (world, GLSL), and its round normal. Declares limbOn, limbS, limbAxis for LIMB_VERTEX. */
 export const limbNormalGlsl = (eye) => /* glsl */ `
   float limbOn = step( 1.5, dot( normal, normal ) );

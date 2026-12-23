@@ -36,9 +36,13 @@ The graph the gates walk has many rooms a few metres across, and drawn whole it 
 
 `src/world/fly.js`, shared with v17's viewer. The camera is a ball of 1 m that slides along any ground it meets, and flies at 10 m/s within 2 m of the nearest ground in any direction, up to 1000 m/s at 500 m. Put inside solid rock, it may fly out. The game's own flight (`src/player.js`) follows the same two rules. `scripts/check-fly.mjs` checks it.
 
-## Rock and sand
+## Rock, sand and grass
 
-The nearest rock texture repeats over twice v17's length (`BOULDER` in `src/v18/view.js`), and beaches wear the desert's sand.
+The nearest rock texture repeats over twice v17's length (`BOULDER` in `src/v18/view.js`), and beaches wear the desert's sand. Forest, jungle and swamp wear `public/terrain/woodland-grass.webp`, whose large light and dark patches `tools/even-tile.mjs` has evened out so that its repeat does not show; the mottling comes from the vertex colours.
+
+## Water
+
+`src/v18/water.js` draws all water with Aurora's shader. What it mirrors is baked: `scripts/v18-skyline.mjs` stands probes over the sea and each inland sheet (every 12 m on a pool, 50 m at sea) and writes, for each compass direction, how high the horizon stands and its colour, into `public/world-v18/skyline.bin` (3 MB) for the ten packs of one prefix. Run it again after any pack is baked; it takes about 15 s. Bridges, logs and boardwalks are not in the reflections. The cost of its two 3D textures on a headset is unmeasured.
 
 ## One-way drops
 

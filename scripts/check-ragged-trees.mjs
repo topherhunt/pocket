@@ -3,18 +3,20 @@ import assert from 'node:assert/strict'
 import { RAGGED_TREES } from '../src/props/ragged/index.js'
 
 const TRIANGLES = 1000, GIANT = 1500, PIECES = 60, SLIVER = 0.06, LEAF_FLOOR = 2, SKIRT = 0.75
-const LEAF = 2, WOOD = 0
+const LEAF = 2, WOOD = 0, SNOW = 4
 let failed = 0
 assert.equal(new Set(RAGGED_TREES.map((t) => t.id)).size, RAGGED_TREES.length, 'every tree has its own id')
 
 /** The rules a built tree breaks, as sentences. */
 export function faults(tree, g, again) {
-  const p = g.attributes.position.array, at = g.index.array, { part } = g.userData, out = [], tris = at.length / 3, most = tree.giant ? GIANT : TRIANGLES
+  const p = g.attributes.position.array, at = g.index.array, { part } = g.userData, out = [], snow = at.filter((i) => part[i] === SNOW).length / 3, tris = at.length / 3 - snow, most = tree.giant ? GIANT : TRIANGLES
   if (tris > most) out.push(`${tris} triangles, most ${most}`)
   if (p.length !== again.attributes.position.array.length || p.some((x, i) => x !== again.attributes.position.array[i])) out.push('two builds differ')
   if (g.boundingBox.min.y > 0) out.push(`it floats ${g.boundingBox.min.y.toFixed(2)} m up`)
   const low = Math.min(...part.map((k, i) => (k === LEAF ? p[i * 3 + 1] : 1e9)))
   if (!tree.low && low < LEAF_FLOOR) out.push(`a leaf hangs to ${low.toFixed(2)} m, lowest ${LEAF_FLOOR}`)
+  if ((snow > 0) !== !!tree.snow) out.push(tree.snow ? 'no snow on a snow tree' : 'snow on a tree that has none')
+  if (snow > tris * 0.75) out.push(`${snow} triangles of snow on ${tris}`)
   // Leaf triangles by height on their longest side, and the connected pieces they make.
   const root = part.map((_, i) => i), find = (i) => { while (root[i] !== i) i = root[i] = root[root[i]]; return i }
   let slivers = 0
@@ -37,12 +39,24 @@ export function faults(tree, g, again) {
   if (!tree.low && feet.length !== wanted) out.push(`${feet.length} pieces of solid wood reach the ground, not ${wanted}`)
   const short = Math.max(...feet)
   if (feet.length && short > -SKIRT) out.push(`a foot ends ${(-short).toFixed(2)} m under the ground, least ${SKIRT}`)
-  return { out, tris, pieces }
+  return { out, tris, snow, pieces }
 }
 
 for (const tree of RAGGED_TREES) {
-  const { out, tris, pieces } = faults(tree, tree.build(), tree.build())
-  console.log(`${out.length ? '  FAIL' : '  ok  '} ${tree.id.padEnd(20)} ${String(tris).padStart(5)} triangles, ${pieces} leaf sheets${out.length ? `: ${out.join('; ')}` : ''}`)
+  const { out, tris, snow, pieces } = faults(tree, tree.build(), tree.build())
+  console.log(`${out.length ? '  FAIL' : '  ok  '} ${tree.id.padEnd(20)} ${String(tris).padStart(5)} triangles${snow ? ` + ${snow} of snow` : ''}, ${pieces} leaf sheets${out.length ? `: ${out.join('; ')}` : ''}`)
+  failed += out.length ? 1 : 0
+}
+// A pine's lower tiers: the same tree, each in fewer triangles, none past the full one's outline by more than 0.3 m, which Aurora's fitted facades use at the tip.
+for (const tree of RAGGED_TREES.filter((t) => t.tiers)) {
+  const full = tree.build(), b = full.boundingBox, counts = [full.index.count / 3], out = []
+  for (const [i, build] of tree.tiers.entries()) {
+    const g = build(), c = g.boundingBox
+    counts.push(g.index.count / 3)
+    if (counts[i + 1] >= counts[i] * 0.6) out.push(`LOD${i + 1} has ${counts[i + 1]} triangles to LOD${i}'s ${counts[i]}`)
+    if (Math.abs(c.max.y - b.max.y) > 0.3 || c.min.x < b.min.x - 0.3 || c.max.x > b.max.x + 0.3) out.push(`LOD${i + 1} does not fill the outline of LOD0`)
+  }
+  console.log(`${out.length ? '  FAIL' : '  ok  '} ${tree.id.padEnd(20)} tiers of ${counts.join(', ')} triangles${out.length ? `: ${out.join('; ')}` : ''}`)
   failed += out.length ? 1 : 0
 }
 // A tree that breaks a rule is caught: the same oak, asked to pass as one built from another seed.

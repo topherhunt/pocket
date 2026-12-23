@@ -1,7 +1,7 @@
 import THREE from '../../three-instance.js'
 import { mulberry32 } from '../../sim/mathx.js'
 import { limbNormal, limbOffset } from './limb.js'
-import { zip, fat } from './zip.js'
+import { fat, thin, zip } from './zip.js'
 
 // What every ragged tree is made of (design/pocket/flora/ragged-trees.md): solid trunks, ribbons that face her for bare limbs, roots and vines, and leaves as connected opaque sheets whose ragged outline is geometry. One tree is one geometry in the prop layout, drawn by `createPropMaterial(tex, { vertexColors: true, limbTurn: true })`.
 
@@ -20,12 +20,17 @@ const lengthOf = (points) => points.reduce((s, p, i) => s + (i ? p.distanceTo(po
 /** A direction `azimuth` round the trunk, tilted `rise` (tangent) up. */
 export const toward = (azimuth, rise = 0) => V(Math.cos(azimuth), rise, Math.sin(azimuth)).normalize()
 
+// How many points of a bough's spine and of each side's outline a coarse tree keeps between butt and end.
+const COARSE = { spine: 1, hem: 3 }
+
 export class Tree {
-  constructor(seed) {
+  /** `coarse` builds the same tree off the same random draws in fewer triangles: its LOD1. */
+  constructor(seed, { coarse = false } = {}) {
+    this.coarse = coarse
     this.rand = mulberry32(seed)
     this.a = { position: [], normal: [], uvProj: [], color: [], texLayer: [] }
     this.index = []
-    /** Per vertex: 0 solid wood, 1 a ribbon, 2 a leaf sheet, 3 hanging moss. */
+    /** Per vertex: 0 solid wood, 1 a ribbon, 2 a leaf sheet, 3 hanging moss, 4 snow (snow.js). */
     this.part = []
     /** The line leaves are lit away from; a tree with a bent trunk sets its own. */
     this.axis = (p) => V(0, p.y, 0)
@@ -81,10 +86,15 @@ export class Tree {
       }
       rings.push(ring)
     }
-    for (let i = 0; i < n - 1; i++) for (let k = 0; k < sides; k++) {
-      const [a, b, c, d] = [rings[i][k], rings[i][k + 1], rings[i + 1][k], rings[i + 1][k + 1]]
-      this.index.push(a, c, b); if (radii[i + 1] > 0.001) this.index.push(b, c, d)
-    }
+    // A coarse trunk keeps every other column, its ridges, and only its foot's lowest and highest rings and its top.
+    const step = this.coarse ? 2 : 1, kept = rings.map((_, i) => i).filter((i) => !this.coarse || i === 0 || i === base || i === n - 1)
+    kept.slice(1).forEach((hi, at) => {
+      const lo = kept[at]
+      for (let k = 0; k < sides; k += step) {
+        const [a, b, c, d] = [rings[lo][k], rings[lo][k + step], rings[hi][k], rings[hi][k + step]]
+        this.index.push(a, c, b); if (radii[hi] > 0.001) this.index.push(b, c, d)
+      }
+    })
   }
 
   /** A ribbon along `points` that faces her, `halves` its half width at each; a last half of 0 is a point. Its texture runs in metres: the shader reads uvProj.x as the half width. */
@@ -146,7 +156,8 @@ export class Tree {
       }
       val.push(ids[last])
       const face = (a, b, c) => (side > 0 ? tris.push(a, b, c) : tris.push(a, c, b))
-      zip(pts, ids, val, face)
+      const outline = [ids[0]]
+      if (!this.coarse) zip(pts, ids, val, face)
       for (let k = 0; k < n; k++) {
         const du = us[k + 1] - us[k], lift = R(-1, 0.6) * ripple
         const tip = (f, m = 1) => { const u = Math.min(0.97, us[k] + du * f); return add(on(u, R(...reach) * m, lift), side, u, 1) }
@@ -155,10 +166,12 @@ export class Tree {
         for (let go = 0; go < 6; go++) {
           const mark = pts.length, x = two ? tip(R(0.2, 0.4), R(0.9, 1)) : tip(R(0.5, 0.85)), y = two ? tip(R(0.72, 0.98)) : x
           const faces = two ? [[val[k], x, y], [val[k], y, val[k + 1]]] : [[val[k], x, val[k + 1]]]
-          if (faces.every((f) => fat(pts, ...f) >= 0.07)) { faces.forEach((f) => face(...f)); break }
+          if (faces.every((f) => fat(pts, ...f) >= 0.07)) { if (!this.coarse) faces.forEach((f) => face(...f)); outline.push(...new Set([x, y])); break }
           pts.length = uvs.length = sh.length = mark
         }
+        outline.push(val[k + 1])
       }
+      if (this.coarse) zip(pts, thin(pts, ids, COARSE.spine), thin(pts, outline, COARSE.hem), face)
     }
     this.leafVertices(pts, uvs, sh, tris, { layer, tint, sky, outward, tile })
   }
@@ -220,7 +233,16 @@ export class Tree {
     this.ribbon(pts, [half * 0.55, half, half * 0.62, 0], { shade: (t) => 0.34 + 0.22 * t, ...o, part: 3 })
   }
 
+  /** Leaves out the vertices no triangle uses. */
+  compact() {
+    const at = new Map(), old = this.a, part = this.part
+    this.index = this.index.map((i) => { if (!at.has(i)) at.set(i, at.size); return at.get(i) })
+    this.part = [...at.keys()].map((i) => part[i])
+    this.a = Object.fromEntries(Object.entries(old).map(([k, list]) => { const size = list.length / part.length; return [k, [...at.keys()].flatMap((i) => list.slice(i * size, i * size + size))] }))
+  }
+
   finish() {
+    if (this.coarse) this.compact()
     const g = new THREE.BufferGeometry(), n = this.part.length
     for (const [k, size] of [['position', 3], ['normal', 3], ['uvProj', 2], ['color', 3], ['texLayer', 1]]) {
       if (this.a[k].length !== n * size) throw new Error(`ragged tree: ${k} has ${this.a[k].length} values, wants ${n * size}`)

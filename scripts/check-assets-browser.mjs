@@ -173,6 +173,29 @@ try {
   check(await js(`window.__assets.detailViews.some((v) => { let w = false; v.body.root.traverse((o) => { w ||= !!o.userData.wire }); return w })`), '"show triangles" lays the wireframe over a static mesh')
   await js(`document.querySelector('.qa-wire').click()`)
 
+  // A tree's overlay is its own material, over leaves cut out of the texture: the picture itself has to change.
+  const pine = assets.find((a) => a.id === 'pine-ragged')
+  const frames = 'new Promise((done) => { let left = 4; const step = () => (left-- ? requestAnimationFrame(step) : done(true)); step() })'
+  const shot = async () => { const { x, y, width, height } = await rect('.qa-clip'); await js(frames); return (await page.send('Page.captureScreenshot', { format: 'png', clip: { x: x + 20, y: y + 20 + await js('scrollY'), width: width - 120, height: height - 120, scale: 1 } })).data }
+  for (const mode of ['lod0', 'lod2']) {
+    await open(pine, mode)
+    const [bare, again] = [await shot(), await shot()]
+    await js(`document.querySelector('.qa-wire').click()`)
+    const lined = await shot()
+    await js(`document.querySelector('.qa-wire').click()`)
+    check(bare === again && lined !== bare, `"show triangles" draws lines over a tree's ${mode}`, `steady without: ${bare === again}, changed with: ${lined !== bare}`)
+  }
+  check(await lods(pine) === 'lod0,lod1,lod2,card', 'an imported pine offers its three meshes and its far card', await lods(pine))
+  const rungs = []
+  for (const mode of ['lod0', 'lod1', 'lod2', 'card']) rungs.push(n(await open(pine, mode)))
+  check(rungs.every((t, i) => !i || t < rungs[i - 1]), 'each of its rungs has fewer triangles than the last', rungs.join(' > '))
+  await open(pine, 'lod2')
+  const yawOf = async () => { await js(frames); return js(`window.__assets.detailViews[0].body.root.getObjectByName('spin').rotation.y`) }
+  const yawWas = await yawOf()
+  await js(`window.__assets.detailViews[0].orbit.theta += 1`)
+  const yawIs = await yawOf()
+  check(Math.abs(Math.abs(yawIs - yawWas) - 1) < 0.02, 'its LOD2 turns to face the camera', `${yawWas} -> ${yawIs}`)
+
   const creatureCard = await open(creature, 'card')
   check(/^far card, heading: 2 triangles/.test(creatureCard), `${creature.id}'s far card is its heading card`, creatureCard)
   const creatureLod = await open(creature, 'lod0')
