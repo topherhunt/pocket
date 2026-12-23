@@ -16,7 +16,7 @@ import { TEX_SIZE } from './textures.js'
 import { glowTime } from './creature-glow.js'
 import { SPOTS } from './pocket/eggs.js'
 import { SKIN_PX, eggShape, eggSkin, eggWear } from './pocket/egg-look.js'
-import { natureCard, natureMesh } from './models-nature.js'
+import { mossStates, natureCard, natureMesh } from './models-nature.js'
 import { commentButton } from './models-comments.js'
 
 const $ = (s, el = document) => el.querySelector(s)
@@ -197,8 +197,8 @@ function facer(root, pivot, heading = false) {
 }
 
 /** Mesh tier `lod` of a natural thing, framed as its LOD0; the last of three is a facade, which turns to the camera. */
-async function natureBody(id, lod = 0) {
-  const { root, mesh, box, tris, wire } = await natureMesh(id, lod)
+async function natureBody(id, lod = 0, state = null) {
+  const { root, mesh, box, tris, wire } = await natureMesh(id, lod, state)
   mesh.userData.wireMaterial = wire
   if (lod === 2) mesh.name = 'spin'
   return { root, tick() {}, ...(lod === 2 && { face: facer(root, mesh) }), frame: frameOf(box), stats: `${tris.toLocaleString()} triangles · ${TEX_SIZE} px tiles of the shared texture array`, dispose: () => root.children.forEach((o) => o.geometry.dispose()) }
@@ -206,7 +206,7 @@ async function natureBody(id, lod = 0) {
 
 /** The clips an asset can show, idle first, or a code-made one's variants; [] for a static mesh. */
 async function clipsOf(a) {
-  if (a.view.nature) return []
+  if (a.view.nature) return mossStates(a.view.nature)
   if (a.view.code === 'egg') return EGGS.map((e) => `${eggLabel(e)} ${e.seed}`)
   if (a.view.vat) return Object.keys((await rosterKit()).roster.forms[a.view.vat].clips)
   const names = (await loadGlb(a.view.glb)).animations.map((c) => c.name)
@@ -214,7 +214,7 @@ async function clipsOf(a) {
 }
 
 async function makeBody(a, clip) {
-  if (a.view.nature) return natureBody(a.view.nature)
+  if (a.view.nature) return natureBody(a.view.nature, 0, clip)
   if (a.view.code === 'egg') return eggBody(clip)
   if (a.view.vat) return vatBody(await rosterKit(), a.view.vat, clip)
   return glbBody(await loadGlb(a.view.glb), clip)
@@ -296,10 +296,10 @@ async function creatureCard(a) {
   return cardBody(flipRows(pool.pixels(wc.pictures.get(a.view.vat)), TEX_SIZE), cardPicture('heading', bounds), vatFrame(body), true, 'far card, heading')
 }
 
-async function cardOf(a) {
+async function cardOf(a, clip) {
   if (a.card === 'heading') return creatureCard(a)
   if (a.view.nature) {
-    const { pixels, ext, size } = await natureCard(renderer, a.view.nature)
+    const { pixels, ext, size } = await natureCard(renderer, a.view.nature, clip)
     return cardBody(flipRows(pixels, size), ext, frameOf((await natureMesh(a.view.nature)).box), false, 'far card, spun')
   }
   const frame = (await loadGlb(a.view.glb)).frame
@@ -525,15 +525,15 @@ async function openDetail(id, keepScroll = false) {
     box.append(cell)
     detailViews.push(makeView(view, a, body, detailOrbit))
   }
-  if (mode === 'lod0') {
+  if (mode === 'lod0' || (mode === 'card' && a.view.nature)) {
     const clips = await clipsOf(a)
     if (token !== openToken) return
     box.classList.toggle('one', clips.length === 0)
     for (const clip of clips.length ? clips : [null]) {
-      const body = await makeBody(a, clip)
+      const body = mode === 'card' ? await cardOf(a, clip) : await makeBody(a, clip)
       if (token !== openToken) { body.dispose(); return }
-      stats.textContent = `LOD0: ${body.stats}${a.bytes ? ` · ${Math.round(a.bytes / 1024)} KB on disk` : ''}`
-      show(body, clip ?? 'static mesh', clip)
+      stats.textContent = mode === 'card' ? body.stats : `LOD0: ${body.stats}${a.bytes ? ` · ${Math.round(a.bytes / 1024)} KB on disk` : ''}`
+      show(body, clip ?? (mode === 'card' ? MODES.card : 'static mesh'), clip)
     }
   } else {
     const mesh = mode.startsWith('lod'), body = mesh ? await natureBody(a.view.nature, Number(mode[3])) : mode === 'card' ? await cardOf(a) : glbBody(await loadGlb(a.dense), null)

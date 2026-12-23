@@ -360,9 +360,10 @@ const PROP_VARIANTS = [
   ['plain, batched', createPropMaterial(atlas), { batched: true }, PROP_MARKS],
   ['plain, unbatched', createPropMaterial(atlas), { batched: false }, PROP_MARKS],
   ['vertexColors', createPropMaterial(atlas, { vertexColors: true }), { vertexColors: true }, PROP_MARKS],
-  // The ragged trees, bare and with painted snow: two programs, and the bare one carries none of the snow.
-  ['ragged tree', createPropMaterial(atlas, { vertexColors: true, limbTurn: true }), { vertexColors: true, batched: false, instanced: true }, { ...PROP_MARKS, absent: { vert: [...SEASON_MARKS.vert, 'aSnow'], frag: [...SEASON_MARKS.frag, 'vUpperSnow'] } }],
+  // The ragged trees, bare, with painted snow and with moss to hide: three programs, and the bare one carries nothing of the others.
+  ['ragged tree', createPropMaterial(atlas, { vertexColors: true, limbTurn: true }), { vertexColors: true, batched: false, instanced: true }, { ...PROP_MARKS, absent: { vert: [...SEASON_MARKS.vert, 'aSnow', 'aMoss'], frag: [...SEASON_MARKS.frag, 'vUpperSnow'] } }],
   ['ragged tree, snow', createPropMaterial(atlas, { vertexColors: true, limbTurn: true, snow: true }), { vertexColors: true, batched: false, instanced: true }, { vert: [...PROP_MARKS.vert, 'vUpperSnow = aSnow;'], frag: [...PROP_MARKS.frag, 'float snowGrain = diffuseColor.g;', 'if ( faceDirection > 0.0 ) diffuseColor.rgb = mix('] }],
+  ['ragged tree, moss halves', createPropMaterial(atlas, { vertexColors: true, limbTurn: true, mossHalves: true }), { vertexColors: true, batched: false, instanced: true }, { ...PROP_MARKS, vert: [...PROP_MARKS.vert, 'attribute float aMossHide;', 'mod( aMossHide, 2.0 )'] }],
   // What a town draws near: the glass glows on a uniform after dark (towns.js windowGlow).
   [
     'window glow',

@@ -1,16 +1,17 @@
 // The ragged trees keep the rules of design/pocket/flora/ragged-trees.md: `node scripts/check-ragged-trees.mjs`
 import assert from 'node:assert/strict'
 import { RAGGED_TREES } from '../src/props/ragged/index.js'
+import { MOSS_STATES, shownIndex } from '../src/props/ragged/moss.js'
 
 const TRIANGLES = 1000, GIANT = 1500, PIECES = 60, SLIVER = 0.06, LEAF_FLOOR = 2, SKIRT = 0.75
-const LEAF = 2, WOOD = 0, SNOW = 4
+const LEAF = 2, WOOD = 0
 let failed = 0
 assert.equal(new Set(RAGGED_TREES.map((t) => t.id)).size, RAGGED_TREES.length, 'every tree has its own id')
 
 /** The rules painted snow breaks on one mesh of `tree`: on leaves alone, with some of them bare and some white, every leaf's front its upper side. */
 function painted(tree, g, sheet = true) {
   const s = g.attributes.aSnow?.array, { part } = g.userData, p = g.attributes.position.array, at = g.index.array, out = []
-  if (!!s !== (tree.snow === 'painted')) return [s ? 'painted snow on a tree without it' : 'no painted snow on a tree that has it']
+  if (!!s !== !!tree.snow) return [s ? 'painted snow on a tree without it' : 'no painted snow on a tree that has it']
   if (!s) return out
   if (s.some((k) => !(k >= 0 && k <= 1)) || !s.some((k) => k > 0.6) || !s.some((k) => k < 0.4)) out.push('its painted snow does not run from bare to white')
   if (!sheet) return out
@@ -24,15 +25,13 @@ function painted(tree, g, sheet = true) {
 
 /** The rules a built tree breaks, as sentences. */
 export function faults(tree, g, again) {
-  const p = g.attributes.position.array, at = g.index.array, { part } = g.userData, out = [], snow = at.filter((i) => part[i] === SNOW).length / 3, tris = at.length / 3 - snow, most = tree.giant ? GIANT : TRIANGLES
+  const p = g.attributes.position.array, at = g.index.array, { part } = g.userData, out = [], tris = at.length / 3, most = tree.giant ? GIANT : TRIANGLES
   if (tris > most) out.push(`${tris} triangles, most ${most}`)
   if (p.length !== again.attributes.position.array.length || p.some((x, i) => x !== again.attributes.position.array[i])) out.push('two builds differ')
   if (g.boundingBox.min.y > 0) out.push(`it floats ${g.boundingBox.min.y.toFixed(2)} m up`)
   const low = Math.min(...part.map((k, i) => (k === LEAF ? p[i * 3 + 1] : 1e9)))
   if (!tree.low && low < LEAF_FLOOR) out.push(`a leaf hangs to ${low.toFixed(2)} m, lowest ${LEAF_FLOOR}`)
-  if ((snow > 0) !== (tree.snow === 'mesh')) out.push(snow ? 'triangles of snow on a tree without them' : 'no triangles of snow on a tree that has them')
   out.push(...painted(tree, g))
-  if (snow > tris * 0.75) out.push(`${snow} triangles of snow on ${tris}`)
   // Leaf triangles by height on their longest side, and the connected pieces they make.
   const root = part.map((_, i) => i), find = (i) => { while (root[i] !== i) i = root[i] = root[root[i]]; return i }
   let slivers = 0
@@ -55,12 +54,12 @@ export function faults(tree, g, again) {
   if (!tree.low && feet.length !== wanted) out.push(`${feet.length} pieces of solid wood reach the ground, not ${wanted}`)
   const short = Math.max(...feet)
   if (feet.length && short > -SKIRT) out.push(`a foot ends ${(-short).toFixed(2)} m under the ground, least ${SKIRT}`)
-  return { out, tris, snow, pieces }
+  return { out, tris, pieces }
 }
 
 for (const tree of RAGGED_TREES) {
-  const { out, tris, snow, pieces } = faults(tree, tree.build(), tree.build())
-  console.log(`${out.length ? '  FAIL' : '  ok  '} ${tree.id.padEnd(20)} ${String(tris).padStart(5)} triangles${snow ? ` + ${snow} of snow` : ''}, ${pieces} leaf sheets${out.length ? `: ${out.join('; ')}` : ''}`)
+  const { out, tris, pieces } = faults(tree, tree.build(), tree.build())
+  console.log(`${out.length ? '  FAIL' : '  ok  '} ${tree.id.padEnd(20)} ${String(tris).padStart(5)} triangles, ${pieces} leaf sheets${out.length ? `: ${out.join('; ')}` : ''}`)
   failed += out.length ? 1 : 0
 }
 // A pine's lower tiers: the same tree, each in fewer triangles, none past the full one's outline by more than 0.3 m, which Aurora's fitted facades use at the tip.
@@ -86,5 +85,23 @@ for (const [id, bare] of [['pine-ragged-white', 'pine-ragged'], ['pine-scots-whi
   assert.equal(g.index.count, green.build().index.count, `${id} has ${bare}'s triangles`)
   const t = g.index.array.findIndex((i, k) => k % 3 === 0 && g.userData.part[i] === LEAF), at = g.index.array;[at[t], at[t + 1]] = [at[t + 1], at[t]]
   assert.ok(painted(white, g).includes('a leaf whose front is its underside'), 'the check sees a leaf turned over')
+}
+// The mossy claw's four states: each half is a fair share of the moss, no triangle is in both, and all hidden leaves the bare claw, triangle for triangle.
+{
+  const [mossy, bare] = ['dead-claw-mossy', 'dead-claw'].map((id) => RAGGED_TREES.find((t) => t.id === id).build()), half = mossy.attributes.aMoss.array, at = mossy.index.array
+  assert.ok(mossy.userData.part.every((k, i) => (k === 3) === (half[i] > 0)), 'every moss vertex is in a half, and nothing else is')
+  for (let t = 0; t < at.length; t += 3) assert.ok(half[at[t]] === half[at[t + 1]] && half[at[t]] === half[at[t + 2]], 'no triangle joins the halves')
+  const corners = (g, index) => Array.from(index).flatMap((i) => [...g.attributes.position.array.slice(i * 3, i * 3 + 3)])
+  const [full, noA, noB, none] = MOSS_STATES.map((s) => shownIndex(mossy, s.hide)), share = (full.length - noA.length) / (full.length - none.length)
+  assert.equal(full.length, at.length, 'the full state shows it all')
+  assert.ok(share > 0.4 && share < 0.6 && full.length - noA.length + full.length - noB.length === full.length - none.length, `the halves share the moss evenly: ${share.toFixed(2)}`)
+  assert.deepEqual(corners(mossy, none), corners(bare, bare.index.array), 'with all moss hidden it is the bare claw')
+  console.log(`  ok   dead-claw-mossy      states of ${[full, noA, noB, none].map((s) => s.length / 3).join(', ')} triangles`)
+}
+// The thorn knot's canes only climb from the ground they root in: past a cane's or thorn's first pair of vertices none is under it.
+{
+  const g = RAGGED_TREES.find((t) => t.id === 'thorn-knot').build(), p = g.attributes.position, under = Array.from({ length: p.count }, (_, i) => i).filter((i) => p.getY(i) < 0), joined = new Set()
+  g.index.array.forEach((i, k) => { if (k % 3 === 2) joined.add(i) })
+  assert.ok(under.length > 0 && under.every((i) => !joined.has(i)), 'only the butts of the thorn knot\'s canes are under the ground')
 }
 process.exit(failed ? 1 : 0)

@@ -30,10 +30,14 @@ export class Tree {
     this.rand = mulberry32(seed)
     this.a = { position: [], normal: [], uvProj: [], color: [], texLayer: [] }
     this.index = []
-    /** Per vertex: 0 solid wood, 1 a ribbon, 2 a leaf sheet, 3 hanging moss, 4 snow (snow.js). */
+    /** Per vertex: 0 solid wood, 1 a ribbon, 2 a leaf sheet, 3 hanging moss. */
     this.part = []
+    /** Per vertex: the half of its moss it belongs to, 1 or 2, else 0 (moss.js); `mossHalf` is what the moss hung next is given. */
+    this.moss = []; this.mossHalf = 0
     /** The line leaves are lit away from; a tree with a bent trunk sets its own. */
     this.axis = (p) => V(0, p.y, 0)
+    /** Every dome as a disc and its vertices `[from, to)`, for `shadow`. */
+    this.domes = []
   }
 
   R(a, b) { return a + (b - a) * this.rand() }
@@ -41,7 +45,7 @@ export class Tree {
 
   vertex(p, n, u, v, shade, layer, tint, part) {
     this.a.position.push(p.x, p.y, p.z); this.a.normal.push(n.x, n.y, n.z); this.a.uvProj.push(u, v)
-    this.a.color.push(shade * tint[0], shade * tint[1], shade * tint[2]); this.a.texLayer.push(layer); this.part.push(part)
+    this.a.color.push(shade * tint[0], shade * tint[1], shade * tint[2]); this.a.texLayer.push(layer); this.part.push(part); this.moss.push(part === 3 ? this.mossHalf : 0)
     return this.part.length - 1
   }
 
@@ -59,7 +63,7 @@ export class Tree {
 
   /**
    * Solid wood round `points`, `radii` at each: a trunk or a great limb. `lobes` [count, depth] flutes it, `twist` turns the flutes, radians a metre.
-   * `roots` (parts.js rootCrown) draws its foot in the same mesh, one root to a flute; `skirt` [depth, radius] only runs the foot it has further down.
+   * `roots` (parts.js rootCrown) draws its foot in the same mesh, one root to a flute, a `round` ring cutting each side in three so its roots come out curved; `skirt` [depth, radius] only runs the foot it has further down.
    */
   wood(points, radii, { layer, sides = 6, tint = [1, 1, 1], shade = () => 1, lobes, twist = 0, tile = 1, roots, skirt }) {
     if (roots && (roots.each.length !== lobes[0] || sides !== 2 * lobes[0])) throw new Error('ragged tree: a root crown wants one flute a root and two sides a flute')
@@ -77,10 +81,10 @@ export class Tree {
       x = (x ?? (Math.abs(t.x) < 0.9 ? V(1, 0, 0) : V(0, 0, 1))).clone().addScaledVector(t, -t.dot(x ?? (Math.abs(t.x) < 0.9 ? V(1, 0, 0) : V(0, 0, 1)))).normalize()
       const y = t.clone().cross(x), depth = crown?.depth ?? lobes?.[1]
       if (i) run += points[i].distanceTo(points[i - 1])
-      const ring = []
-      for (let k = 0; k <= sides; k++) {
-        const wave = lobes ? Math.cos((k / sides) * TAU * lobes[0]) : 0, root = crown && roots.at(k, crown)
-        const a = (k / sides) * TAU + Math.max(0, run) * twist + (roots?.turn ?? 0) + (root?.turn ?? 0), flute = lobes ? 1 + depth * wave * (root?.reach ?? 1) : 1
+      const ring = [], fine = crown?.round ? 3 : 1
+      for (let j = 0; j <= sides * fine; j++) {
+        const root = crown && roots.at(j / fine, crown), k = root?.side ?? j, wave = root?.wave ?? (lobes ? Math.cos((k / sides) * TAU * lobes[0]) : 0)
+        const a = (k / sides) * TAU + Math.max(0, run) * twist + (roots?.turn ?? 0) + (root?.turn ?? 0), flute = lobes ? 1 + depth * wave : 1
         const out = x.clone().multiplyScalar(Math.cos(a)).addScaledVector(y, Math.sin(a))
         ring.push(this.vertex(points[i].clone().addScaledVector(out, radii[i] * flute), out, (k / sides) * wraps, run / tile, shade(Math.max(0, i - base) / (n - 1 - base), flute) * (lobes ? 0.86 + 0.14 * wave : 1), layer, tint, 0))
       }
@@ -89,10 +93,10 @@ export class Tree {
     // A coarse trunk keeps every other column, its ridges, and only its foot's lowest and highest rings and its top.
     const step = this.coarse ? 2 : 1, kept = rings.map((_, i) => i).filter((i) => !this.coarse || i === 0 || i === base || i === n - 1)
     kept.slice(1).forEach((hi, at) => {
-      const lo = kept[at]
-      for (let k = 0; k < sides; k += step) {
-        const [a, b, c, d] = [rings[lo][k], rings[lo][k + step], rings[hi][k], rings[hi][k + step]]
-        this.index.push(a, c, b); if (radii[hi] > 0.001) this.index.push(b, c, d)
+      const [low, high] = [kept[at], hi].map((i) => rings[i].filter((_, k) => k % step === 0)), a = low.length - 1, b = high.length - 1
+      for (let i = 0, j = 0; i < a || j < b;) {
+        if (j === b || (i < a && (i + 0.5) / a <= (j + 0.5) / b)) { if (radii[kept[at]] > 0.001) this.index.push(low[i], high[j], low[i + 1]); i++ }
+        else { if (radii[hi] > 0.001) this.index.push(low[i], high[j], high[j + 1]); j++ }
       }
     })
   }
@@ -202,7 +206,27 @@ export class Tree {
         pts.length = uvs.length = sh.length = mark
       }
     }
+    const from = this.part.length
     this.leafVertices(pts, uvs, sh, tris, { layer, tint, sky, outward, tile })
+    const size = (r[0] + r[1]) / 2
+    this.domes.push({ at: at.clone().addScaledVector(n, -0.35 * drop * size), n, r: size, from, to: this.part.length })
+  }
+
+  /** Darkens each dome's leaves by how much of the sky the other domes hide from them, down to `least` where they hide it all. Call it once the crown is whole. */
+  shadow(least) {
+    const sky = [UP, UP, ...Array.from({ length: 6 }, (_, k) => toward((k * TAU) / 6, 1.1))], { position, color } = this.a
+    for (const own of this.domes) for (let i = own.from; i < own.to; i++) {
+      const p = V(position[i * 3], position[i * 3 + 1], position[i * 3 + 2]); let open = 0
+      for (const d of sky) {
+        let light = 1
+        for (const o of this.domes) {
+          const run = o === own ? -1 : o.at.clone().sub(p).dot(o.n) / d.dot(o.n)
+          if (run > 0.1) light *= 1 - Math.min(1, Math.max(0, (1.1 - p.clone().addScaledVector(d, run).distanceTo(o.at) / o.r) / 0.4))
+        }
+        open += light / sky.length
+      }
+      for (let k = 0; k < 3; k++) color[i * 3 + k] *= least + (1 - least) * open
+    }
   }
 
   /** Moss hung under `path` as one connected curtain, `drop(t)` metres long: its hem falls to teeth of very different lengths. */
@@ -235,9 +259,9 @@ export class Tree {
 
   /** Leaves out the vertices no triangle uses. */
   compact() {
-    const at = new Map(), old = this.a, part = this.part
+    const at = new Map(), old = this.a, { part, moss } = this
     this.index = this.index.map((i) => { if (!at.has(i)) at.set(i, at.size); return at.get(i) })
-    this.part = [...at.keys()].map((i) => part[i])
+    this.part = [...at.keys()].map((i) => part[i]); this.moss = [...at.keys()].map((i) => moss[i])
     this.a = Object.fromEntries(Object.entries(old).map(([k, list]) => { const size = list.length / part.length; return [k, [...at.keys()].flatMap((i) => list.slice(i * size, i * size + size))] }))
   }
 
@@ -249,6 +273,7 @@ export class Tree {
       if (this.a[k].some((x) => !Number.isFinite(x))) throw new Error(`ragged tree: ${k} holds a number that is not finite`)
       g.setAttribute(k, new THREE.Float32BufferAttribute(this.a[k], size))
     }
+    if (this.moss.some((half) => half)) g.setAttribute('aMoss', new THREE.Float32BufferAttribute(this.moss, 1))
     g.setIndex(this.index)
     g.computeBoundingBox(); g.computeBoundingSphere()
     g.userData.part = this.part

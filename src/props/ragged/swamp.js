@@ -72,33 +72,38 @@ export function cypress(seed) {
   return T.finish()
 }
 
-/** Wholly bare: two trunks from one foot, and long thin limbs clutching at the sky. */
-export function claw(seed) {
-  const T = new Tree(seed), a = T.R(0, 6.28)
+/** Two trunks from one foot, and long thin limbs clutching at the sky: bare, or the same tree `mossy`, whose moss hangs in two halves an instance can hide (moss.js). */
+export function claw(seed, { mossy = false } = {}) {
+  const T = new Tree(seed), a = T.R(0, 6.28), paths = []
   for (const [turn, long, r] of [[0, 7, 0.34], [Math.PI + T.R(-0.5, 0.5), 5.4, 0.25]]) {
     const trunk = [V(0, -0.3, 0), ...T.crook(V(0, 0.2, 0), toward(a + turn, 2.4), long, 4, 0.38, (d) => { d.y = Math.max(0.6, d.y) })]
     T.wood(trunk, [r * 1.7, r * 1.15, r * 0.85, r * 0.65, r * 0.45, r * 0.2], { ...DEAD, twist: 0.5, shade: deadShade, ...(turn ? { sides: 6, lobes: [3, 0.15], skirt: [1, r * 1.7] } : { sides: 12, lobes: [6, 0.15], roots: rootCrown(T, 6, 0.4) }) })
-    for (const { t, azimuth } of seats(T, long > 6 ? 7 : 5, [0.42, 1])) bare(T, along(trunk, t), toward(azimuth, T.R(0.3, 1.1)), T.R(2, 3.2) * (1.2 - 0.4 * t), 0.1, { wood: DEAD, depth: 1, forks: [2, 3], kink: 0.5, pull: (d) => { d.y += 0.1 } })
+    for (const { t, azimuth } of seats(T, long > 6 ? 7 : 5, [0.42, 1])) paths.push(...bare(T, along(trunk, t), toward(azimuth, T.R(0.3, 1.1)), T.R(2, 3.2) * (1.2 - 0.4 * t), 0.1, { wood: DEAD, depth: 1, forks: [2, 3], kink: 0.5, pull: (d) => { d.y += 0.1 } }))
   }
+  if (mossy) drape(T, paths, { moss: MOSS, drop: [0.8, 2], share: 0.85 })
   return T.finish()
 }
 
-const mangroveCrown = (T, spots, y0, y1, r = [0.95, 1.4], points = 9) => {
+const mangroveCrown = (T, spots, y0, y1, r = [0.95, 1.4], points = 9, look = LEAF) => {
   const shade = crownShade(y0, y1)
-  for (const p of spots) { const w = T.R(...r), out = p.clone().sub(T.axis(p)).setY(0); T.dome({ ...LEAF, at: p, face: V(0, 1, 0).addScaledVector(out, 0.14), heading: out.lengthSq() > 0.01 ? out : undefined, r: [w, w * T.R(0.7, 0.9)], drop: T.R(0.35, 0.6), points, shade }) }
+  for (const p of spots) { const w = T.R(...r), out = p.clone().sub(T.axis(p)).setY(0); T.dome({ ...look, at: p, face: V(0, 1, 0).addScaledVector(out, 0.14), heading: out.lengthSq() > 0.01 ? out : undefined, r: [w, w * T.R(0.7, 0.9)], drop: T.R(0.35, 0.6), points, shade }) }
 }
 
-/** The classic: a slim trunk that never reaches the water, held up on a cage of arching roots. */
+/** The classic: a slim trunk that never reaches the water, held up on a cage of arching roots that run on 4.5 m under the ground, past the bed of the deepest channel. */
 export function stiltMangrove(seed) {
   const T = new Tree(seed)
-  const trunk = T.crook(V(0, 2, 0), V(0.1, 1, 0), 3.6, 3, 0.28); T.wood(trunk, [0.26, 0.24, 0.17, 0.08], { ...ROOT, layer: LAYER.FLORA_MANGROVE_BARK, sides: 6, shade: deadShade })
+  const trunk = T.crook(V(0, 2, 0), V(0.1, 1, 0), 3.6, 3, 0.28), wood = { ...ROOT, layer: LAYER.FLORA_MANGROVE_BARK }
+  T.wood([V(0.13, 0.7, 0.06), V(0.04, 1.4, 0), ...trunk], [0, 0.17, 0.26, 0.24, 0.17, 0.08], { ...wood, sides: 6, shade: deadShade })
+  // The taproot leaves the trunk near its point and carries on down.
+  T.ribbon([V(0.04, 1.4, 0), V(0.13, 0.8, 0.06), V(0.08, 0.2, 0.14), V(0.2, -4.5, 0.2)], [0.11, 0.1, 0.09, 0.07], { ...wood, shade: (t) => 0.6 - 0.15 * t })
   T.axis = axisOf(trunk)
   for (let k = 0; k < 17; k++) {
-    const root = stilt(T, V(0, T.R(1.9, 3.1), 0), k * 2.4 + T.R(-0.3, 0.3), T.R(1, 3.4), T.R(0.06, 0.11), { wood: ROOT })
-    if (T.rand() < 0.6) stilt(T, along(root, T.R(0.35, 0.6)), k * 2.4 + T.R(-1.3, 1.3), T.R(0.5, 1.3), 0.05, { wood: ROOT, stretches: 3 })
+    const root = stilt(T, V(0, T.R(1.9, 3.1), 0), k * 2.4 + T.R(-0.3, 0.3), T.R(1, 3.4), T.R(0.06, 0.11), { wood: ROOT, sink: 4.5 })
+    if (T.rand() < 0.6) stilt(T, along(root, T.R(0.35, 0.6)), k * 2.4 + T.R(-1.3, 1.3), T.R(0.5, 1.3), 0.05, { wood: ROOT, stretches: 3, kink: 0.06, sink: 4.5 })
   }
   const tips = seats(T, 7, [0.45, 1]).map(({ t, azimuth }) => { const [{ points }] = bare(T, along(trunk, t), toward(azimuth, T.R(0.2, 0.8)), T.R(1.5, 2.5), 0.08, { wood: ROOT, depth: 0, stretches: 3, kink: 0.35 }); return points })
-  mangroveCrown(T, tips.flatMap((p) => [along(p, 1), along(p, 0.7).add(V(T.R(-0.8, 0.8), 0.4, T.R(-0.8, 0.8))), along(p, 0.35).add(V(T.R(-0.5, 0.5), 0.7, T.R(-0.5, 0.5)))]), 3.6, 6.6, [0.8, 1.2], 8)
+  mangroveCrown(T, tips.flatMap((p) => [along(p, 1), along(p, 0.7).add(V(T.R(-0.8, 0.8), 0.4, T.R(-0.8, 0.8))), along(p, 0.35).add(V(T.R(-0.5, 0.5), 0.7, T.R(-0.5, 0.5)))]), 3.6, 6.6, [0.8, 1.2], 8, { ...LEAF, tint: [0.7, 1.08, 0.45] })
+  T.shadow(0.35)
   return T.finish()
 }
 

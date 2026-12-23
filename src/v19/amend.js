@@ -9,7 +9,7 @@ export const AMENDS = {
   1: [['slide', 778.5, 1246.5]],
   4: [['slide', 279.5, -1418.5], ['slide', 366.5, -766.5], ['slide', -27, -479], ['slide', 337.5, -694], ['slide', 46.5, -753], ['bank', 558, -1432], ['bank', 74, -888], ['bank', 64, -892]],
   6: [['bank', 370, 581]],
-  9: [['slide', -764.5, -107], ['slide', -266.5, -99], ['slide', -392, -141]],
+  9: [['slide', -266.5, -99], ['slide', -392, -141]],
 }
 const ROUND = 9, BANK = 4.5 // how far (m) about a bank the ground may move, and how far it is looked at
 const RAMP = { fall: 0.5, least: 4, left: 3 } // ground steeper than this (rise over run) is a bank's; the least of it (m2) a bank to lay flatter has, and the most it may be left with

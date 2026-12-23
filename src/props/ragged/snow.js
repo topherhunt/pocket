@@ -1,12 +1,7 @@
 import THREE from '../../three-instance.js'
-import { LAYER } from '../../textures.js'
 
-// Snow lying on a ragged tree: on every leaf sheet a band along its outer hem, where open sky reaches it. `snowed` lays it as geometry, a lip oversailing the hem; `whitened` marks it per vertex, for the material's `snow` to paint on upper faces.
+// Snow lying on a ragged tree: on every leaf sheet a band along its outer hem, where open sky reaches it. `whitened` marks it per vertex, for the material's `snow` to paint on upper faces.
 
-/** The part number of a snow vertex (kit.js Tree.part). */
-export const SNOW = 4
-// Metres: how high the snow lies on the hem and inside its band, how high at the band's own edge, and how far it oversails the hem.
-const DEEP = 0.04, THIN = 0.008, OUT = 0.035
 // How much of its surroundings' sky a point needs to be snowed, and how flat it must be (its normal's rise).
 const OPEN = 0.4, FLAT = 0.25
 const ROUND = [[0, 0], ...Array.from({ length: 8 }, (_, i) => [Math.cos(i * Math.PI / 4) * 0.15, Math.sin(i * Math.PI / 4) * 0.15])]
@@ -60,41 +55,6 @@ function lying(tree) {
   }
 
   return { leaf, corners }
-}
-
-/** `tree` with snow on it as triangles. */
-export function snowed(tree) {
-  const { leaf, corners } = lying(tree), at = tree.index.array, { part } = tree.userData
-  const n0 = tree.attributes.position.count, add = { position: [], normal: [], uvProj: [], color: [], texLayer: [] }, index = [], made = new Map()
-  const vertex = (name, p, n, edge) => {
-    if (!made.has(name)) {
-      made.set(name, n0 + made.size)
-      const tint = edge ? [0.66, 0.75, 0.88] : [0.93, 0.97, 1]
-      add.position.push(...p.toArray()); add.normal.push(...n.toArray()); add.uvProj.push(p.x, p.z); add.color.push(...tint); add.texLayer.push(LAYER.SNOW)
-    }
-    return made.get(name)
-  }
-  const whole = (k) => { const c = corners.get(k), p = c.p.clone(); p.y += DEEP; if (c.hem && c.off.lengthSq() > 1e-6) p.addScaledVector(c.off.clone().normalize(), OUT); return vertex(k, p, c.n, false) }
-  const cut = (k, l) => {
-    const [i, j] = [k, l].sort(), a = corners.get(i), b = corners.get(j), t = a.lie / (a.lie - b.lie), p = a.p.clone().lerp(b.p, t)
-    p.y += THIN
-    return vertex(`${i}|${j}`, p, a.n.clone().lerp(b.n, t).normalize(), true)
-  }
-  for (const { ks } of leaf) {
-    const ring = ks.flatMap((k, j) => {
-      const l = ks[(j + 1) % 3], here = corners.get(k).lie > 0, next = corners.get(l).lie > 0
-      return [...(here ? [whole(k)] : []), ...(here !== next ? [cut(k, l)] : [])]
-    })
-    for (let i = 2; i < ring.length; i++) index.push(ring[0], ring[i - 1], ring[i])
-  }
-
-  const g = new THREE.BufferGeometry()
-  for (const [name, more] of Object.entries(add)) { const old = tree.attributes[name]; g.setAttribute(name, new THREE.Float32BufferAttribute([...old.array, ...more], old.itemSize)) }
-  g.setIndex([...at, ...index])
-  g.computeBoundingBox(); g.computeBoundingSphere()
-  g.userData = { ...tree.userData, part: [...part, ...Array(made.size).fill(SNOW)] }
-  tree.dispose()
-  return g
 }
 
 // How fast the whitening fades across the edge of the snow, per unit of `lie`.

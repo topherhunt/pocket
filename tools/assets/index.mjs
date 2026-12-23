@@ -94,7 +94,7 @@ export function saveThumb(root, id, key, webp) {
 }
 
 /** Every asset as { id, kind, name, set, biome, plan, stage, view, image, prompt, info, batch, tris, texPx, remeshed, thumb, thumbKey, bytes, dense, card }.
- * `kind` is creature, npc, building, prop, item (what a player picks up or uses), nature, or discarded (a plant Topher turned down, kept for its contours); a `stage` of 'candidate' awaits his pick or lost it.
+ * `kind` is creature, npc, building, prop, item (what a player picks up or uses), nature, or discarded (a plant Topher turned down, kept for its contours); a `stage` of 'picked' is a tree he chose for a biome, 'candidate' one that awaits his pick or lost it.
  * `view` is null, { vat: rosterKey }, { glb: url }, { code: id } (CODE_MADE) or { nature: id } (nature.js), `tris` and `texPx` its triangles and map width; `remeshed` the day the current adaptive
  * build made it, or null where it never has; `thumb` the URL of its current still or null; `bytes` a GLB's size with its textures;
  * `dense` the URL of the generation the adaptive build reduced; `card` the far card the game draws for it ('spun', 'heading', 'front'); a meshed
@@ -169,7 +169,7 @@ export function assetIndex(root) {
   const nature = new Map(natureList(JSON.parse(fs.readFileSync(path.join(root, 'public/flora/flora.json'), 'utf8'))).map((n) => [n.id, n]))
   for (const n of nature.values()) {
     if (out.has(n.id)) throw new Error(`assets: ${n.id} is both a natural thing and a ${out.get(n.id).kind}`)
-    add({ id: n.id, kind: n.kind, name: n.name, set: n.set, biome: n.biome, plan: null, stage: n.stage, view: { nature: n.id }, image: null, prompt: n.note, info: { height: `${n.heightM.toFixed(n.heightM < 1 ? 2 : 1)} m` } })
+    add({ id: n.id, kind: n.kind, name: n.name, set: n.set, biome: n.biome, plan: null, stage: n.stage, view: { nature: n.id }, image: null, prompt: n.note, info: { height: `${n.heightM.toFixed(n.heightM < 1 ? 2 : 1)} m`, ...(n.picked.length && { 'picked for': n.picked.join(' and ') }) } })
   }
 
   // Shipped files no slot names: the gen-props bench's own picks, and the classic creatures and people that predate the roster.

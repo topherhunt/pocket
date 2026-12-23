@@ -2,6 +2,7 @@ import THREE from './three-instance.js'
 import { LAYER, SNOW_LAYERS, SNOW_CARD_LAYERS, SNOW_ROCK_LAYERS, SNOW_WOOD_LAYERS, MOSS_LAYERS } from './textures.js'
 import { HEAD_EYE_DECL, HEAD_EYE_GLSL, bindHeadEye } from './head-eye.js'
 import { LIMB_VERTEX, limbNormalGlsl } from './props/ragged/limb.js'
+import { MOSS_VERTEX } from './props/ragged/moss.js'
 
 // ---------------------------------------------------------------------------
 // Snow, and moss, which is snow upside down.
@@ -1251,6 +1252,7 @@ function billboardGrowVertex({ from, to, scale, sink, top }) {
 
 // The gentle darkening of a surface seen from behind its normal -- see the
 // normal_fragment_begin patch in createPropMaterial.
+// `mossHalves`: hanging moss an instance can hide half or all of (props/ragged/moss.js).
 // `snow`: snow painted on a surface's upper side, its geometry's front (props/ragged/snow.js), by the vertex's `aSnow`. Bright needles whiten first, so the edge breaks up along them. A program of its own, so a bare tree pays nothing.
 const UPPER_SNOW = {
   vertexCommon: 'attribute float aSnow;\n        varying float vUpperSnow;',
@@ -2556,7 +2558,7 @@ export function createPropMaterial(
     vertexColors = false, billboardLayers = null, stripTiling = false,
     billboardGrow = null, billboardSpin = true, instancedFade = false, wind = null,
     side = THREE.DoubleSide, bump = false, seasons = false, hemFray = null,
-    layerShift = false, billboardTilt = null, leafThrough = 0, billboardFacing = false, meshGain = false, limbTurn = false, snow = false,
+    layerShift = false, billboardTilt = null, leafThrough = 0, billboardFacing = false, meshGain = false, limbTurn = false, snow = false, mossHalves = false,
   } = {}
 ) {
   const billboards = billboardLayers && billboardLayers.length ? Array.from(billboardLayers) : null
@@ -2711,6 +2713,7 @@ export function createPropMaterial(
         ${HEAD_EYE_DECL}` : ''}
         ${snow ? UPPER_SNOW.vertexCommon : ''}
         ${limbTurn && !billboards ? HEAD_EYE_DECL : ''}
+        ${mossHalves ? 'attribute float aMoss;\n        attribute float aMossHide;' : ''}
         ${windSpec && windCompiled ? `uniform vec2 uWindDir;
         uniform float uWindStrength;` : ''}
         ${stripTiling ? `varying float vStripSeed;
@@ -2737,7 +2740,8 @@ export function createPropMaterial(
         ${FADE_VERTEX}
         ${windSpec && windCompiled ? windVertex(windSpec, { strip: stripTiling, cards: !!billboards }) : ''}
         ${billboards ? billboardVertex(billboardGrow, billboardSpin, billboardTilt) : ''}
-        ${stripTiling ? STRIP_VERTEX : ''}`
+        ${stripTiling ? STRIP_VERTEX : ''}
+        ${mossHalves ? MOSS_VERTEX : ''}`
       )
       .replace(
         '#include <project_vertex>',
@@ -2850,7 +2854,7 @@ export function createPropMaterial(
     : ''
   const hemKey = hemFray ? hemFrayKey(hemFray) : ''
   const tiltKey = billboardTilt ? `-tilt${billboardTilt.amount}.${billboardTilt.layers[0]}.${billboardTilt.layers[1]}` : ''
-  const key = `prop-moss-v6${vertexColors ? '-vc' : ''}${billboards ? `-bb${billboards.join('.')}` : ''}${billboardSpin ? '' : '-nospin'}${tiltKey}${stripTiling ? '-strip' : ''}${growKey}${instancedFade ? '-ifade' : ''}${layerShift ? '-lshift' : ''}${bump ? '-bump' : ''}${seasons ? '-seasons' : ''}${hemKey}${leafThrough ? `-leaf${leafThrough}` : ''}${billboardFacing ? '-facing' : ''}${meshGain ? '-mgain' : ''}${limbTurn ? '-limb' : ''}${snow ? '-snow' : ''}${windSpec ? `-wind${JSON.stringify(windSpec)}` : ''}`
+  const key = `prop-moss-v6${vertexColors ? '-vc' : ''}${billboards ? `-bb${billboards.join('.')}` : ''}${billboardSpin ? '' : '-nospin'}${tiltKey}${stripTiling ? '-strip' : ''}${growKey}${instancedFade ? '-ifade' : ''}${layerShift ? '-lshift' : ''}${bump ? '-bump' : ''}${seasons ? '-seasons' : ''}${hemKey}${leafThrough ? `-leaf${leafThrough}` : ''}${billboardFacing ? '-facing' : ''}${meshGain ? '-mgain' : ''}${limbTurn ? '-limb' : ''}${snow ? '-snow' : ''}${mossHalves ? '-mosshalves' : ''}${windSpec ? `-wind${JSON.stringify(windSpec)}` : ''}`
   material.customProgramCacheKey = () =>
     `${key}${windSpec && !windCompiled ? '-nowind' : ''}${material.userData.noDiscard ? '-nodiscard' : ''}`
 

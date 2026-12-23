@@ -8,7 +8,6 @@ import { MUSHROOM_NAMES, buildMushroomBank } from './mushroom-bank.js'
 import { RAGGED_TREES } from './ragged/index.js'
 import { ENV_TINTS, TINT_GAIN, capParams, rockParams } from './rock-bank.js'
 import { ROCK_DEFAULTS, buildRock } from './rock.js'
-import { buildTreeBank } from './tree-bank.js'
 
 // Every plant, rock and other natural thing that is no GLB, as models.html lists it (tools/assets/index.mjs) and draws it (src/models-nature.js). Runs in node and the browser.
 
@@ -16,10 +15,10 @@ import { buildTreeBank } from './tree-bank.js'
 const FLORA = {
   'palm-proc': ['nature', 'tree', 'Palm'],
   'joshua-proc': ['nature', 'tree', 'Joshua tree'],
-  'drowned-1': ['nature', 'tree', 'Drowned tree'],
-  'candelabra-1': ['nature', 'cactus', 'Candelabra cactus'],
-  'wellbarrel-1': ['nature', 'cactus', 'Wellbarrel'],
-  'stonecup-1': ['nature', 'cactus', 'Stonecup'],
+  'drowned-1': ['discarded', 'tree', 'Drowned tree'],
+  'candelabra-1': ['nature', 'tree', 'Candelabra cactus'],
+  'wellbarrel-1': ['nature', 'tree', 'Wellbarrel'],
+  'stonecup-1': ['nature', 'tree', 'Stonecup'],
   'gulletwort-3': ['nature', 'plant', 'Gulletwort'],
   'snapjaw-1': ['nature', 'plant', 'Snapjaw'],
   'trumpetbloom-1': ['nature', 'plant', 'Trumpetbloom'],
@@ -36,10 +35,21 @@ const FLORA = {
   'antlerbush-1': ['discarded', 'plant', 'Antlerbush'],
   'mistpuff-1': ['discarded', 'plant', 'Mistpuff'],
   'snowcandle-1': ['discarded', 'plant', 'Snowcandle'],
-  'saltspire-4': ['discarded', 'cactus', 'Saltspire'],
+  'saltspire-4': ['discarded', 'tree', 'Saltspire'],
 }
 
-const PINE_M = 14, BOULDER_M = 1.8 // as foliage-art.js stands them
+/** The trees Topher picked for each biome (design/pocket/00-requirements.md "The trees of each biome"). The desert's claw trees are all in the mossless state, the swamp's an even mix of the four (ragged/moss.js). Palms stand on shores, whatever the biome but snow. */
+export const BIOME_TREES = {
+  desert: ['candelabra-1', 'thorn-knot', 'dead-claw-mossy'],
+  canyon: ['joshua-proc', 'juniper-spire', 'thorn-knot'],
+  forest: ['oak-ragged', 'pine-ragged', 'pine-scots'],
+  jungle: ['jungle-banyan', 'jungle-kapok'],
+  snow: ['pine-ragged-white', 'pine-scots-white'],
+  swamp: ['dead-claw-mossy', 'mangrove-stilt'],
+}
+const picked = (id) => Object.keys(BIOME_TREES).filter((biome) => BIOME_TREES[biome].includes(id))
+
+const BOULDER_M = 1.8 // as foliage-art.js stands them
 
 const tinted = (g, rgb) => g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: g.attributes.position.count }, () => rgb).flat(), 3))
 const scaled = (g, k) => g.scale(k, k, k)
@@ -48,10 +58,6 @@ const deadwood = (i) => tinted(buildDeadwoodBank({ billboard: false }).tiers[0].
 const coded = (id, set, biome, name, file, build, note, card = false) => ({ id, kind: 'nature', stage: 'shipped', set, biome, name, files: [`src/props/${file}`], build, note, card })
 
 const CODED = [
-  coded('pine', 'tree', 'forest', 'Pine', 'tree-bank.js', () => {
-    const g = buildTreeBank({ billboard: false }).tiers[0].geometries[0]
-    return scaled(g, PINE_M / g.userData.tree.height)
-  }, 'The forest pine the game plants now.', true),
   coded('fern', 'plant', 'forest', 'Fern', 'fern-bank.js', () => buildShipFernTiers().tiers[1].geometry, null, true),
   coded('grass-tuft', 'plant', 'forest', 'Grass tuft', 'grass-bank.js', () => buildGrassBank().tiers[0].geometry, null),
   ...MUSHROOM_NAMES.map((name, i) => coded(`mushroom-${name.replace(/ /g, '-')}`, 'mushroom', 'forest', name.replace(/^./, (c) => c.toUpperCase()), 'mushroom-bank.js', () => buildMushroomBank().tiers[0].geometries[i], null)),
@@ -61,8 +67,8 @@ const CODED = [
   coded('stump-oak', 'deadwood', 'forest', 'Broken oak trunk', 'deadwood-bank.js', () => deadwood(1), null),
 ]
 
-const RAGGED_FILES = ['facade', 'forest', 'highland', 'index', 'jungle', 'kit', 'limb', 'parts', 'pine-ragged-facade', 'pine-scots-facade', 'snow', 'swamp', 'zip'].map((f) => `src/props/ragged/${f}.js`)
-const RAGGED = RAGGED_TREES.map((t) => ({ id: t.id, kind: 'nature', stage: 'candidate', set: t.low ? 'bush' : 'tree', biome: t.biome, name: t.name, files: RAGGED_FILES, build: t.build, tiers: t.tiers, note: t.note, card: true }))
+const RAGGED_FILES = ['facade', 'forest', 'highland', 'index', 'jungle', 'kit', 'limb', 'moss', 'parts', 'pine-ragged-facade', 'pine-scots-facade', 'snow', 'swamp', 'zip'].map((f) => `src/props/ragged/${f}.js`)
+const RAGGED = RAGGED_TREES.map((t) => ({ id: t.id, kind: t.discarded ? 'discarded' : 'nature', stage: picked(t.id).length ? 'picked' : 'candidate', set: 'tree', biome: t.biome, name: t.name, files: RAGGED_FILES, build: t.build, tiers: t.tiers, note: t.note, card: true }))
 
 const BUILT = new Map([...CODED, ...RAGGED].map((t) => [t.id, t]))
 
@@ -85,9 +91,9 @@ const measured = () => sizes ??= new Map([...BUILT].map(([id, t]) => {
 }))
 
 // A tree's name leads with its biome, so a list sorted by name groups them.
-const named = ({ set, biome, name }) => (set === 'tree' || set === 'bush' ? `${biome[0].toUpperCase()}${biome.slice(1)} - ${name}` : name)
+const named = ({ set, biome, name }) => (set === 'tree' ? `${biome[0].toUpperCase()}${biome.slice(1)} - ${name}` : name)
 
-/** Every one as `{ id, kind, stage, set, biome, name, note, card, lods, tris, heightM, texPx, files, mesh }`, `lods` how many mesh tiers it has, `files` what its picture is made from and `mesh` its adaptive build's stamp or null; `flora` is public/flora/flora.json. */
+/** Every one as `{ id, kind, stage, set, biome, name, note, card, picked, lods, tris, heightM, texPx, files, mesh }`, `lods` how many mesh tiers it has, `picked` the biomes it is picked for, `files` what its picture is made from and `mesh` its adaptive build's stamp or null; `flora` is public/flora/flora.json. */
 export function natureList(flora) {
   const lost = Object.keys(FLORA).filter((id) => !flora[id])
   if (lost.length) throw new Error(`nature: flora.json has no ${lost.join(', ')}`)
@@ -97,5 +103,5 @@ export function natureList(flora) {
     return { id, kind, stage: kind === 'discarded' ? 'candidate' : 'shipped', set, biome: m.biome.toLowerCase(), name, note: null, card: true, lods: 1, tris: m.indices / 3, heightM: m.height, files: [`public/flora/${id}.bin`, ...m.layers.map((_, k) => `public/flora/${id}-${k}.webp`)], mesh: m.mesh ?? null }
   })
   const code = [...BUILT.values()].map(({ build, tiers = [], ...t }) => ({ ...t, lods: 1 + tiers.length, ...measured().get(t.id), mesh: null }))
-  return [...bank, ...code].map((t) => ({ ...t, name: named(t), files: [...t.files, 'src/models-nature.js'], texPx: TEX_SIZE }))
+  return [...bank, ...code].map((t) => ({ ...t, name: named(t), picked: picked(t.id), files: [...t.files, 'src/models-nature.js'], texPx: TEX_SIZE }))
 }

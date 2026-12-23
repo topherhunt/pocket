@@ -9,6 +9,8 @@ const FIG = { layer: LAYER.FLORA_STRANGLER_BARK, tint: [0.6, 0.53, 0.45] }
 const VINE = { layer: LAYER.FLORA_STRANGLER_VINE, tint: [0.55, 0.62, 0.4] }
 const GLOSS = { layer: LAYER.FLORA_LANTERN_LEAF, tint: [1.4, 1.45, 1.05], tile: 1.5 }
 const DEEP = { layer: LAYER.FLORA_STRANGLER_LEAF, tint: [1.15, 1.35, 0.9], tile: 1.5 }
+// The kapok's and the banyan's own greens, darker and deeper.
+const KAPOK_LEAF = { ...GLOSS, tint: [0.85, 1.25, 0.5] }, BANYAN_LEAF = { ...DEEP, tint: [0.66, 1.1, 0.45] }
 
 const spray = (T, look, p, r, shade, o = {}) => { const out = p.clone().sub(T.axis(p)).setY(0); T.dome({ ...look, at: p, face: V(0, 1, 0).addScaledVector(out.clone().normalize(), 0.16), heading: out.lengthSq() > 0.05 ? out : undefined, r: [r, r * T.R(0.75, 0.95)], drop: T.R(0.35, 0.6), points: 10, shade, ...o }) }
 
@@ -20,37 +22,39 @@ export function kapok(seed) {
   const T = new Tree(seed), H = 17
   const trunk = [-0.4, 3, 8, 13, H, H + 2.6].map((y, i) => V(i ? T.R(-0.25, 0.25) : 0, y, i ? T.R(-0.25, 0.25) : 0))
   T.wood(trunk, [1.05, 0.82, 0.7, 0.6, 0.42, 0], { ...GREY, sides: 14, lobes: [7, 0.06], shade: (t) => 0.7 + 0.25 * t, tile: 1.6, roots: rootCrown(T, 7, 0.8, { turn: 0, rings: [
-    { y: -2.4, r: 2.6, depth: 0.6, w: 1.1 }, { y: 0, r: 1.95, depth: 0.56, w: 1 }, { y: 0.9, r: 1.4, depth: 0.42, w: 0.85 }, { y: 2.4, r: 1.06, depth: 0.27, w: 0.5 }, { y: 4.6, r: 0.8, depth: 0.1, w: 0.2 }] }) })
+    { y: -2.4, r: 3, depth: 0.4, w: 1.1, round: true }, { y: 0, r: 2.2, depth: 0.4, w: 1, round: true }, { y: 0.9, r: 1.4, depth: 0.42, w: 0.85 }, { y: 2.4, r: 1.06, depth: 0.27, w: 0.5 }, { y: 4.6, r: 0.8, depth: 0.1, w: 0.2 }] }) })
   T.axis = axisOf(trunk)
   const shade = crownShade(15.5, 21.5, [0.4, 0.82])
   seats(T, 9, [0.64, 0.88], 0.02).forEach(({ t, azimuth }) => {
     const long = T.R(4.6, 6.6), limb = T.crook(along(trunk, t), toward(azimuth, T.R(0.45, 0.8)), long, 3, 0.28, (d) => { d.y *= 0.8 })
     T.limb(limb, 0.26, 0.1, { ...GREY, shade: () => 0.45 })
     const w = toward(azimuth + 1.57)
-    for (const [u, off, up] of [[1, 0, 0], [0.7, 1.5, 0.7], [0.74, -1.5, 0.5], [0.42, T.R(-0.8, 0.8), 1.7]]) spray(T, GLOSS, along(limb, u).addScaledVector(w, off + T.R(-0.4, 0.4)).add(V(0, up + T.R(-0.2, 0.2), 0)), T.R(1.7, 2.5), shade)
+    for (const [u, off, up] of [[1, 0, 0], [0.7, 1.5, 0.7], [0.74, -1.5, 0.5], [0.42, T.R(-0.8, 0.8), 1.7]]) spray(T, KAPOK_LEAF, along(limb, u).addScaledVector(w, off + T.R(-0.4, 0.4)).add(V(0, up + T.R(-0.2, 0.2), 0)), T.R(1.7, 2.5), shade)
     if (T.rand() < 0.7) liana(T, along(limb, T.R(0.4, 0.9)), T.R(1, 7))
   })
-  for (let k = 0; k < 6; k++) { const o = toward(k * 1.05).multiplyScalar(T.R(0.8, 2.6)); spray(T, GLOSS, o.setY(21.2 - o.length() * 0.45), T.R(1.8, 2.4), shade) }
+  for (let k = 0; k < 6; k++) { const o = toward(k * 1.05).multiplyScalar(T.R(0.8, 2.6)); spray(T, KAPOK_LEAF, o.setY(21.2 - o.length() * 0.45), T.R(1.8, 2.4), shade) }
+  T.shadow(0.35)
   return T.finish()
 }
 
 /** A banyan: one low spreading roof on a grove of its own aerial roots, room to walk between them. */
 export function banyan(seed) {
   const T = new Tree(seed), trunk = [V(0, -0.4, 0), V(0, 1.5, 0), V(0.15, 4, 0.1), V(0, 6.8, 0), V(0.1, 8.8, 0)]
-  T.wood(trunk, [1.5, 0.95, 0.75, 0.4, 0], { ...FIG, sides: 10, lobes: [5, 0.22], twist: 0.18, shade: (t) => 0.62 + 0.35 * t, tile: 1.4, skirt: [1.6, 2.2] })
+  T.wood(trunk, [1.5, 0.95, 0.75, 0.4, 0], { ...FIG, sides: 10, lobes: [5, 0.22], twist: 0.18, shade: (t) => 0.62 + 0.35 * t, tile: 2.8, skirt: [1.6, 2.2] })
   T.axis = axisOf(trunk)
   const shade = crownShade(6, 10.5, [0.38, 0.84])
   seats(T, 9, [0.44, 0.79]).forEach(({ t, azimuth }, i) => {
     const long = T.R(4.8, 7), limb = T.crook(along(trunk, t), toward(azimuth, T.R(0.35, 0.6)), long, 4, 0.25, (d) => { d.y = Math.max(0.02, d.y * 0.75) })
     T.limb(limb, 0.27, 0.1, FIG)
     const w = toward(azimuth + 1.57)
-    for (const [u, off, up] of [[1, 0, 0.1], [0.72, 1.3, 0.7], [0.7, -1.3, 0.8], [0.4, T.R(-0.5, 0.5), 1.3]]) spray(T, DEEP, along(limb, u).addScaledVector(w, off + T.R(-0.3, 0.3)).add(V(0, up, 0)), T.R(1.5, 2.1), shade, { points: 8 })
+    for (const [u, off, up] of [[1, 0, 0.1], [0.72, 1.3, 0.7], [0.7, -1.3, 0.8], [0.4, T.R(-0.5, 0.5), 1.3]]) spray(T, BANYAN_LEAF, along(limb, u).addScaledVector(w, off + T.R(-0.3, 0.3)).add(V(0, up, 0)), T.R(1.5, 2.1), shade, { points: 8 })
     // Pillar roots to the ground, and thinner ones still on their way down.
     const foot = along(limb, T.R(0.55, 0.8)), r = T.R(0.1, 0.2)
     if (i % 3) T.ribbon([foot, foot.clone().add(V(T.R(-0.2, 0.2), -foot.y * 0.45, T.R(-0.2, 0.2))), foot.clone().setY(0.5), foot.clone().setY(-0.3)], [r * 0.7, r * 0.8, r, r * 1.7], FIG)
     for (let k = 0; k < 3; k++) { const p = along(limb, T.R(0.25, 0.95)); T.ribbon([p, p.clone().add(V(T.R(-0.15, 0.15), -T.R(0.9, 1.6), T.R(-0.15, 0.15))), p.clone().setY(T.R(1.2, 3))], [0.05, 0.045, 0.02], FIG) }
   })
-  for (let k = 0; k < 5; k++) { const o = toward(k * 1.257).multiplyScalar(T.R(0.5, 2)); spray(T, DEEP, o.setY(10 - o.length() * 0.35), T.R(1.6, 2.1), shade) }
+  for (let k = 0; k < 5; k++) { const o = toward(k * 1.257).multiplyScalar(T.R(0.5, 2)); spray(T, BANYAN_LEAF, o.setY(10 - o.length() * 0.35), T.R(1.6, 2.1), shade) }
+  T.shadow(0.35)
   return T.finish()
 }
 
@@ -117,31 +121,29 @@ export function starTree(seed) {
 /** A plantain: a stout green stem and a fountain of paddle leaves, each torn to its rib here and there. */
 export function plantain(seed) {
   const T = new Tree(seed)
-  for (const [x, z, high, n] of [[0, 0, 2.9, 9], [1.1, 0.5, 1.7, 6]]) {
-    const stem = [V(x, -0.2, z), V(x, high * 0.5, z), V(x + 0.05, high, z)]
-    T.wood(stem, [0.24, 0.18, 0.13].map((r) => r * (high > 2 ? 1 : 0.7)), { layer: LAYER.FLORA_PALM_BARK, tint: [0.72, 0.85, 0.42], sides: 7, shade: (t) => 0.7 + 0.25 * t, skirt: [0.8, 0.34 * (high > 2 ? 1 : 0.7)] })
-    const turn = T.R(0, 6.28)
-    for (let k = 0; k < n; k++) {
-      const a = turn + k * 2.4, o = toward(a), s = V(-o.z, 0, o.x), rise = 0.75 + (0.9 * k) / n, long = T.R(2.4, 3.2) * (high > 2 ? 1 : 0.72), wide = long * T.R(0.15, 0.19), roll = T.R(-0.35, 0.35)
-      const at = (t) => stem[2].clone().addScaledVector(o, long * (0.82 * t - 0.06 * t * t) / Math.sqrt(1 + rise * 0.5)).add(V(0, long * (rise * t - (0.78 + 0.25 * rise) * t * t), 0))
-      T.ribbon([at(0), at(0.13), at(0.24)], [0.05, 0.045, 0.03], { layer: LAYER.FLORA_PALM_BARK, tint: [0.75, 0.95, 0.4], shade: () => 0.5 })
-      // A row every eighth of the blade; a torn row steps in to near the rib, so each lap of leaf hangs on its own.
-      const N = 7, pts = [], uv = [], sh = [], tris = [], put = (p, u, v, q) => { pts.push(p); uv.push([u, v]); sh.push(q); return pts.length - 1 }
-      const rib = Array.from({ length: N + 1 }, (_, i) => put(at(0.2 + (0.8 * i) / N), 0.5, i * 0.45, 0.62 + 0.03 * i))
-      for (const side of [1, -1]) {
-        const edge = (t, w, down) => at(0.2 + 0.8 * t).addScaledVector(s, side * wide * w * Math.cos(roll)).add(V(0, side * wide * w * Math.sin(roll) - wide * down * w, 0))
-        const full = (t) => Math.pow(Math.sin(Math.PI * Math.min(1, 0.1 + 0.86 * t)), 0.55)
-        for (let i = 0; i < N; i++) {
-          const t0 = i / N, t1 = (i + 1) / N, torn = i > 0 && T.rand() < 0.5, d = T.R(0.35, 0.65)
-          const a0 = put(edge(t0 + (torn ? 0.045 : 0), full(t0) || 0.1, d), 0.5 + side * 0.48, i * 0.45, 0.85), a1 = i === N - 1 ? rib[N] : put(edge(t1, full(t1), d + 0.05), 0.5 + side * 0.48, (i + 1) * 0.45, 0.95)
-          const f = (x, y, w) => (side > 0 ? tris.push(x, y, w) : tris.push(x, w, y))
-          f(rib[i], a0, rib[i + 1]); if (a1 !== rib[N]) f(a0, a1, rib[i + 1])
-        }
+  const n = 9, stem = [V(0, -0.2, 0), V(0, 1.45, 0), V(0.05, 2.9, 0)]
+  T.wood(stem, [0.24, 0.18, 0.13], { layer: LAYER.FLORA_PALM_BARK, tint: [0.72, 0.85, 0.42], sides: 7, shade: (t) => 0.7 + 0.25 * t, skirt: [0.8, 0.34] })
+  const turn = T.R(0, 6.28)
+  for (let k = 0; k < n; k++) {
+    const a = turn + k * 2.4, o = toward(a), s = V(-o.z, 0, o.x), rise = 0.75 + (0.9 * k) / n, long = T.R(2.4, 3.2), wide = long * T.R(0.15, 0.19), roll = T.R(-0.35, 0.35)
+    const at = (t) => stem[2].clone().addScaledVector(o, long * (0.82 * t - 0.06 * t * t) / Math.sqrt(1 + rise * 0.5)).add(V(0, long * (rise * t - (0.78 + 0.25 * rise) * t * t), 0))
+    T.ribbon([at(0), at(0.12), at(0.22), at(0.36)], [0.05, 0.036, 0.018, 0], { layer: LAYER.FLORA_PALM_BARK, tint: [0.75, 0.95, 0.4], shade: () => 0.5 })
+    // A row every eighth of the blade; a torn row steps in to near the rib, so each lap of leaf hangs on its own.
+    const N = 7, pts = [], uv = [], sh = [], tris = [], put = (p, u, v, q) => { pts.push(p); uv.push([u, v]); sh.push(q); return pts.length - 1 }
+    const rib = Array.from({ length: N + 1 }, (_, i) => put(at(0.2 + (0.8 * i) / N), 0.5, i * 0.45, 0.62 + 0.03 * i))
+    for (const side of [1, -1]) {
+      const edge = (t, w, down) => at(0.2 + 0.8 * t).addScaledVector(s, side * wide * w * Math.cos(roll)).add(V(0, side * wide * w * Math.sin(roll) - wide * down * w, 0))
+      const full = (t) => Math.pow(Math.sin(Math.PI * Math.min(1, 0.1 + 0.86 * t)), 0.55)
+      for (let i = 0; i < N; i++) {
+        const t0 = i / N, t1 = (i + 1) / N, torn = i > 0 && T.rand() < 0.5, d = T.R(0.35, 0.65)
+        const a0 = put(edge(t0 + (torn ? 0.045 : 0), full(t0) || 0.1, d), 0.5 + side * 0.48, i * 0.45, 0.85), a1 = i === N - 1 ? rib[N] : put(edge(t1, full(t1), d + 0.05), 0.5 + side * 0.48, (i + 1) * 0.45, 0.95)
+        const f = (x, y, w) => (side > 0 ? tris.push(x, y, w) : tris.push(x, w, y))
+        f(rib[i], a0, rib[i + 1]); if (a1 !== rib[N]) f(a0, a1, rib[i + 1])
       }
-      const base = T.part.length
-      pts.forEach((p, i) => { const side = Math.sign(uv[i][0] - 0.5), nn = V(0, 1, 0).addScaledVector(s, side * 0.45).addScaledVector(o, 0.25).normalize(); T.vertex(p, nn, uv[i][0], uv[i][1], sh[i], LAYER.FLORA_PALM_FROND, [1.0, 1.1, 0.7], 2) })
-      T.index.push(...tris.map((i) => i + base))
     }
+    const base = T.part.length
+    pts.forEach((p, i) => { const side = Math.sign(uv[i][0] - 0.5), nn = V(0, 1, 0).addScaledVector(s, side * 0.45).addScaledVector(o, 0.25).normalize(); T.vertex(p, nn, uv[i][0], uv[i][1], sh[i], LAYER.FLORA_PALM_FROND, [1.0, 1.1, 0.7], 2) })
+    T.index.push(...tris.map((i) => i + base))
   }
   return T.finish()
 }

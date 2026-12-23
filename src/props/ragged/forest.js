@@ -1,7 +1,7 @@
 import { LAYER } from '../../textures.js'
 import { buildFoliageV8, buildTrunkV8, treeV8Species } from '../tree-v8.js'
 import { Tree, V, along, toward } from './kit.js'
-import { axisOf, crownShade, rootCrown, seats } from './parts.js'
+import { BLEACHED, axisOf, crownShade, rootCrown, seats } from './parts.js'
 
 // The forest: Aurora's two pines, bough for bough (aurora-game design/55-ragged-trees.md), and a broadleaf by the same rules.
 
@@ -107,19 +107,20 @@ export function scotsPine(seed, o) {
   return T.finish()
 }
 
-/** An oak: heavy crooked limbs, and ragged domes of leaf heaped at their ends with sky between the heaps. `leaf` its mat. */
-export function oak(seed, leaf = { layer: LAYER.MAT_OAK, tint: [1.25, 1.25, 1.05] }) {
-  const T = new Tree(seed), wood = { layer: LAYER.FLORA_OAK_BARK, tint: [0.66, 0.61, 0.54] }
+/** An oak: heavy crooked limbs, and ragged domes of leaf heaped at their ends with sky between the heaps. `tint` colours its leaves. */
+export function oak(seed, tint = [1.25, 1.25, 1.05]) {
+  const T = new Tree(seed), wood = BLEACHED
   const trunk = [V(0, -0.4, 0), V(0, 0.5, 0), ...T.crook(V(0, 0.5, 0), V(0.1, 1, 0), 5.4, 3, 0.25).slice(1)]
-  T.wood(trunk, [0.72, 0.46, 0.38, 0.3, 0.14], { ...wood, sides: 10, lobes: [5, 0.12], shade: (t) => 0.75 + 0.2 * t, roots: rootCrown(T, 5, 0.44) }); T.axis = axisOf(trunk)
+  T.wood(trunk, [0.72, 0.46, 0.38, 0.3, 0.05], { ...wood, sides: 10, lobes: [5, 0.12], shade: (t) => 0.75 + 0.2 * t, roots: rootCrown(T, 5, 0.44) }); T.axis = axisOf(trunk)
   const shade = crownShade(3, 9, [0.4, 0.84])
   for (const { t, azimuth } of seats(T, 9, [0.42, 1], 0.04)) {
-    const long = (3.7 - 1.3 * t) * T.R(0.85, 1.15), limb = T.crook(along(trunk, t), toward(azimuth, 0.35 + 0.9 * t), long, 3, 0.4)
-    T.limb(limb, 0.17 - 0.05 * t, 0.06, wood)
+    const long = (4.2 - 1.3 * t) * T.R(0.85, 1.15), limb = T.crook(along(trunk, t), toward(azimuth, 0.35 + 0.9 * t), long, 3, 0.4)
+    T.limb(limb, 0.17 - 0.05 * t, 0, wood)
     const out = limb[3].clone().sub(limb[0]).setY(0).normalize()
-    for (const [u, r] of [[1, T.R(1.1, 1.5)], [0.68, T.R(0.85, 1.15)], [0.9, T.R(0.8, 1.05)]]) {
-      const p = along(limb, u).add(V(T.R(-0.55, 0.55), u === 1 ? 0.1 : T.R(0.4, 1), T.R(-0.55, 0.55)))
-      T.dome({ ...leaf, at: p, face: V(0, 1, 0).addScaledVector(out, u === 1 ? 0.55 : 0.2), heading: out, r: [r, r * T.R(0.8, 0.95)], drop: T.R(0.45, 0.75), points: 9, shade })
+    // The first dome hangs right over the limb's own tip, so no limb ends in the open.
+    for (const [u, r] of [[1, T.R(1.4, 1.85)], [0.62, T.R(1.15, 1.5)], [0.88, T.R(1.1, 1.4)]]) {
+      const off = V(T.R(-0.95, 0.95), u === 1 ? 0 : T.R(0.5, 1.2), T.R(-0.95, 0.95)), p = along(limb, u).add(u === 1 ? V(0, 0.25, 0) : off)
+      T.dome({ layer: LAYER.MAT_OAK, tint, at: p, face: V(0, 1, 0).addScaledVector(out, u === 1 ? 0.3 : 0.2), heading: out, r: [r, r * T.R(0.8, 0.95)], drop: T.R(0.45, 0.75), points: 9, shade })
     }
   }
   return T.finish()
