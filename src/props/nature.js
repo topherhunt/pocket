@@ -84,6 +84,9 @@ const measured = () => sizes ??= new Map([...BUILT].map(([id, t]) => {
   return [id, { tris: (g.index ?? g.attributes.position).count / 3, heightM: t.set === 'tree' ? b.max.y : b.max.y - Math.min(0, b.min.y) }]
 }))
 
+// A tree's name leads with its biome, so a list sorted by name groups them.
+const named = ({ set, biome, name }) => (set === 'tree' || set === 'bush' ? `${biome[0].toUpperCase()}${biome.slice(1)} - ${name}` : name)
+
 /** Every one as `{ id, kind, stage, set, biome, name, note, card, lods, tris, heightM, texPx, files, mesh }`, `lods` how many mesh tiers it has, `files` what its picture is made from and `mesh` its adaptive build's stamp or null; `flora` is public/flora/flora.json. */
 export function natureList(flora) {
   const lost = Object.keys(FLORA).filter((id) => !flora[id])
@@ -94,5 +97,5 @@ export function natureList(flora) {
     return { id, kind, stage: kind === 'discarded' ? 'candidate' : 'shipped', set, biome: m.biome.toLowerCase(), name, note: null, card: true, lods: 1, tris: m.indices / 3, heightM: m.height, files: [`public/flora/${id}.bin`, ...m.layers.map((_, k) => `public/flora/${id}-${k}.webp`)], mesh: m.mesh ?? null }
   })
   const code = [...BUILT.values()].map(({ build, tiers = [], ...t }) => ({ ...t, lods: 1 + tiers.length, ...measured().get(t.id), mesh: null }))
-  return [...bank, ...code].map((t) => ({ ...t, files: [...t.files, 'src/models-nature.js'], texPx: TEX_SIZE }))
+  return [...bank, ...code].map((t) => ({ ...t, name: named(t), files: [...t.files, 'src/models-nature.js'], texPx: TEX_SIZE }))
 }

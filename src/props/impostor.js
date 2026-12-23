@@ -358,7 +358,7 @@ function renderLayer(renderer, geometry, texArray, cam, keyPos, { tint, vertexCo
   // `vertexColors` is the building kit's and `hemFray` the trees' -- see
   // createImpostorBakeMaterial. A prop leaves both off and carries neither
   // attribute.
-  const material = createImpostorBakeMaterial(texArray, { vertexColors, hemFray, unlit })
+  const material = createImpostorBakeMaterial(texArray, { vertexColors, hemFray, unlit, snow: !!geometry.getAttribute('aSnow') })
   // A FAMILY MAY BE TINTED, and if it is, the photograph has to be tinted the
   // same way or the card is a different colour from the mesh it stands in for --
   // which is the most visible artefact an impostor can have, because the swap

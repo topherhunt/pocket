@@ -7,6 +7,21 @@ const LEAF = 2, WOOD = 0, SNOW = 4
 let failed = 0
 assert.equal(new Set(RAGGED_TREES.map((t) => t.id)).size, RAGGED_TREES.length, 'every tree has its own id')
 
+/** The rules painted snow breaks on one mesh of `tree`: on leaves alone, with some of them bare and some white, every leaf's front its upper side. */
+function painted(tree, g, sheet = true) {
+  const s = g.attributes.aSnow?.array, { part } = g.userData, p = g.attributes.position.array, at = g.index.array, out = []
+  if (!!s !== (tree.snow === 'painted')) return [s ? 'painted snow on a tree without it' : 'no painted snow on a tree that has it']
+  if (!s) return out
+  if (s.some((k) => !(k >= 0 && k <= 1)) || !s.some((k) => k > 0.6) || !s.some((k) => k < 0.4)) out.push('its painted snow does not run from bare to white')
+  if (!sheet) return out
+  if (part.some((k, i) => k !== LEAF && s[i] > 0)) out.push('painted snow on its wood')
+  for (let t = 0; t < at.length; t += 3) if (part[at[t]] === LEAF) {
+    const [a, b, c] = [at[t] * 3, at[t + 1] * 3, at[t + 2] * 3]
+    if ((p[b + 2] - p[a + 2]) * (p[c] - p[a]) < (p[b] - p[a]) * (p[c + 2] - p[a + 2]) - 1e-6) { out.push('a leaf whose front is its underside'); break }
+  }
+  return out
+}
+
 /** The rules a built tree breaks, as sentences. */
 export function faults(tree, g, again) {
   const p = g.attributes.position.array, at = g.index.array, { part } = g.userData, out = [], snow = at.filter((i) => part[i] === SNOW).length / 3, tris = at.length / 3 - snow, most = tree.giant ? GIANT : TRIANGLES
@@ -15,7 +30,8 @@ export function faults(tree, g, again) {
   if (g.boundingBox.min.y > 0) out.push(`it floats ${g.boundingBox.min.y.toFixed(2)} m up`)
   const low = Math.min(...part.map((k, i) => (k === LEAF ? p[i * 3 + 1] : 1e9)))
   if (!tree.low && low < LEAF_FLOOR) out.push(`a leaf hangs to ${low.toFixed(2)} m, lowest ${LEAF_FLOOR}`)
-  if ((snow > 0) !== !!tree.snow) out.push(tree.snow ? 'no snow on a snow tree' : 'snow on a tree that has none')
+  if ((snow > 0) !== (tree.snow === 'mesh')) out.push(snow ? 'triangles of snow on a tree without them' : 'no triangles of snow on a tree that has them')
+  out.push(...painted(tree, g))
   if (snow > tris * 0.75) out.push(`${snow} triangles of snow on ${tris}`)
   // Leaf triangles by height on their longest side, and the connected pieces they make.
   const root = part.map((_, i) => i), find = (i) => { while (root[i] !== i) i = root[i] = root[root[i]]; return i }
@@ -52,6 +68,7 @@ for (const tree of RAGGED_TREES.filter((t) => t.tiers)) {
   const full = tree.build(), b = full.boundingBox, counts = [full.index.count / 3], out = []
   for (const [i, build] of tree.tiers.entries()) {
     const g = build(), c = g.boundingBox
+    out.push(...painted(tree, g, i === 0))
     counts.push(g.index.count / 3)
     if (counts[i + 1] >= counts[i] * 0.6) out.push(`LOD${i + 1} has ${counts[i + 1]} triangles to LOD${i}'s ${counts[i]}`)
     if (Math.abs(c.max.y - b.max.y) > 0.3 || c.min.x < b.min.x - 0.3 || c.max.x > b.max.x + 0.3) out.push(`LOD${i + 1} does not fill the outline of LOD0`)
@@ -63,4 +80,11 @@ for (const tree of RAGGED_TREES.filter((t) => t.tiers)) {
 const oak = RAGGED_TREES.find((t) => t.id === 'oak-ragged'), other = RAGGED_TREES.find((t) => t.id === 'oak-copper')
 assert.ok(faults(oak, oak.build(), other.build()).out.includes('two builds differ'), 'the check sees two builds that differ')
 assert.ok(faults({ ...oak, feet: 0 }, oak.build(), oak.build()).out.some((s) => s.startsWith('1 pieces of solid wood')), 'the check counts the wood that reaches the ground')
+// Painted snow adds nothing to the bare tree, and a leaf turned over is caught.
+for (const [id, bare] of [['pine-ragged-white', 'pine-ragged'], ['pine-scots-white', 'pine-scots']]) {
+  const [white, green] = [id, bare].map((k) => RAGGED_TREES.find((t) => t.id === k)), g = white.build()
+  assert.equal(g.index.count, green.build().index.count, `${id} has ${bare}'s triangles`)
+  const t = g.index.array.findIndex((i, k) => k % 3 === 0 && g.userData.part[i] === LEAF), at = g.index.array;[at[t], at[t + 1]] = [at[t + 1], at[t]]
+  assert.ok(painted(white, g).includes('a leaf whose front is its underside'), 'the check sees a leaf turned over')
+}
 process.exit(failed ? 1 : 0)

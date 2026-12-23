@@ -16,7 +16,7 @@ for (const name of process.argv.slice(2)) {
   const dir = `public/world-v18/${name}`, index = JSON.parse(readFileSync(`${dir}/index.json`, 'utf8')), near = ground(dir, index), wrong = { 'leans nowhere': [], 'stands off the lip': [], 'does not top out 1 m over the upper ground': [], 'is more than 3 cm in rock': [], 'hangs over the lower ground': [] }
   const list = index.built.filter((l) => l.kind === 'ladder')
   for (const l of list) {
-    const say = (what, v) => wrong[what].push(`${v}: http://localhost:6271/tmp/v18/all.html?w=all&pre=t&cam=${[l.ax * 5 - l.bx * 4, l.ay + 4, l.az * 5 - l.bz * 4, l.bx, l.by - 2, l.bz].map((n) => n.toFixed(0)).join(',')}`)
+    const say = (what, v) => wrong[what].push(`${v}: http://localhost:6271/v18.html?w=all&cam=${[l.ax * 5 - l.bx * 4, l.ay + 4, l.az * 5 - l.bz * 4, l.bx, l.by - 2, l.bz].map((n) => n.toFixed(0)).join(',')}`)
     if (!l.feet) { say('leans nowhere', `${(l.by - l.ay).toFixed(1)} m tall`); continue }
     const tris = near(Math.min(l.ax, l.bx) - 5, Math.min(l.az, l.bz) - 5, Math.max(l.ax, l.bx) + 5, Math.max(l.az, l.bz) + 5), [fl, fr] = l.feet, [tl, tr] = l.tops, up = unit(sub(tl, fl)), side = unit(sub(tr, tl))
     let back = unit(cross(up, side)); if (back[0] * (l.bx - l.ax) + back[2] * (l.bz - l.az) < 0) back = back.map((v) => -v)

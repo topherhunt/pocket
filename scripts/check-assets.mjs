@@ -55,6 +55,8 @@ const misplaced = Object.entries({
 check(misplaced.length === 0, `plants, rocks, discarded plants, items and the Old Ones' pieces each stand under their type${misplaced.length ? ': ' + misplaced.join(', ') : ''}`)
 const judged = assets.filter((a) => (a.kind === 'discarded' || RAGGED_TREES.some((t) => t.id === a.id)) && a.stage !== 'candidate').map((a) => a.id)
 check(judged.length === 0, `new trees and discarded plants are candidates, not shipped${judged.length ? ': ' + judged.join(', ') : ''}`)
+const woody = assets.filter((a) => ['nature', 'discarded'].includes(a.kind) && ['tree', 'bush'].includes(a.set)), unled = woody.filter((a) => !a.name.toLowerCase().startsWith(`${a.biome} - `)).map((a) => a.id)
+check(woody.length > 30 && unled.length === 0, `every tree's name leads with its biome (${woody.length})${unled.length ? ': ' + unled.join(', ') : ''}`)
 
 const untagged = assets.filter((a) => a.view && a.batch === null).map((a) => a.id)
 check(untagged.length === 0, `every meshed asset is in a review batch${untagged.length ? ': tag ' + untagged.join(' ') + ' with node tools/assets/batch.mjs' : ''}`)

@@ -3,14 +3,14 @@ import { makeFlight, FLY } from '../src/world/fly.js'
 let bad = 0
 const say = (ok, what) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) bad++ }
 // Quads wound to face `n`.
-const world = (quads) => {
+const world = (quads, more) => {
   const xyz = [], idx = []
   for (const [a, b, c, d, n] of quads) {
     const o = xyz.length / 3, u = b.map((v, i) => v - a[i]), w = d.map((v, i) => v - a[i]), m = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], out = m[0] * n[0] + m[1] * n[1] + m[2] * n[2] > 0
     xyz.push(...a, ...b, ...c, ...d); idx.push(...(out ? [o, o + 1, o + 2, o, o + 2, o + 3] : [o, o + 2, o + 1, o, o + 3, o + 2]))
   }
-  const m = { xyz: Float32Array.from(xyz), idx: Uint32Array.from(idx) }, t = [{ x: -500, z: -500, s: 1000, y0: 0, y1: 200 }]
-  return makeFlight({ tiles: () => t, mesh: () => m, owns: () => true })
+  const m = { xyz: Float32Array.from(xyz), idx: Uint32Array.from(idx) }, t = [{ x: -500, z: -500, s: 1000, y0: -50, y1: 200 }]
+  return makeFlight({ tiles: () => t, mesh: () => m, owns: () => true, ...more })
 }
 // A tunnel along x, 4 m high and 4 m wide, its floor at 50, under a hilltop at 80.
 const L = 200, tunnel = [
@@ -32,4 +32,8 @@ const L = 200, tunnel = [
   say(Math.abs(wall - rim) < 0.5, `10 m from a wall is as fast as 10 m over the ground (${wall.toFixed(1)} and ${rim.toFixed(1)} m/s)`)
   say(open === FLY.high, `far from any ground is top speed (${open} m/s)`)
   const p = { x: 0, y: 60, z: 0 }; f.place(); f.move(p, 30, 0, -60); say(p.z > -19.1 && Math.abs(p.y - 60) < 0.05 && p.x > 25, `flown at a cliff, it slides along and is not lifted (${[p.x, p.y, p.z].map((v) => v.toFixed(1))})`) }
+{ const bed = [[[-L, -30, -L], [L, -30, -L], [L, -30, L], [-L, -30, L], [0, 1, 0]]], dive = (more) => { const f = world(bed, more), p = { x: 0, y: 20, z: 0 }; f.move(p, 0, -100, 0); return p.y }
+  const held = dive(), deep = dive({ sea: false }), slow = world(bed, { sea: false }).speed({ x: 0, y: -28, z: 0 })
+  say(Math.abs(held - 1) < 0.05, `flown down over the sea, the camera stops at it (y ${held.toFixed(2)})`)
+  say(Math.abs(deep + 29) < 0.05 && slow === FLY.low, `where it may dive, it stops at the bed and is slow there (y ${deep.toFixed(2)}, the bed at -30, ${slow} m/s)`) }
 if (bad) { console.log(`${bad} failed`); process.exit(1) }

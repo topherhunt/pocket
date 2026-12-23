@@ -23,10 +23,10 @@ function nearestOn(v, a, b, c, px, py, pz, out) {
 }
 
 /**
- * tiles(): the tiles to fly among, each { x, z, s, y0, y1 }; mesh(tile): { xyz, idx } in world metres; owns(tile, x, z): whether the tile's ground is drawn there.
+ * tiles(): the tiles to fly among, each { x, z, s, y0, y1 }; mesh(tile): { xyz, idx } in world metres; owns(tile, x, z): whether the tile's ground is drawn there; sea: whether the sea at y 0 holds the camera up, or it may dive.
  * -> { nearest(p, reach), speed(p), move(p, dx, dy, dz), place() }. Call place() when the camera is put somewhere.
  */
-export function makeFlight({ tiles, mesh, owns }) {
+export function makeFlight({ tiles, mesh, owns, sea = true }) {
   const q = [0, 0, 0], hit = { d: Infinity, x: 0, y: 0, z: 0, inside: false }
   let fresh = true, buried = false
   /** The nearest ground to p within reach. */
@@ -55,10 +55,10 @@ export function makeFlight({ tiles, mesh, owns }) {
     hit.inside = facing < 0
     return hit
   }
-  /** Pushes the ball off the ground and up out of the sea; whether it then has room. */
+  /** Pushes the ball off the ground, and up out of a sea that holds; whether it then has room. */
   function settle(p) {
     for (let n = 0; n < 8; n++) {
-      p.y = Math.max(p.y, BALL)
+      if (sea) p.y = Math.max(p.y, BALL)
       const h = nearest(p, BALL)
       if (h.d >= BALL - 1e-3) return true
       const k = (BALL - h.d) / Math.max(h.d, 1e-6)
@@ -70,7 +70,7 @@ export function makeFlight({ tiles, mesh, owns }) {
     nearest,
     place() { fresh = true },
     speed(p) {
-      const d = Math.min(nearest(p, FLY.to).d, Math.max(p.y, 0))
+      const d = Math.min(nearest(p, FLY.to).d, sea ? Math.max(p.y, 0) : Infinity)
       return FLY.low + (FLY.high - FLY.low) * Math.max(0, Math.min(1, (d - FLY.from) / (FLY.to - FLY.from)))
     },
     /** Moves p by (dx, dy, dz), sliding along the ground and never through it. Put inside the rock, it flies free until it is out. */

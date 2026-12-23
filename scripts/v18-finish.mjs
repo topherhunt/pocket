@@ -31,7 +31,7 @@ export function finish(name) {
   writeFileSync(`${dir}/index.json`, JSON.stringify(index))
   leans.sort((a, b) => a - b)
   console.log(`${name}: ${n} ladders, ${n - bad.length} leant (middle lean ${leans[leans.length >> 1]}, most ${leans.at(-1)} degrees)`)
-  for (const l of bad) console.log(`  no fit, ${(l.by - l.ay).toFixed(1)} m tall: http://localhost:6271/tmp/v18/all.html?w=all&pre=t&cam=${[l.ax * 5 - l.bx * 4, l.ay + 4, l.az * 5 - l.bz * 4, l.bx, l.by - 2, l.bz].map((v) => v.toFixed(0)).join(',')}`)
+  for (const l of bad) console.log(`  no fit, ${(l.by - l.ay).toFixed(1)} m tall: http://localhost:6271/v18.html?w=all&cam=${[l.ax * 5 - l.bx * 4, l.ay + 4, l.az * 5 - l.bz * 4, l.bx, l.by - 2, l.bz].map((v) => v.toFixed(0)).join(',')}`)
   const walk = JSON.parse(readFileSync(`${dir}/walk.json`, 'utf8')), cells = readFileSync('public/world-v18/sectors.bin'), n1 = Math.sqrt(cells.length), side = 8, owner = (x, z) => cells[Math.floor(z / side + n1 / 2) * n1 + Math.floor(x / side + n1 / 2)]
   const map = thin(walk, owner)
   for (const d of map.nodes) [d.gx, d.gz] = slope(near(d.x, d.z, d.x, d.z), d)

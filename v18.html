@@ -7,6 +7,7 @@
     <style>
       html, body { height: 100%; margin: 0; overflow: hidden; background: #9fc4e8; font: 12px/1.5 monospace; color: #10202f; }
       canvas { display: block; }
+      .qa-dot { position: fixed; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #fff; box-shadow: 0 0 2px rgba(0, 0, 0, 0.8); pointer-events: none; }
       #hud { position: fixed; left: 8px; top: 8px; padding: 6px 8px; background: rgba(255, 255, 255, 0.72); border-radius: 4px; white-space: pre-wrap; max-width: 46ch; }
       #hud a { color: #124a8a; margin-right: 8px; }
       #hud .qa-sectors, #hud .qa-layers, #hud .qa-canyon, #hud .qa-nears { margin-top: 4px; }
@@ -19,6 +20,7 @@
     </style>
   </head>
   <body>
+    <div class="qa-dot"></div>
     <div id="hud" class="qa-hud"><span class="qa-hud-text"></span><span class="qa-tile-info" hidden></span><button class="qa-copy-cam" type="button">Copy my coords</button><button class="qa-toggle-paths" type="button">Show paths</button><button class="qa-toggle-tiles" type="button">Show tiles (L)</button><button class="qa-toggle-fine" type="button">Plain near ground (F)</button><div class="qa-canyon">canyon walls: </div><div class="qa-nears">near ground refined within: </div><div class="qa-layers">layers (1-5): </div><div class="qa-sectors">sectors: </div><span class="qa-loading" title="Building finer terrain near you" hidden></span></div>
     <script type="module" src="/src/v18/view.js"></script>
   </body>

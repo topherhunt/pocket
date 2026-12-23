@@ -11,6 +11,7 @@ import { makeFlight } from '../world/fly.js'
 import { loadGroundArray } from '../game/world/terrain.js'
 import { LAYER, LAYERS as TILES, layerMetres } from '../world/ground-layers.js'
 import { makeWater } from './water.js'
+import { makeBed, MURK } from './bed.js'
 
 const q = new URLSearchParams(location.search), first = q.get('w') ?? 's0'
 const hud = document.querySelector('#hud'), hudText = hud.querySelector('.qa-hud-text'), copyCam = hud.querySelector('.qa-copy-cam'), spinner = hud.querySelector('.qa-loading')
@@ -28,7 +29,7 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(Number(q.g
 
 const sun = new THREE.Vector3(-0.52, 0.6, 0.61).normalize()
 const SKY = { zenith: new THREE.Color(0.2, 0.42, 0.78), horizon: new THREE.Color(0.72, 0.84, 0.94), haze: new THREE.Color(0.66, 0.78, 0.9) }
-const tint = { uTint: { value: 0 } }, shared = { uSun: { value: sun }, uZenith: { value: SKY.zenith }, uHorizon: { value: SKY.horizon }, uHaze: { value: SKY.haze } }
+const tint = { uTint: { value: 0 } }, shared = { uSun: { value: sun }, uZenith: { value: SKY.zenith }, uHorizon: { value: SKY.horizon }, uHaze: { value: SKY.haze }, uUnder: { value: 0 } } // uUnder: 1 while the camera is under water
 
 const NOISE = /* glsl */ `
   float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -85,7 +86,7 @@ const canyonWalls = { uStrata, uStrataMean, uCanyon: { value: new THREE.Vector2(
 const GRASS = 4 // the metres of one repeat of the short woodland grass (design/pocket/art/grass-tiles.html, Forest 1), the ground of forest, jungle and swamp
 const SOIL = ['grass', 'sand', 'grass', 'sand', 'grass', 'snow'].map((n) => (n === 'grass' ? -1 : LAYER[n])) // the ground tile of each biome, in world.js order (-1: the grass); a beach is sand, and so is the canyon's floor
 const sectorMap = { uOwners: { value: null } }, tiles = { uTiles: { value: await loadGroundArray() } }
-// uMaps: 1 where the floor maps hold the ground's colour, 0 where the vertices do (a layer under the finished ground, where color.a is how bare the rock is), -1 on the rest of the island, which has no biome map either: only its rock is tiled. SWAP: half of a dithered change between two meshes, uSwap the share of pixels drawn, or if negative the share left out.
+// uMaps: 1 where the floor maps hold the ground's colour, 0 where the vertices do (a layer under the finished ground, where color.a is how bare the rock is), -1 on the rest of the island, which has no biome map either: only its rock is tiled; -2 on the sea's bed (bed.js), rock and sand. SWAP: half of a dithered change between two meshes, uSwap the share of pixels drawn, or if negative the share left out.
 const landOf = () => new THREE.ShaderMaterial({
   uniforms: { ...shared, ...sectorMap, ...tint, ...tiles, ...canyonWalls, uGrass, uGrassMean, uFloor: { value: null }, uLight: { value: null }, uSoil: { value: null }, uSnow: { value: null }, uMaps: { value: 1 }, uMap: { value: new THREE.Vector4() }, uRes: { value: 1 }, uOwn: { value: -1 } },
   vertexShader: /* glsl */ `
@@ -103,12 +104,13 @@ const landOf = () => new THREE.ShaderMaterial({
       vCanyon = vec2(smoothstep(0.88, 0.98, beds), w.y + ${WOBBLE.toFixed(1)} * (2.0 * vnoise(vec3(w.xz / 45.0, 0.0)) - 1.0)); gl_Position = projectionMatrix * viewMatrix * w; }
   `,
   fragmentShader: /* glsl */ `
-    uniform vec3 uSun, uZenith, uHorizon, uHaze; uniform sampler2D uFloor, uLight, uOwners, uSoil, uSnow; uniform sampler2DArray uTiles; uniform vec4 uMap; uniform float uRes, uOwn, uTint, uMaps; uniform sampler2D uStrata; uniform vec3 uStrataMean; uniform vec2 uCanyon; uniform sampler2D uGrass; uniform vec3 uGrassMean;
+    uniform vec3 uSun, uZenith, uHorizon, uHaze; uniform float uUnder; uniform sampler2D uFloor, uLight, uOwners, uSoil, uSnow; uniform sampler2DArray uTiles; uniform vec4 uMap; uniform float uRes, uOwn, uTint, uMaps; uniform sampler2D uStrata; uniform vec3 uStrataMean; uniform vec2 uCanyon; uniform sampler2D uGrass; uniform vec3 uGrassMean;
     varying vec3 vPos; varying vec3 vNor; varying vec4 vCol; varying vec4 vAux; varying vec3 vTile; varying vec3 vRel; varying vec2 vEdge; varying vec2 vCanyon;
     #ifdef SWAP
       uniform float uSwap;
     #endif
     ${NOISE}
+    ${MURK}
     vec3 levelTint(float l) { return ${LEVEL_TINT.map((c, l) => `l < ${l}.5 ? vec3(${c.join(', ')}) : `).join('')}vec3(1.0); }
     bool mine(vec2 p) { float s = floor(texture2D(uOwners, p / ${(2 * HALF).toFixed(1)} + 0.5).r * 255.0 + 0.5); return s == uOwn || s > 250.0; }
     // 0 to 1 by pixel, evenly spread among neighbours.
@@ -160,8 +162,10 @@ const landOf = () => new THREE.ShaderMaterial({
           float beach = b == 4.0 || b == 5.0 ? 0.0 : smoothstep(1.9, 1.0, vPos.y);
           if (beach > 0.0) soil = mix(soil, tile(p, ${layerMetres('sand').toFixed(1)}, ${LAYER.sand}.0), beach);
         }
+        if (uMaps < -1.5) soil = tile(p, ${layerMetres('sand').toFixed(1)}, ${LAYER.sand}.0);
         grain = mix(soil, stone, bare);
       }
+      if (uUnder > 0.5) { float k = smoothstep(-8.0, -10.0, vPos.y); srgb = mix(srgb, vec3(0.9, 0.83, 0.62), k * (1.0 - bare)); ao = mix(ao, 0.9, k); lit = mix(lit, 1.0, k); } // the sector's maps end about here
       vec3 albedo = pow(srgb, vec3(2.2)) * grain;
       albedo = mix(albedo, vec3(0.88, 0.9, 0.95) * grain, snow * 0.6);
       albedo = mix(albedo, albedo * vec3(0.4, 0.85, 0.85), smoothstep(0.2, -1.2, vPos.y));
@@ -171,8 +175,8 @@ const landOf = () => new THREE.ShaderMaterial({
       vec3 bounce = vec3(0.5, 0.42, 0.26) * (0.5 - 0.5 * n.y) * 0.5 * ao;
       vec3 c = albedo * (vec3(1.0, 0.9, 0.72) * 1.5 * direct * (0.6 + 0.4 * ao) + sky * 0.6 + bounce);
       c = mix(c, snowLight(n, srgb, ao, lit) * grain, snow);
-      c = mix(c, DEEP, smoothstep(-1.5, -12.0, vPos.y));
-      gl_FragColor = vec4(tone(haze(c, vPos, cameraPosition, uHaze)), 1.0);
+      if (uUnder > 0.5) c = sunk(c, vRel); else c = haze(mix(c, DEEP, smoothstep(-1.5, -12.0, vPos.y)), vPos, cameraPosition, uHaze);
+      gl_FragColor = vec4(tone(c), 1.0);
       if (uTint > 0.0) {
         vec2 e = min(vTile.xy, 1.0 - vTile.xy) / max(fwidth(vTile.xy), 1e-6);
         gl_FragColor.rgb = mix(gl_FragColor.rgb * mix(vec3(1.0), levelTint(vTile.z), 0.65), levelTint(vTile.z), 1.0 - smoothstep(1.0, 2.0, min(e.x, e.y)));
@@ -186,7 +190,7 @@ const water = await makeWater({ sky: shared, glsl: NOISE, url: `/world-v18/${q.g
 const sky = new THREE.Mesh(new THREE.SphereGeometry(8000, 32, 16), new THREE.ShaderMaterial({
   uniforms: shared, side: THREE.BackSide, depthWrite: false,
   vertexShader: /* glsl */ `varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragmentShader: /* glsl */ `uniform vec3 uSun, uZenith, uHorizon; varying vec3 vDir; ${NOISE} void main() { gl_FragColor = vec4(tone(skyColor(normalize(vDir), uSun, uZenith, uHorizon)), 1.0); }`,
+  fragmentShader: /* glsl */ `uniform vec3 uSun, uZenith, uHorizon; uniform float uUnder; varying vec3 vDir; ${NOISE} ${MURK} void main() { vec3 d = normalize(vDir); gl_FragColor = vec4(tone(uUnder > 0.5 ? murk(d) : skyColor(d, uSun, uZenith, uHorizon)), 1.0); }`,
 }))
 scene.add(sky)
 
@@ -649,6 +653,8 @@ function showTiles() {
 toggleTiles.addEventListener('click', showTiles)
 const sea = new THREE.Mesh(new THREE.PlaneGeometry(16000, 16000).rotateX(-Math.PI / 2), water.of('sea'))
 scene.add(sea)
+const bed = await makeBed({ url: '/world-v18/bed.bin', glsl: NOISE, tileMesh, material: (() => { const m = landOf(); m.defines = { FINE: '' }; m.uniforms.uMaps.value = -2; m.uniforms.uMap.value.set(0, 0, 1, 1); return m })() })
+scene.add(bed.group)
 
 /** A tile's ground in world metres, decoded on first use. */
 function faces(t) {
@@ -717,8 +723,8 @@ if (q.get('paths') === '1') showPaths()
 if (q.get('tiles') === '1') showTiles()
 if (q.has('layer')) openLayer(q.get('layer'))
 
-// Flown among the tiles as they are drawn, each pack's as far as it is drawn.
-const flight = makeFlight({ tiles: function* () { for (const [t] of settled) yield t }, mesh: faces, owns: (t, x, z) => !all || [[0, 0], [OVER, 0], [-OVER, 0], [0, OVER], [0, -OVER]].some(([a, b]) => { const s = ownerAt(x + a, z + b); return s === 255 || s === t.pack.index.sectors[0] }) })
+// Flown among the tiles as they are drawn, each pack's as far as it is drawn, and down through the sea to its bed.
+const flight = makeFlight({ tiles: function* () { for (const [t] of settled) yield t; yield* bed.tiles }, mesh: faces, sea: false, owns: (t, x, z) => !all || t.pack.group === bed.group || [[0, 0], [OVER, 0], [-OVER, 0], [0, OVER], [0, -OVER]].some(([a, b]) => { const s = ownerAt(x + a, z + b); return s === 255 || s === t.pack.index.sectors[0] }) })
 
 // Camera: position and target from the URL (cam), or standing on the ground (eye), else a view of the start from the sea.
 const st = pack.index.start, STEP = 1, TALL = 1.7
@@ -807,6 +813,7 @@ function frame(now) {
   aim()
   const made = lod(dt)
   sky.position.copy(p); sea.position.set(p.x, 0, p.z); water.uTime.value = now / 1000
+  shared.uUnder.value = bed.update(p) ? 1 : 0
   renderer.render(scene, camera)
   calm = !settle && made ? calm + 1 : 0
   window.__shot = calm >= 3 && spinner.hidden

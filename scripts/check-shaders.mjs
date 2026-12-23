@@ -360,6 +360,9 @@ const PROP_VARIANTS = [
   ['plain, batched', createPropMaterial(atlas), { batched: true }, PROP_MARKS],
   ['plain, unbatched', createPropMaterial(atlas), { batched: false }, PROP_MARKS],
   ['vertexColors', createPropMaterial(atlas, { vertexColors: true }), { vertexColors: true }, PROP_MARKS],
+  // The ragged trees, bare and with painted snow: two programs, and the bare one carries none of the snow.
+  ['ragged tree', createPropMaterial(atlas, { vertexColors: true, limbTurn: true }), { vertexColors: true, batched: false, instanced: true }, { ...PROP_MARKS, absent: { vert: [...SEASON_MARKS.vert, 'aSnow'], frag: [...SEASON_MARKS.frag, 'vUpperSnow'] } }],
+  ['ragged tree, snow', createPropMaterial(atlas, { vertexColors: true, limbTurn: true, snow: true }), { vertexColors: true, batched: false, instanced: true }, { vert: [...PROP_MARKS.vert, 'vUpperSnow = aSnow;'], frag: [...PROP_MARKS.frag, 'float snowGrain = diffuseColor.g;', 'if ( faceDirection > 0.0 ) diffuseColor.rgb = mix('] }],
   // What a town draws near: the glass glows on a uniform after dark (towns.js windowGlow).
   [
     'window glow',
@@ -483,6 +486,12 @@ const PROP_VARIANTS = [
       vert: ['attribute float texLayer;', 'vUvProj = uvProj;'],
       frag: ['uniform sampler2DArray uAtlas;', 'texture( uAtlas', 'normal *= faceDirection;'],
     },
+  ],
+  [
+    'impostor bake: painted snow',
+    createImpostorBakeMaterial(atlas, { vertexColors: true, snow: true }),
+    { batched: false, vertexColors: true },
+    { vert: ['vUpperSnow = aSnow;'], frag: ['float snowGrain = diffuseColor.g;', 'if ( faceDirection > 0.0 ) diffuseColor.rgb = mix('] },
   ],
   [
     'impostor bake: tree, hem fray',

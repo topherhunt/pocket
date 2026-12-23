@@ -1,7 +1,7 @@
 import THREE from '../../three-instance.js'
 import { LAYER } from '../../textures.js'
 
-// Snow lying on a ragged tree as geometry: on every leaf sheet a band along its outer hem, where open sky reaches it, oversailing the hem as a lip.
+// Snow lying on a ragged tree: on every leaf sheet a band along its outer hem, where open sky reaches it. `snowed` lays it as geometry, a lip oversailing the hem; `whitened` marks it per vertex, for the material's `snow` to paint on upper faces.
 
 /** The part number of a snow vertex (kit.js Tree.part). */
 export const SNOW = 4
@@ -11,8 +11,8 @@ const DEEP = 0.04, THIN = 0.008, OUT = 0.035
 const OPEN = 0.4, FLAT = 0.25
 const ROUND = [[0, 0], ...Array.from({ length: 8 }, (_, i) => [Math.cos(i * Math.PI / 4) * 0.15, Math.sin(i * Math.PI / 4) * 0.15])]
 
-/** `tree` (Tree.finish's geometry) with snow on it. */
-export function snowed(tree) {
+/** Where snow lies on `tree` (Tree.finish's geometry): its leaf triangles, wound to face up, and their corners by place, each with a `lie` above 0 where it is snowed. */
+function lying(tree) {
   const P = tree.attributes.position, at = tree.index.array, { part } = tree.userData, leaf = [], sheet = new Map()
   const point = (i) => new THREE.Vector3().fromBufferAttribute(P, i), key = (i) => [0, 1, 2].map((k) => Math.round(P.array[i * 3 + k] * 1e4)).join()
   const root = (k) => { while (sheet.get(k) !== k) k = sheet.get(k); return k }
@@ -24,7 +24,7 @@ export function snowed(tree) {
     const ks = ids.map(key)
     for (const k of ks) if (!sheet.has(k)) sheet.set(k, k)
     for (const k of ks) sheet.set(root(k), root(ks[0]))
-    leaf.push({ ids, ks, a, b, c, n, area: (b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z) })
+    leaf.push({ t, ids, ks, a, b, c, n, area: (b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z) })
   }
   // The height of triangle `f` over (x, z), or -Infinity beside it.
   const over = (f, x, z) => {
@@ -59,7 +59,13 @@ export function snowed(tree) {
     c.lie = s.top === crest ? 1 : Math.min(outer, sky - OPEN, c.n.y - FLAT)
   }
 
-  const n0 = P.count, add = { position: [], normal: [], uvProj: [], color: [], texLayer: [] }, index = [], made = new Map()
+  return { leaf, corners }
+}
+
+/** `tree` with snow on it as triangles. */
+export function snowed(tree) {
+  const { leaf, corners } = lying(tree), at = tree.index.array, { part } = tree.userData
+  const n0 = tree.attributes.position.count, add = { position: [], normal: [], uvProj: [], color: [], texLayer: [] }, index = [], made = new Map()
   const vertex = (name, p, n, edge) => {
     if (!made.has(name)) {
       made.set(name, n0 + made.size)
@@ -89,4 +95,50 @@ export function snowed(tree) {
   g.userData = { ...tree.userData, part: [...part, ...Array(made.size).fill(SNOW)] }
   tree.dispose()
   return g
+}
+
+// How fast the whitening fades across the edge of the snow, per unit of `lie`.
+const FADE = 1.6
+
+/** `tree` with its snow as `aSnow`, 0 bare to 1 deep and 0.5 at the edge, and every leaf triangle's front its upper side. No triangle is added. */
+export function whitened(tree) {
+  const { leaf, corners } = lying(tree), snow = new Float32Array(tree.attributes.position.count), index = [...tree.index.array]
+  for (const { t, ids, ks } of leaf) ids.forEach((i, j) => { index[t + j] = i; snow[i] = Math.min(1, Math.max(0, 0.5 + FADE * corners.get(ks[j]).lie)) })
+  tree.setAttribute('aSnow', new THREE.BufferAttribute(snow, 1))
+  tree.setIndex(index)
+  return tree
+}
+
+/** `facade` (facade.js) with the snow an eye on +Z sees on `tree`, a `whitened` LOD0 in the same frame, which it disposes of. */
+export function whitenedFacade(facade, tree) {
+  const P = tree.attributes.position, S = tree.attributes.aSnow, at = tree.index.array, { part } = tree.userData, F = facade.attributes.position
+  // The snow showing at (x, y): the nearest leaf's, or none where that leaf shows its underside; null beside the tree.
+  const seen = (x, y) => {
+    let near = -Infinity, snow = null
+    for (let t = 0; t < at.length; t += 3) {
+      const [a, b, c] = [at[t], at[t + 1], at[t + 2]]
+      if (part[a] !== 2) continue
+      const ax = P.getX(a), ay = P.getY(a), ux = P.getX(b) - ax, uy = P.getY(b) - ay, vx = P.getX(c) - ax, vy = P.getY(c) - ay, area = ux * vy - uy * vx
+      if (Math.abs(area) < 1e-6) continue
+      const v = ((x - ax) * vy - (y - ay) * vx) / area, w = (ux * (y - ay) - uy * (x - ax)) / area
+      if (v < 0 || w < 0 || v + w > 1) continue
+      const mix = (of) => of(a) * (1 - v - w) + of(b) * v + of(c) * w, z = mix((i) => P.getZ(i))
+      if (z > near) { near = z; snow = area > 0 ? mix((i) => S.getX(i)) : 0 }
+    }
+    return snow
+  }
+  const crown = facade.attributes.texLayer.getX(0), snow = Float32Array.from({ length: F.count }, (_, i) => {
+    if (facade.attributes.texLayer.getX(i) !== crown) return 0
+    const near = ROUND.map(([x, y]) => seen(F.getX(i) + x, F.getY(i) + y)).filter((k) => k !== null)
+    return near.length ? near.reduce((sum, k) => sum + k, 0) / near.length : 0
+  })
+  tree.dispose()
+  const index = [...facade.index.array]
+  for (let t = 0; t < index.length; t += 3) {
+    const [a, b, c] = index.slice(t, t + 3)
+    if ((F.getX(b) - F.getX(a)) * (F.getY(c) - F.getY(a)) < (F.getY(b) - F.getY(a)) * (F.getX(c) - F.getX(a))) { index[t + 1] = c; index[t + 2] = b }
+  }
+  facade.setIndex(index)
+  facade.setAttribute('aSnow', new THREE.BufferAttribute(snow, 1))
+  return facade
 }

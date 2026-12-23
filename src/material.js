@@ -1251,6 +1251,14 @@ function billboardGrowVertex({ from, to, scale, sink, top }) {
 
 // The gentle darkening of a surface seen from behind its normal -- see the
 // normal_fragment_begin patch in createPropMaterial.
+// `snow`: snow painted on a surface's upper side, its geometry's front (props/ragged/snow.js), by the vertex's `aSnow`. Bright needles whiten first, so the edge breaks up along them. A program of its own, so a bare tree pays nothing.
+const UPPER_SNOW = {
+  vertexCommon: 'attribute float aSnow;\n        varying float vUpperSnow;',
+  vertexBegin: 'vUpperSnow = aSnow;',
+  fragmentCommon: 'varying float vUpperSnow;',
+  sample: 'float snowGrain = diffuseColor.g;',
+  apply: /* glsl */ `if ( faceDirection > 0.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.78, 0.85, 0.93 ), smoothstep( 0.6, 0.95, vUpperSnow + 2.0 * snowGrain ) );`,
+}
 const RIM_DARKEN = /* glsl */ `mix( 0.72, 1.0,
           smoothstep( -0.35, 0.15, dot( normal, normalize( vViewPosition ) ) ) )`
 
@@ -2548,7 +2556,7 @@ export function createPropMaterial(
     vertexColors = false, billboardLayers = null, stripTiling = false,
     billboardGrow = null, billboardSpin = true, instancedFade = false, wind = null,
     side = THREE.DoubleSide, bump = false, seasons = false, hemFray = null,
-    layerShift = false, billboardTilt = null, leafThrough = 0, billboardFacing = false, meshGain = false, limbTurn = false,
+    layerShift = false, billboardTilt = null, leafThrough = 0, billboardFacing = false, meshGain = false, limbTurn = false, snow = false,
   } = {}
 ) {
   const billboards = billboardLayers && billboardLayers.length ? Array.from(billboardLayers) : null
@@ -2701,6 +2709,7 @@ export function createPropMaterial(
         ${billboardFacing ? 'varying float vPropSpun;' : ''}
         ${billboards ? `uniform float uBillboardLayers[ ${billboards.length} ];
         ${HEAD_EYE_DECL}` : ''}
+        ${snow ? UPPER_SNOW.vertexCommon : ''}
         ${limbTurn && !billboards ? HEAD_EYE_DECL : ''}
         ${windSpec && windCompiled ? `uniform vec2 uWindDir;
         uniform float uWindStrength;` : ''}
@@ -2722,6 +2731,7 @@ export function createPropMaterial(
         vUvProj = uvProj;
         ${billboardFacing ? 'vPropSpun = propSpun;' : ''}
         ${hemFray ? HEM_FRAY_GLSL.vertexBegin : ''}
+        ${snow ? UPPER_SNOW.vertexBegin : ''}
         ${limbTurn ? LIMB_VERTEX : ''}
         vec3 propObjPos = transformed;
         ${FADE_VERTEX}
@@ -2751,6 +2761,7 @@ export function createPropMaterial(
         ${billboardFacing ? `varying float vPropSpun;
         uniform float uCardFacing;` : ''}
         ${meshGain ? 'uniform float uMeshGain;' : ''}
+        ${snow ? UPPER_SNOW.fragmentCommon : ''}
         ${hemFray ? HEM_FRAY_GLSL.fragmentCommon : ''}
         ${IGN_GLSL}
         ${seasons ? SNOW_COMMON : ''}
@@ -2785,6 +2796,7 @@ export function createPropMaterial(
         ${bump ? PROP_BUMP_APPLY : ''}
         ${seasons ? MOSS_APPLY : ''}
         ${seasons ? SNOW_APPLY : ''}
+        ${snow ? UPPER_SNOW.apply : ''}
         diffuseColor.rgb *= ${RIM_DARKEN};
         ${leafThrough ? leafThroughApply(leafThrough) : ''}
         ${billboardFacing ? `if ( vPropSpun > 0.5 ) ${facingNormal('uCardFacing')}` : ''}
@@ -2794,6 +2806,7 @@ export function createPropMaterial(
         'vec4 diffuseColor = vec4( diffuse, opacity );',
         `vec4 diffuseColor = vec4( diffuse, opacity );
         ${stripTiling ? STRIP_SAMPLE : 'diffuseColor *= texture( uAtlas, vec3( vUvProj, vTexLayer ) );'}
+        ${snow ? UPPER_SNOW.sample : ''}
         ${hemFray && !material.userData.noDiscard ? HEM_FRAY_GLSL.fragment(hemFray, 'vUvProj') : ''}
         ${material.userData.noDiscard ? '' : FADE_FRAGMENT}`
       )
@@ -2837,7 +2850,7 @@ export function createPropMaterial(
     : ''
   const hemKey = hemFray ? hemFrayKey(hemFray) : ''
   const tiltKey = billboardTilt ? `-tilt${billboardTilt.amount}.${billboardTilt.layers[0]}.${billboardTilt.layers[1]}` : ''
-  const key = `prop-moss-v6${vertexColors ? '-vc' : ''}${billboards ? `-bb${billboards.join('.')}` : ''}${billboardSpin ? '' : '-nospin'}${tiltKey}${stripTiling ? '-strip' : ''}${growKey}${instancedFade ? '-ifade' : ''}${layerShift ? '-lshift' : ''}${bump ? '-bump' : ''}${seasons ? '-seasons' : ''}${hemKey}${leafThrough ? `-leaf${leafThrough}` : ''}${billboardFacing ? '-facing' : ''}${meshGain ? '-mgain' : ''}${limbTurn ? '-limb' : ''}${windSpec ? `-wind${JSON.stringify(windSpec)}` : ''}`
+  const key = `prop-moss-v6${vertexColors ? '-vc' : ''}${billboards ? `-bb${billboards.join('.')}` : ''}${billboardSpin ? '' : '-nospin'}${tiltKey}${stripTiling ? '-strip' : ''}${growKey}${instancedFade ? '-ifade' : ''}${layerShift ? '-lshift' : ''}${bump ? '-bump' : ''}${seasons ? '-seasons' : ''}${hemKey}${leafThrough ? `-leaf${leafThrough}` : ''}${billboardFacing ? '-facing' : ''}${meshGain ? '-mgain' : ''}${limbTurn ? '-limb' : ''}${snow ? '-snow' : ''}${windSpec ? `-wind${JSON.stringify(windSpec)}` : ''}`
   material.customProgramCacheKey = () =>
     `${key}${windSpec && !windCompiled ? '-nowind' : ''}${material.userData.noDiscard ? '-nodiscard' : ''}`
 
@@ -3047,7 +3060,7 @@ const SEASONS_VERTEX = /* glsl */ `
  * subject carries no `hem` attribute to compile against.
  */
 export function createImpostorBakeMaterial(
-  textureArray, { vertexColors = false, hemFray = null, unlit = false } = {}
+  textureArray, { vertexColors = false, hemFray = null, unlit = false, snow = false } = {}
 ) {
   if (hemFray) checkHemFray(hemFray, 'createImpostorBakeMaterial')
   // `unlit` is the Basic case argued against above, and it is right for the one
@@ -3073,6 +3086,7 @@ export function createImpostorBakeMaterial(
         attribute vec2 uvProj;
         varying float vTexLayer;
         varying vec2 vUvProj;
+        ${snow ? UPPER_SNOW.vertexCommon : ''}
         ${hemFray ? HEM_FRAY_GLSL.vertexCommon : ''}`
       )
       .replace(
@@ -3080,6 +3094,7 @@ export function createImpostorBakeMaterial(
         `#include <begin_vertex>
         vTexLayer = texLayer;
         vUvProj = uvProj;
+        ${snow ? UPPER_SNOW.vertexBegin : ''}
         ${hemFray ? HEM_FRAY_GLSL.vertexBegin : ''}`
       )
     shader.fragmentShader = shader.fragmentShader
@@ -3090,6 +3105,7 @@ export function createImpostorBakeMaterial(
         uniform sampler2DArray uAtlas;
         varying float vTexLayer;
         varying vec2 vUvProj;
+        ${snow ? UPPER_SNOW.fragmentCommon : ''}
         ${hemFray ? HEM_FRAY_GLSL.fragmentCommon : ''}`
       )
       // Same undo as createPropMaterial's, for the same reason: a leaf is one
@@ -3100,16 +3116,18 @@ export function createImpostorBakeMaterial(
       .replace(
         '#include <normal_fragment_begin>',
         `#include <normal_fragment_begin>
-        normal *= faceDirection;`
+        normal *= faceDirection;
+        ${snow ? UPPER_SNOW.apply : ''}`
       )
       .replace(
         'vec4 diffuseColor = vec4( diffuse, opacity );',
         `vec4 diffuseColor = vec4( diffuse, opacity );
         diffuseColor *= texture( uAtlas, vec3( vUvProj, vTexLayer ) );
+        ${snow ? UPPER_SNOW.sample : ''}
         ${hemFray ? HEM_FRAY_GLSL.fragment(hemFray, 'vUvProj') : ''}`
       )
   }
 
-  material.customProgramCacheKey = () => `impostor-bake-${unlit ? 'unlit' : 'lit'}-v1${vertexColors ? '-vc' : ''}${hemFray ? hemFrayKey(hemFray) : ''}`
+  material.customProgramCacheKey = () => `impostor-bake-${unlit ? 'unlit' : 'lit'}-v1${vertexColors ? '-vc' : ''}${snow ? '-snow' : ''}${hemFray ? hemFrayKey(hemFray) : ''}`
   return material
 }

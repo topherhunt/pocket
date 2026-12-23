@@ -13,6 +13,7 @@ const kit = () => kitLoad ??= (async () => {
   const atlas = buildTextureArray()
   const [bank] = await Promise.all([loadFloraBank(), loadImageLayers(atlas)])
   const plain = createPropMaterial(atlas, { vertexColors: true, limbTurn: true })
+  const snowy = createPropMaterial(atlas, { vertexColors: true, limbTurn: true, snow: true })
   const wire = createPropMaterial(atlas, { vertexColors: true, limbTurn: true })
   Object.assign(wire, { wireframe: true, transparent: true })
   // Flat bright lines, to show on dark needles and on snow, over every triangle, the parts the texture cuts out included: the prop material's own alpha test would drop them all.
@@ -23,7 +24,7 @@ const kit = () => kitLoad ??= (async () => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', 'gl_FragColor = vec4( 1.0, 0.8, 0.15, 0.8 );')
   }
   wire.customProgramCacheKey = () => 'models-wire'
-  return { atlas, plain, wire, bank: new Map(bank.map((s) => [s.id, s])) }
+  return { atlas, plain, snowy, wire, bank: new Map(bank.map((s) => [s.id, s])) }
 })()
 
 async function subject(id, lod = 0) {
@@ -36,8 +37,8 @@ async function subject(id, lod = 0) {
 
 /** `{ root, mesh, box, tris, wire }` of nature asset `id` at mesh tier `lod`: its mesh over a sheet marking the ground it is to stand in, its LOD0's bounds, and the material that draws its triangles. */
 export async function natureMesh(id, lod = 0) {
-  const { plain, wire } = await kit(), geometry = await subject(id, lod)
-  const mesh = new THREE.Mesh(geometry, plain), b = (lod ? await subject(id) : geometry).boundingBox
+  const { plain, snowy, wire } = await kit(), geometry = await subject(id, lod)
+  const mesh = new THREE.Mesh(geometry, geometry.getAttribute('aSnow') ? snowy : plain), b = (lod ? await subject(id) : geometry).boundingBox
   mesh.frustumCulled = false
   const reach = 0.6 * Math.max(b.max.x - b.min.x, b.max.z - b.min.z, 0.5 * b.max.y)
   const ground = new THREE.Mesh(new THREE.CircleGeometry(reach, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: GROUND, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }))

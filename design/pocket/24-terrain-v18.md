@@ -1,5 +1,7 @@
 # Terrain v18
 
+**Locked (2026-12-23).** The ten sectors ship as `public/world-v18/s0` to `s9`, all three gates clear; the water of rivers and lakes is v19.
+
 v18 is v17 (`23-terrain-v17.md`, locked 2026-12-22) with its swamps laid anew, many more links and one-way drops, and sector borders that meet. This doc holds only what differs; the pipeline, the pack, the mesh and the gates are as v17's doc tells them, with `v17` read as `v18` in every path. The rulings behind it are in `00-requirements.md`.
 
 Code: `src/v18/`, `scripts/v18-*.mjs`, `scripts/check-v18-{shape,walk,ladders}.mjs`, `v18.html`. Packs: `public/world-v18/`. Kept solves: `node_modules/.cache/v18/`.
@@ -35,6 +37,10 @@ The graph the gates walk has many rooms a few metres across, and drawn whole it 
 ## Flying in the viewer
 
 `src/world/fly.js`, shared with v17's viewer. The camera is a ball of 1 m that slides along any ground it meets, and flies at 10 m/s within 2 m of the nearest ground in any direction, up to 1000 m/s at 500 m. Put inside solid rock, it may fly out. The game's own flight (`src/player.js`) follows the same two rules. `scripts/check-fly.mjs` checks it.
+
+## Under the sea
+
+The viewer's camera dives through the sea's surface and is stopped by the bed. The sectors' packs end about 12 m down, so the deeper bed is a mesh of its own, `public/world-v18/bed.bin` (`node scripts/v18-bed.mjs`, 7 s, 627k triangles, 11 MB): the same land as the packs draw it (`T` at `coast`, and its fine jitter), from 1 m down, a little under the packs' own bed to 14 m. `src/v18/bed.js` draws it only while the camera is under water, out to 1400 m, with the water's murk and the underside of its surface, so it costs nothing above. It ends at the edge of the 4.6 km box.
 
 ## Rock, sand and grass
 

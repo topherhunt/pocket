@@ -1,6 +1,6 @@
 # Ragged trees
 
-Trees whose ragged outline is cut in geometry, by the method of Aurora's two pines (`aurora-game/design/55-ragged-trees.md`). The code is `src/props/ragged/`, one file per biome group and a list in `index.js`; see them all in `models.html?batch=24`. All 29 are candidates: Topher is choosing at most two species a biome from them, nothing plants them, and none has been measured on the headset. The green sheet in that view is ground level.
+Trees whose ragged outline is cut in geometry, by the method of Aurora's two pines (`aurora-game/design/55-ragged-trees.md`). The code is `src/props/ragged/`, one file per biome group and a list in `index.js`; see them all in `models.html?batch=24`. All 31 are candidates: Topher is choosing at most two species a biome from them, nothing plants them, and none has been measured on the headset. The green sheet in that view is ground level.
 
 ## How one is made
 
@@ -11,11 +11,13 @@ Trees whose ragged outline is cut in geometry, by the method of Aurora's two pin
 - **Bare limbs, stilt roots, vines and thorns are ribbons**: a crooked strip of quads, two triangles a segment, each turned about its own axis to face the camera. A root wall costs a quarter or less of what tubes would. `createPropMaterial(tex, { vertexColors: true, limbTurn: true })` turns them and lights them as if round.
 - **Moss is the same ragged sheet hung downward** from a limb.
 - **One tree is one geometry**, so an `InstancedMesh` of one shape and one draw call, and far off a 2-triangle card that spins to face her.
-- **Snow is geometry** (`snowed` in `snow.js`): a second skin over the outer part of each leaf sheet, only where other boughs leave it open sky and it isn't too steep. It lies 4 cm deep, thins to 1 cm at its inner edge and oversails the needles by 3.5 cm. It adds 447 triangles to the ragged pine, 481 to the Scots pine and 514 to the snow spruce, and no draw call.
+- **Snow lies on the outer part of each leaf sheet**, only where other boughs leave it open sky and it isn't too steep (`lying` in `snow.js`). It is drawn one of two ways, both up for review on the two pines.
+- **Painted snow** (`whitened`) adds no triangles: each vertex carries how snowed it is (`aSnow`), every leaf triangle is wound so its front is its upper side, and `createPropMaterial`'s `snow` whitens fronts only, brightest needles first so the edge breaks up along them. That is a shader program of its own, so a bare tree pays nothing for it; compile it before the first snowy tree comes into view. LOD1 is painted the same way, LOD2 is a flat facade that carries the snow LOD0 shows from its front, and the card has it in the picture. Seen from below, boughs are all green. Never mirror an instance (negative scale): its snow would land on the undersides.
+- **3D snow** (`snowed`) is a second skin that shows a white rim from below. It lies 4 cm deep, thins to 1 cm at its inner edge and oversails the needles by 3.5 cm. It adds 447 triangles to the ragged pine, 481 to the Scots pine and 514 to the snow spruce, and no draw call.
 
 ## The two pines' lower tiers
 
-The two forest pines have Aurora's full ladder, for judging in `models.html`; the other candidates have a LOD0 and a card. Which tiers the game draws is not decided.
+The two forest pines, and the same two in painted snow, have Aurora's full ladder, for judging in `models.html`; the other candidates have a LOD0 and a card. Which tiers the game draws is not decided.
 
 | Tier | Aurora draws it from | Ragged pine | Scots pine | What it is |
 |---|---|---|---|---|
@@ -37,7 +39,7 @@ At most 1,000 triangles a tree, or 1,500 for one marked `giant`, snow not counte
 | Biome | Trees |
 |---|---|
 | Forest | Aurora's ragged pine and Scots pine; a ragged oak, green and copper |
-| Snow | both pines and a narrow spruce, with snow lying on them; two bare bristlecones, in the forest pines' needle texture |
+| Snow | both pines, each with 3D snow and with painted snow, and a narrow spruce in 3D snow; two bare bristlecones, in the forest pines' needle texture |
 | Canyon | three junipers for the high ground near snow (old, wind-laid, half dead); two thorn bushes |
 | Swamp | five dead trees (crookback, gallows, hag, drowned cypress, claw), all but the claw hung with moss; four mangroves (stilt, wall, dead tangle, walking) |
 | Jungle | kapok giant (21 m), banyan, pagoda tree, rain tree, star tree, plantain |
