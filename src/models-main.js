@@ -1,6 +1,6 @@
 // models.html: every creature, person, building, prop, item and natural thing (tools/assets/index.mjs) four to a row under a filter bar, each as a still the page draws
 // once and the dev server keeps (index.mjs THUMBS); a click opens one asset in 3D with each of its clips side by side, turned, zoomed and
-// panned together, and a switch between what the game draws of it: its LOD0, its far card, and the generation its LOD0 was built from.
+// panned together, and a switch between its LOD0, its marionette if it is a moving being, its still card, and the generation its LOD0 was built from.
 // One WebGL canvas fixed over the detail page draws each detail view into its element's rectangle.
 
 import * as THREE from 'three'
@@ -16,6 +16,7 @@ import { TEX_SIZE } from './textures.js'
 import { glowTime } from './creature-glow.js'
 import { SPOTS } from './pocket/eggs.js'
 import { SKIN_PX, eggShape, eggSkin, eggWear } from './pocket/egg-look.js'
+import { creatureMarionette, personMarionette } from './models-marionette.js'
 import { mossStates, natureCard, natureMesh } from './models-nature.js'
 import { commentButton } from './models-comments.js'
 
@@ -81,7 +82,7 @@ const rosterKit = () => rosterLoad ??= loadRoster().then(({ roster, geo, anim, a
   pose.needsUpdate = true
   const plain = makeMaterial(atlas, pose), glows = new Map(), geos = new Map()
   return {
-    roster,
+    roster, atlas, pose,
     material: (key) => { const b = roster.forms[key]; if (!b.glow) return plain; if (!glows.has(key)) glows.set(key, makeMaterial(atlas, pose, b.glow)); return glows.get(key) },
     geometry: (key) => { if (!geos.has(key)) geos.set(key, lodGeometry(geo, roster.forms[key].lods[0])); return geos.get(key) },
   }
@@ -218,6 +219,13 @@ async function makeBody(a, clip) {
   if (a.view.code === 'egg') return eggBody(clip)
   if (a.view.vat) return vatBody(await rosterKit(), a.view.vat, clip)
   return glbBody(await loadGlb(a.view.glb), clip)
+}
+
+/** The marionette of a creature or person: `{ clips, make( clip ) }`, photographed once a visit. */
+const puppets = new Map()
+const marionetteOf = (a) => {
+  if (!puppets.has(a.id)) puppets.set(a.id, a.view.vat ? rosterKit().then((kit) => creatureMarionette(renderer, kit, a.view.vat)) : personMarionette(renderer, a.id))
+  return puppets.get(a.id)
 }
 
 // --- far cards: photographed by the game's own bake, as the game photographs each kind ------------------------------------------------------
@@ -450,9 +458,9 @@ applyFilters()
 
 // --- the detail view ----------------------------------------------------------------
 
-// What the game draws of an asset (design/05-rendering.md): its LOD0, then its far card; and the generation the LOD0 was built from.
-const MODES = { lod0: 'LOD0', lod1: 'LOD1', lod2: 'LOD2', card: 'far card', dense: 'source mesh' }
-const modesOf = (a) => [...Array.from({ length: a.lods }, (_, i) => `lod${i}`), ...(a.card ? ['card'] : []), ...(a.dense ? ['dense'] : [])]
+// A moving being is drawn in the world as its LOD0, then its marionette; its card is a still for menus and runes. All else is its LOD0, then its card (design/05-rendering.md).
+const MODES = { lod0: 'LOD0', lod1: 'LOD1', lod2: 'LOD2', marionette: 'marionette', card: 'far card', dense: 'source mesh' }
+const modesOf = (a) => [...Array.from({ length: a.lods }, (_, i) => `lod${i}`), ...(a.marionette ? ['marionette'] : []), ...(a.card ? ['card'] : []), ...(a.dense ? ['dense'] : [])]
 let mode = 'lod0'
 
 const detailOrbit = { ...START_ORBIT }
@@ -525,14 +533,15 @@ async function openDetail(id, keepScroll = false) {
     box.append(cell)
     detailViews.push(makeView(view, a, body, detailOrbit))
   }
-  if (mode === 'lod0' || (mode === 'card' && a.view.nature)) {
-    const clips = await clipsOf(a)
+  if (mode === 'lod0' || mode === 'marionette' || (mode === 'card' && a.view.nature)) {
+    const puppet = mode === 'marionette' ? await marionetteOf(a) : null
+    const clips = puppet ? puppet.clips : await clipsOf(a)
     if (token !== openToken) return
     box.classList.toggle('one', clips.length === 0)
     for (const clip of clips.length ? clips : [null]) {
-      const body = mode === 'card' ? await cardOf(a, clip) : await makeBody(a, clip)
+      const body = puppet ? puppet.make(clip) : mode === 'card' ? await cardOf(a, clip) : await makeBody(a, clip)
       if (token !== openToken) { body.dispose(); return }
-      stats.textContent = mode === 'card' ? body.stats : `LOD0: ${body.stats}${a.bytes ? ` · ${Math.round(a.bytes / 1024)} KB on disk` : ''}`
+      stats.textContent = mode !== 'lod0' ? body.stats : `LOD0: ${body.stats}${a.bytes ? ` · ${Math.round(a.bytes / 1024)} KB on disk` : ''}`
       show(body, clip ?? (mode === 'card' ? MODES.card : 'static mesh'), clip)
     }
   } else {

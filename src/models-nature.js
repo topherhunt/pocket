@@ -2,9 +2,9 @@
 import * as THREE from 'three'
 import { createPropMaterial } from './material.js'
 import { bakeFloraCards, floraCard, loadFloraBank } from './props/flora-bank.js'
+import { photoSubject } from './props/tree-photo.js'
 import { buildNature } from './props/nature.js'
-import { turnLimbs } from './props/ragged/limb.js'
-import { MOSS_STATES, shownIndex } from './props/ragged/moss.js'
+import { MOSS_STATES } from './props/ragged/moss.js'
 import { TEX_SIZE, buildTextureArray, loadImageLayers } from './textures.js'
 
 const GROUND = 0x3fae4a // the see-through sheet at height 0
@@ -60,10 +60,8 @@ export async function natureMesh(id, lod = 0, state = null) {
 
 /** Its far card, in moss state `state` if it has them, as the game photographs it: `{ pixels, ext, size }`, the square picture top row first, the quad it fills and its width. */
 export async function natureCard(renderer, id, state = null) {
-  const { atlas } = await kit(), full = await subject(id), b = full.boundingBox, geometry = turnLimbs(full.clone(), new THREE.Vector3(0, 0, 1))
-  if (state) geometry.setIndex(shownIndex(full, hideOf(state)))
-  const s = { id, geometry, height: b.max.y, radius: Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z) }
+  const { atlas } = await kit(), s = photoSubject(id, await subject(id), state ? hideOf(state) : 0)
   const [{ pixels }] = bakeFloraCards(renderer, atlas, [s])
-  geometry.dispose()
+  s.geometry.dispose()
   return { pixels, ext: floraCard(s), size: TEX_SIZE }
 }

@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { createSession } from '/src/game/xr/session.js'
 import { Input } from '/src/input.js'
 import { TraceHud, postTrace } from '/src/v2/perf-trace.js'
-import { Battery, CROWDS } from './battery.js'
+import { Battery, CREATURE_STATES, CROWDS } from './battery.js'
 import { CREATURE_IDS, IDS, PEOPLE_IDS, createMeadow, createStage, swapM } from './stage.js'
 
 const FARS = [['puppet', 'Marionette 32 px'], ['fine', 'Marionette 64 px'], ['card', 'Still card'], ['mesh', 'Real mesh']]
@@ -66,7 +66,7 @@ function start() {
   const session = renderer.xr.getSession()
   startAt = head()
   note = null
-  battery = new Battery({
+  battery = new Battery('far-creatures', CREATURE_STATES, {
     userAgent: navigator.userAgent, xr: renderer.xr.isPresenting, blend: session?.environmentBlendMode ?? null, refreshHz: session?.frameRate ?? null,
     fbScale: fbscale, foveation: renderer.xr.getFoveation() ?? null, pxPerDeg: +pxPerDeg().toFixed(2), swapPx: +swapPx().toFixed(1),
     pictures: stage.puppets.map((p) => p.pictures), maxLayers: renderer.getContext().getParameter(renderer.getContext().MAX_ARRAY_TEXTURE_LAYERS),

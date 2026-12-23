@@ -1,10 +1,9 @@
-// Writes tools/creatures/marionette/rigs.json: each trial creature's joints in the shipped geometry's frame and order (ship-roster.mjs's F), with its rig's groupings.
+// Writes tools/creatures/marionette/rigs.json: each roster form's joints in the shipped geometry's frame and order (ship-roster.mjs's F), with its rig's groupings.
 //   node tools/creatures/marionette/export-rigs.mjs
 import fs from 'node:fs'
 import { readGlb } from '../apply-rig-edit.mjs'
 import { worldFrame } from '../ship-skinned.mjs'
 
-const IDS = ['bowerstag', 'gravelfist', 'echowing', 'gyreking', 'vinecoil', 'rootcrawler', 'sapweaver', 'nightvane', 'sandray', 'icewisp']
 const { forms } = JSON.parse(fs.readFileSync('public/creatures/roster/roster.json'))
 const geo = fs.readFileSync('public/creatures/roster/geo.bin')
 
@@ -16,7 +15,7 @@ const floats = (json, bin, i) => {
 }
 
 const out = {}
-for (const id of IDS) {
+for (const id of Object.keys(forms)) {
   const body = forms[id]
   const { json, bin } = readGlb(`tools/creatures/work/${id}/rigged.glb`)
   const map = JSON.parse(fs.readFileSync(`tools/creatures/work/${id}/rig-map.json`))
@@ -69,4 +68,4 @@ for (const id of IDS) {
   for (const c of [...out[id].legs, ...out[id].wings, ...out[id].arms].flat()) if (!names.has(c)) throw new Error(`${id}: no joint ${c}`)
   console.log(id.padEnd(12), `mesh match ${(err * 1000).toFixed(2)} mm`, `rig file match ${(off * 1000).toFixed(1)} mm`, `scale ${scale.toFixed(3)}`)
 }
-fs.writeFileSync('tools/creatures/marionette/rigs.json', JSON.stringify(out))
+fs.writeFileSync('tools/creatures/marionette/rigs.json', JSON.stringify(out, (_, v) => (typeof v === 'number' ? Number(v.toFixed(5)) : v)))

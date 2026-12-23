@@ -1,4 +1,4 @@
-// The headset test's speed battery: each way of drawing a far creature at each crowd size, forward and then in reverse so a warming headset does not read as a cost, with an empty scene between.
+// A headset test's speed battery: each state forward and then in reverse, so a warming headset does not read as a cost, with an empty scene between. The far creatures' states are here; tools/trees/wood/headset.js brings its own.
 import { quantile, r2 } from '/src/v2/perf-trace.js'
 
 const SETTLE_MS = 800
@@ -8,8 +8,9 @@ const MIN_FRAMES = 20
 export const CROWDS = [160, 640, 1280]
 const HOWS = ['puppet', 'card', 'mesh']
 
-function stepsOf() {
-  const states = CROWDS.flatMap((n) => HOWS.map((how) => ({ how, n })))
+export const CREATURE_STATES = CROWDS.flatMap((n) => HOWS.map((how) => ({ how, n })))
+
+function stepsOf(states) {
   const out = []
   for (const [round, list] of [[1, states], [2, states.toReversed()]]) list.forEach((s, i) => { if (i % 3 === 0) out.push({ how: 'none', n: 0, round }); out.push({ ...s, round }) })
   out.push({ how: 'none', n: 0, round: 2 })
@@ -17,9 +18,11 @@ function stepsOf() {
 }
 
 export class Battery {
-  constructor(context) {
+  /** `mode` names the trace for scripts/trace-report.mjs; `states` are `{ how, n }`. */
+  constructor(mode, states, context) {
+    this.mode = mode
     this.context = context
-    this.steps = stepsOf()
+    this.steps = stepsOf(states)
     this.at = 0
     this.samples = []
     this.startedAt = new Date().toISOString()
@@ -63,6 +66,6 @@ export class Battery {
   }
 
   trace(aborted) {
-    return { mode: 'far-creatures', startedAt: this.startedAt, seconds: r2((performance.now() - this.t0) / 1000), aborted, context: this.context, samples: this.samples }
+    return { mode: this.mode, startedAt: this.startedAt, seconds: r2((performance.now() - this.t0) / 1000), aborted, context: this.context, samples: this.samples }
   }
 }

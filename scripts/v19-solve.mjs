@@ -2,7 +2,7 @@
 import { makeWorld } from '../src/v19/world.js'
 import { solve } from '../src/v19/ground.js'
 import { cliffs } from '../src/v19/profiles.js'
-import { AMENDS, amend } from '../src/v19/amend.js'
+import { AMENDS, amend, unlean } from '../src/v19/amend.js'
 import { lay, walked } from '../src/v19/stitch.js'
 import { kept, recall } from './v19-kept.mjs'
 
@@ -17,7 +17,7 @@ export async function alone(seed, sectors, log, world = makeWorld(seed)) {
     return { plan: { wind: plan.wind }, G, E, links, start, Z, R, line }
   })
   const J = list ? amend(made, list) : made
-  const [{ bend, scree, stats }] = await kept(`${name}-cliffs`, list ? [...CLIFFS, file('amend')] : CLIFFS, [String(seed)], () => cliffs(J))
+  const [{ bend, scree, stats }] = await kept(`${name}-cliffs`, list ? [...CLIFFS, file('amend')] : CLIFFS, [String(seed)], () => { const c = cliffs(J); if (list) unlean(J.G, c.bend, list); return c })
   log?.('cliff profiles', stats)
   J.G.bend = bend; J.G.scree = scree
   return { ...J, world, kept: was }

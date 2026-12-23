@@ -7,13 +7,13 @@ import { AXIS_VIEWS, CARD_TIER, HEADING_CARD_VERTEX, SPUN_VIEWS, bakeCritterCard
 import { PropMeshes } from './prop-arena.js'
 
 // ---------------------------------------------------------------------------
-// THE SHARED CARDS. Every far card of the ground litter (stumps, logs, skeletons, skulls, mushrooms) is one instance of ONE unit quad in ONE InstancedMesh, so the whole band is a single draw call however many kinds there are. A layer's instance carries its picture index in `aLayerShift` (PropArena `cards`); the quad's extents come from a uniform row per picture and its picture from a layer of one 128 px array.
+// THE SHARED CARDS. Every far card of the ground litter (stumps, logs, skeletons, skulls, mushrooms) is one instance of ONE unit quad in ONE InstancedMesh, so the whole band is a single draw call however many kinds there are. A layer's instance carries its picture index in `aLayerShift` (PropArena `cards`); the quad's extents come from a uniform row per picture and its picture from a layer of one array, 128 px a side unless the pool asks for more.
 //
 // A picture is SPUN (the quad turns about the instance's Y to face her, billboardVertex), CANOPY (spun, and lit as a tree card is: material.js facingNormal at the trees' cardFacing and the trees' albedo-weighted night lift, so a clump matches the single cards around it; every other picture is facingNormal at 1, CARD_NORMAL), AXIAL (the piece lies along its own Z and its card stands along it: turned about Y from the piece's X toward her by its picture's turn share, then rolled about its axis from upright toward her by its roll share; a log takes no turn and the whole roll, a boat half the roll and a quarter of the turn, so a boat seen from above leans toward her and never lies flat on the water, and one seen end-on shows some of its side), FIXED (the quad stays in the XY plane the instance matrix put it in: a face on a wall) HEADING (the side view along the instance's +X, turned toward her only as far as keeps it within 45 degrees of face-on: critters.js HEADING_CARD_VERTEX, the wildlife cards' rule) or ROCK (stood up in world space facing her about the box centre of a rolled, squashed solid, sized to its ellipsoid across the view, pushed toward her and shaded as a lump: `addRockPicture`).
 //
 // Pictures are stored top row first (the prop atlas's order); critter bakes arrive bottom row first and `setCritterPixels` flips them.
 //
-// THE PICTURE TABLE IS A TEXTURE, not a uniform array: a vec4 uniform array costs a vertex uniform register per row and the Quest guarantees about 256 of them, which capped the pool at 32 pictures. Each picture's (box, mode) is two RGBA32F texels the vertex shader texelFetches, and the pictures' layers grow by doubling, so the pool holds every far card in the game (flora, creatures, litter) in its one draw. The ceiling is the device's MAX_ARRAY_TEXTURE_LAYERS (WebGL2 guarantees 256), checked on the first draw. A picture is ~85 KB of GPU memory with its mips, and as much again on the CPU.
+// THE PICTURE TABLE IS A TEXTURE, not a uniform array: a vec4 uniform array costs a vertex uniform register per row and the Quest guarantees about 256 of them, which capped the pool at 32 pictures. Each picture's (box, mode) is two RGBA32F texels the vertex shader texelFetches, and the pictures' layers grow by doubling, so the pool holds every far card in the game (flora, creatures, litter) in its one draw. The ceiling is the device's MAX_ARRAY_TEXTURE_LAYERS (WebGL2 guarantees 256), checked on the first draw. A 128 px picture is ~85 KB of GPU memory with its mips, and as much again on the CPU.
 // ---------------------------------------------------------------------------
 
 export const MAX_PICTURES = 2048
@@ -132,20 +132,23 @@ export function cardPicture(kind, bounds, core = { x: 0, y: 0 }) {
 
 export class SharedCards {
   /**
-   * @param capacity  instances the one mesh can hold, drawn at once across every layer.
+   * @param capacity   instances the one mesh can hold, drawn at once across every layer.
+   * @param opts.size  px a side of every picture; critter bakes need TEX_SIZE.
+   * @param opts.room  pictures to make room for at first; past it the stack doubles.
    */
-  constructor(capacity) {
+  constructor(capacity, { size = TEX_SIZE, room = FIRST_PICTURES } = {}) {
     if (!(capacity > 0)) throw new Error(`SharedCards: need a positive capacity, got ${capacity}`)
     this.capacity = capacity
     this.claimed = 0
     this.owners = []
     this.pictures = 0
-    this.room = FIRST_PICTURES
-    this.stride = TEX_SIZE * TEX_SIZE * 4
+    this.size = size
+    this.room = room
+    this.stride = size * size * 4
     this.table = new THREE.DataTexture(new Float32Array(this.room * 2 * 4), this.room, 2, THREE.RGBAFormat, THREE.FloatType)
     this.table.minFilter = this.table.magFilter = THREE.NearestFilter
     this.table.needsUpdate = true
-    this.texture = new THREE.DataArrayTexture(new Uint8Array(this.stride * this.room), TEX_SIZE, TEX_SIZE, this.room)
+    this.texture = new THREE.DataArrayTexture(new Uint8Array(this.stride * this.room), size, size, this.room)
     this.texture.format = THREE.RGBAFormat
     this.texture.type = THREE.UnsignedByteType
     this.texture.colorSpace = THREE.SRGBColorSpace
@@ -183,7 +186,7 @@ export class SharedCards {
     const pics = new Uint8Array(this.stride * room)
     pics.set(this.texture.image.data)
     this.texture.dispose()
-    this.texture.image = { data: pics, width: TEX_SIZE, height: TEX_SIZE, depth: room }
+    this.texture.image = { data: pics, width: this.size, height: this.size, depth: room }
     this.texture.needsUpdate = true
     const table = new Float32Array(room * 2 * 4)
     const old = this.table.image.data
@@ -267,7 +270,7 @@ export class SharedCards {
 
   /** Copy texels already top row first (another layer of the prop atlas) into picture `i`. */
   setPixels(i, data) {
-    if (data.length !== this.stride) throw new Error(`SharedCards: a picture is ${TEX_SIZE} px square, got ${data.length / 4} texels`)
+    if (data.length !== this.stride) throw new Error(`SharedCards: a picture is ${this.size} px square, got ${data.length / 4} texels`)
     this.pixels(i).set(data)
     this.upload()
   }
@@ -275,7 +278,7 @@ export class SharedCards {
   /** Copy a critter bake (bottom row first, TEX_SIZE square) into picture `i`. */
   setCritterPixels(i, data) {
     const row = TEX_SIZE * 4
-    if (data.length !== this.stride) throw new Error(`SharedCards: a critter card is ${TEX_SIZE} px square, got ${data.length / 4} texels`)
+    if (this.size !== TEX_SIZE || data.length !== this.stride) throw new Error(`SharedCards: a critter card is ${TEX_SIZE} px square and this pool's pictures ${this.size}, got ${data.length / 4} texels`)
     const dst = this.pixels(i)
     for (let y = 0; y < TEX_SIZE; y++) dst.set(data.subarray(y * row, (y + 1) * row), (TEX_SIZE - 1 - y) * row)
     this.upload()

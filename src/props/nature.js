@@ -48,6 +48,41 @@ export const BIOME_TREES = {
   swamp: ['dead-claw-mossy', 'mangrove-stilt'],
   coast: ['jungle-plantain'],
 }
+/** How large each picked tree is planted, as [least, most] times the size it is built (design/pocket/00-requirements.md "How large the trees are"). */
+export const TREE_SCALE = {
+  'candelabra-1': [0.8, 1.25],
+  'thorn-knot': [0.45, 0.65],
+  'dead-claw-mossy': [0.8, 1.2],
+  'joshua-proc': [0.7, 1],
+  'juniper-spire': [0.85, 1.3],
+  'oak-ragged': [1.4, 1.75],
+  'pine-ragged': [0.85, 1.2],
+  'pine-scots': [0.85, 1.2],
+  'pine-ragged-white': [0.85, 1.2],
+  'pine-scots-white': [0.85, 1.2],
+  'jungle-banyan': [0.85, 1.2],
+  'jungle-kapok': [0.85, 1.1],
+  'mangrove-stilt': [0.8, 1.25],
+  'jungle-plantain': [0.85, 1.25],
+}
+/** How much brighter each picked tree's far card is photographed, so it is as bright as its mesh over the day and all round the sun; scripts/check-tree-cards-browser.mjs measures it. A white pine takes its green twin's: seen from the ground its card shows more snow than its mesh, and dimming that would only grey the snow. */
+export const CARD_GAIN = {
+  'candelabra-1': 1.47,
+  'thorn-knot': 1.34,
+  'dead-claw-mossy': 1.17,
+  'joshua-proc': 1.07,
+  'juniper-spire': 1.13,
+  'oak-ragged': 0.875,
+  'pine-ragged': 0.79,
+  'pine-scots': 0.745,
+  'pine-ragged-white': 0.79,
+  'pine-scots-white': 0.745,
+  'jungle-banyan': 0.93,
+  'jungle-kapok': 0.82,
+  'mangrove-stilt': 0.98,
+  'jungle-plantain': 0.86,
+}
+
 const picked = (id) => Object.keys(BIOME_TREES).filter((biome) => BIOME_TREES[biome].includes(id))
 
 const BOULDER_M = 1.8 // as foliage-art.js stands them

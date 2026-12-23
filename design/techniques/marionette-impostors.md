@@ -159,7 +159,7 @@ if ( share < 1.0 ) {
 | triangles | 64, unused quads included | 10,240 for 160 creatures |
 | texture fetches | about 13 per vertex, 128 vertices; 2 per pixel | |
 | CPU | write one matrix and seven numbers | |
-| pictures | about 65 per species, over 15 parts | about 9,600 for 149 species |
+| pictures | about 65 per species, over 15 parts | 9,492 for 149 species |
 | picture memory at 32 px | about 0.35 MB per species, uncompressed with mipmaps | about 53 MB, or about 13 MB as ASTC 4x4; normals add a quarter |
 
 **Picture memory is the real price**, and it grows with species and their looks, not with creatures or clips. A tile need only match the size of a part on screen: at the swap distance the median part here covers 11 to 21 pixels, so 32 px is enough.

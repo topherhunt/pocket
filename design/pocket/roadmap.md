@@ -33,7 +33,7 @@ For combat: before you are near a wild creature or a trainer, nothing tells you 
 
 Past its mesh a creature is a still side-view card, and a person is not drawn at all. Both are to become marionettes: camera-facing body parts, every species and people in one draw call. The design is in [wildlife/far-creatures.md](wildlife/far-creatures.md).
 
-- [x] **The trial:** ten very different creatures and all nine people, humans in several outfits, on a bench page (`tools/creatures/marionette/index.html`), as mesh, marionette, still card and an eight-angle card at headset pixel size. Topher is delighted with the marionette.
+- [x] **The trial:** ten very different creatures and all nine people, humans in several outfits, on a bench page (`tools/creatures/marionette/index.html`), as mesh, marionette, still card and an eight-angle card at headset pixel size. Topher is delighted with the marionette. models.html shows it for every form and person.
 - [ ] **The headset test**, before the bake: "Performance testing" below.
 - [ ] **The bake** of the marionette for all the roster's forms and every people in every look, with a sheet to review.
 - [ ] **In the game** for creatures and people at the distances in far-creatures.md "Where it shows", with its timed dither for every swap, appearance and vanishing, behind a switch between marionette and still card (for people, nothing), so the two can be compared there ("Performance testing"); then see whether meshes can hand over closer in, to save draws.
@@ -88,9 +88,9 @@ The new style is the forest set's: colour, paint and fat shapes. About half of a
 Soon after the terrain is locked (00-requirements.md "Leafy and needly trees are cut from solid sheets", "Which plants stand"). The method and the 29 trees built are in [flora/ragged-trees.md](flora/ragged-trees.md), to be seen in `models.html?batch=24`. v17 and v18 plant only stand-ins (`src/v18/plant.js`).
 
 - [x] **Topher picks the trees of each biome** (00-requirements.md "The trees of each biome"; `BIOME_TREES` in `src/props/nature.js`).
-- [ ] **Measure the picks on the headset**, in a grove, before planting widely: each is a draw call per shape up close.
-- [ ] **Give each pick its far card**, a 2-triangle card in the shared pool; the mossy claw needs four, one for each moss state.
-- [ ] **Plant them in v18** in place of the stand-ins, with the approved plants: the plantain palm on shores, the cactuses and the Joshua tree in the desert and canyon. The older client at `/` still plants the discarded species (`src/game/world/foliage-art.js`).
+- [x] **Give each pick its far card**, and forest and snow their clump cards ([flora/ragged-trees.md](flora/ragged-trees.md) "What the game draws").
+- [ ] **Look at the test wood in the headset** (`tools/trees/wood/headset.html`, ready to run): the sizes, the swap and the pictures' sharpness. Its speed test is under Performance testing.
+- [ ] **Plant them in the real terrain** once Topher says it is ready (v19), in place of the stand-ins, with the approved plants: the plantain palm on shores, the cactuses and the Joshua tree in the desert and canyon. The older client at `/` still plants the discarded species (`src/game/world/foliage-art.js`).
 - [ ] **Fill the jobs the discarded plants had**, or drop them: see "Verdicts" in [flora/species.md](flora/species.md).
 
 ## The game content placer
@@ -255,6 +255,11 @@ On the Quest 2, once Topher is ready to test in VR. The goal is 80 to 90 fps at 
 - [ ] **On the test page** (`tools/creatures/marionette/headset.html`, ready to run): marionettes, still cards and real meshes at 160, 640 and 1,280 creatures in a nearly empty scene, and whether 32 px pictures are sharp enough. This comes before the bake: a clear failure here saves making it.
 - [ ] **In the real game:** stand over a meadow with about a hundred creatures roaming, terrain, plants and all, and measure the same view with marionettes, with still cards, and with the far creatures hidden. Record frame time, missed frames and draw calls for each; the gap between the first two is what the movement costs. This one decides whether marionettes ship.
 - [ ] **Only if marionettes prove too slow:** try fewer quads than 32 each ([wildlife/far-creatures.md](wildlife/far-creatures.md) "How many quads"). If they are fast enough, 32 stays.
+
+**What do the trees cost, and would a middle tier save anything?** ([flora/ragged-trees.md](flora/ragged-trees.md) "The test wood")
+
+- [ ] **The test wood's speed test** (ready to run): meshes, cards, three swap distances, and clump cards against single ones.
+- [ ] **A 100-triangle opaque LOD2 in place of the far card:** measure how much it saves, if anything. The card shades its empty corners and discards them; a solid stand-in would not, but costs triangles. Not built: draw the same wood both ways, first with the pines' own LOD2 facades (40 and 80 triangles), and build one for the other species only if that shows a clear saving.
 
 ### Instruments
 

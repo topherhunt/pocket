@@ -13,8 +13,8 @@ const { clamp } = THREE.MathUtils
 
 // ---- which bones make which part ------------------------------------------------------------
 
-/** `[{ name, joints, A, jA, B, jB, kind, order, ends }]` from a rig's own groupings: the rule is the same for every body, and no body plan is named. A rig with `parts` names its own, `[{ name, joints, to, ... }]`, `to` the joint each runs to (null: a head). */
-export function partsOf(rig) {
+/** `[{ name, joints, A, jA, B, jB, kind, order, ends }]` from a rig's own groupings: the rule is the same for every body, and no body plan is named. A rig with `parts` names its own, `[{ name, joints, to, ... }]`, `to` the joint each runs to (null: a head). With `whole` the limbs of no group stay in one piece, which a body too rich for the shared mesh falls back on. */
+export function partsOf(rig, whole = false) {
   const J = rig.joints
   const ix = new Map(J.map((j, i) => [j.name, i]))
   const at = (n) => v3(J[ix.get(n)].at)
@@ -51,10 +51,10 @@ export function partsOf(rig) {
   if (tail.length) chain('tail', tail, spine.length ? (tail.length > 2 ? [0, Math.ceil(tail.length / 2)] : [0]) : tail.map((_, i) => i), { order: spine.length ? 0 : 1, ends: !spine.length, core: !spine.length })
   legs.forEach((c, i) => chain(`leg${i}.`, c, c.length === 4 && legs.length >= 6 ? [0, 2] : c.length > 1 ? [0, 1] : [0], { order: 1.5 }))
   arms.forEach((c, i) => chain(`arm${i}.`, c, c.length > 1 ? [0, 1] : [0], { order: 2 }))
-  wings.forEach((c, i) => chain(`wing${i}.`, c, wings.length > 4 ? [0, 1] : c.map((_, k) => k), { kind: 'flat', order: 0.5, limb: `wing${i}` }, true))
-  // A row of many little legs moves as a few flat panels, each on its middle leg's bone.
+  wings.forEach((c, i) => chain(`wing${i}.`, c, wings.length > 4 && c.length > 1 ? [0, 1] : c.map((_, k) => k), { kind: 'flat', order: 0.5, limb: `wing${i}` }, true))
+  // A row of many little legs, a joint each, moves as a few flat panels, each on its middle leg's bone. A jointed leg among them is a limb, below.
   for (const s of ['.L', '.R']) {
-    const row = ripple.filter((n) => n.endsWith(s))
+    const row = ripple.filter((n) => n.endsWith(s) && !ripple.includes(J[J[ix.get(n)].parent]?.name) && J[ix.get(n)].tip)
     const n = Math.round(row.length / 3.5)
     for (let k = 0; k < n; k++) {
       const g = row.slice(Math.round((k * row.length) / n), Math.round(((k + 1) * row.length) / n))
@@ -67,8 +67,10 @@ export function partsOf(rig) {
     if (used.has(j.name)) continue
     const c = [j.name]
     for (let n = kids(j.name); n.length === 1 && !used.has(n[0]); n = kids(n[0])) c.push(n[0])
-    chain(`${j.name}.`, c, c.length > 1 ? [0, 1] : [0], { order: 1.2, ends: c.length === 1, core: c.length === 1 })
+    chain(`${j.name}.`, c, c.length > 1 && !whole ? [0, 1] : [0], { order: 1.2, ends: c.length === 1, core: c.length === 1 })
   }
+  // A part takes a quad, and one more for its ends.
+  if (!whole && parts.length + parts.filter((p) => p.ends).length > QUADS) return partsOf(rig, true)
   return parts
 }
 
@@ -471,14 +473,14 @@ export function sendFirst(attribute, n) {
   attribute.needsUpdate = true
 }
 
-/** Every source's marionette (kind = its index) and angled card (kind = index + count), one InstancedMesh. A source is `{ body, rig, geometry, skins, posed() }`, `skins` null for a body coloured from `atlas`. */
+/** Every source's marionette (kind = its index) and angled card (kind = index + count), one InstancedMesh. A source is `{ body, rig, geometry, skins, posed() }`, `skins` null for a body coloured from `atlas`; without `angled` the cards and `posed` are left out. */
 export class Marionettes {
-  constructor(renderer, { sources, atlas, pose, px = 64, max = 400, flatRatio = 0.3 }) {
+  constructor(renderer, { sources, atlas, pose, px = 64, max = 400, flatRatio = 0.3, angled = true }) {
     const studio = new Studio(renderer, atlas, px)
     const shootAll = (build) => sources.map((s) => { let kind; const block = studio.eachLook(s.skins, () => { kind = build(s) }); return { ...kind, block } })
     this.kinds = shootAll((s) => buildSpecies(studio, s, flatRatio))
     this.pictures = studio.layers.length
-    this.kinds.push(...shootAll((s) => buildAngled(studio, s.posed(), s.body)))
+    if (angled) this.kinds.push(...shootAll((s) => buildAngled(studio, s.posed(), s.body)))
     const table = new Float32Array(this.kinds.length * QUADS * COLS * 4)
     this.kinds.forEach((k, i) => k.rows.forEach((r, q) => table.set(r, (i * QUADS + q) * COLS * 4)))
     const T = new THREE.DataTexture(table, COLS, this.kinds.length * QUADS, THREE.RGBAFormat, THREE.FloatType)

@@ -37,13 +37,13 @@ function partsFor(names) {
   return out
 }
 
-/** The clips sampled at `fps` as half floats, two texels a joint (rotation, then translation in metres), their starts counted from `base`. */
-function bakeClips(asset, k, fps, base) {
+/** The clips sampled at `fps` as half floats, two texels a joint (rotation, then translation in metres), their starts counted from `base`. `names` maps each clip's name here to its name in the GLB. */
+function bakeClips(asset, k, fps, base, names) {
   const copies = new Map(), rig = cloneBones(asset.root, copies), mixer = new THREE.AnimationMixer(rig)
   const bones = asset.skeleton.bones.map((b) => copies.get(b)), half = THREE.DataUtils.toHalfFloat
   const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3()
   const texels = [], clips = {}
-  for (const [name, from] of Object.entries(CLIPS)) {
+  for (const [name, from] of Object.entries(names)) {
     const clip = asset.clips.find((c) => c.name === from), loop = name !== 'attack', dur = clip.duration
     const frames = loop ? Math.max(2, Math.round(dur * fps)) : Math.floor(dur * fps) + 1
     mixer.stopAllAction()
@@ -116,23 +116,27 @@ async function humanLooks(id) {
   }) }
 }
 
+/** One people, unclothed: `{ asset, person: { id, body, geometry, rig }, texels }`, with the clips `names` picks, or every one it ships under its own name. */
+export async function loadPerson(id, { fps, base = 0, names = null }) {
+  const asset = await loadPeopleMesh(id), k = asset.sizeM / asset.height, { bones, boneInverses } = asset.skeleton
+  const { texels, clips } = bakeClips(asset, k, fps, base, names ?? Object.fromEntries(asset.clips.map((c) => [c.name, c.name])))
+  const geometry = geometryOf(asset, k)
+  geometry.computeBoundingBox()
+  const { min, max } = geometry.boundingBox
+  // GLTFLoader drops the dot from a node's name.
+  const joined = bones.map((b) => b.name.replace(/([a-z\d])([LR])$/, '$1.$2'))
+  const joints = bones.map((b, j) => ({ name: joined[j], at: new THREE.Vector3().setFromMatrixPosition(boneInverses[j].clone().invert()).multiplyScalar(k).toArray(), parent: bones.indexOf(b.parent) }))
+  const body = { id, plan: 'biped', sizeM: asset.sizeM, joints: bones.length, clips, speeds: { walk: asset.gait.walk * k }, bounds: { min: min.toArray(), max: max.toArray() } }
+  return { asset, person: { id, geometry, rig: { joints, parts: partsFor(joined) }, body }, texels }
+}
+
 /** Every people: `{ people: [{ id, body, geometry, rig, skins: { texture, looks } }], texels }`, `texels` the poses to append to the roster's at texel `base`. */
 export async function loadPeople(renderer, { fps, base }) {
-  const ids = Object.keys(PEOPLE), assets = await Promise.all(ids.map(loadPeopleMesh)), texels = [], people = []
-  for (const [i, id] of ids.entries()) {
-    const asset = assets[i], k = asset.sizeM / asset.height, { bones, boneInverses } = asset.skeleton
-    const poses = bakeClips(asset, k, fps, base + texels.length / 4)
-    for (const v of poses.texels) texels.push(v)
-    const geometry = geometryOf(asset, k)
-    geometry.computeBoundingBox()
-    const { min, max } = geometry.boundingBox
-    // GLTFLoader drops the dot from a node's name.
-    const names = bones.map((b) => b.name.replace(/([a-z\d])([LR])$/, '$1.$2'))
-    const joints = bones.map((b, j) => ({ name: names[j], at: new THREE.Vector3().setFromMatrixPosition(boneInverses[j].clone().invert()).multiplyScalar(k).toArray(), parent: bones.indexOf(b.parent) }))
-    people.push({
-      id, geometry, rig: { joints, parts: partsFor(names) }, skins: Object.values(HUMAN_MESH).includes(id) ? await humanLooks(id) : flattenLooks(renderer, asset, id),
-      body: { id, plan: 'biped', sizeM: asset.sizeM, joints: bones.length, clips: poses.clips, speeds: { walk: asset.gait.walk * k }, bounds: { min: min.toArray(), max: max.toArray() } },
-    })
+  const texels = [], people = []
+  for (const id of Object.keys(PEOPLE)) {
+    const { asset, person, texels: poses } = await loadPerson(id, { fps, base: base + texels.length / 4, names: CLIPS })
+    for (const v of poses) texels.push(v)
+    people.push({ ...person, skins: Object.values(HUMAN_MESH).includes(id) ? await humanLooks(id) : flattenLooks(renderer, asset, id) })
   }
   return { people, texels }
 }

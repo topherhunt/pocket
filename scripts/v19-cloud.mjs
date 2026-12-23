@@ -19,6 +19,8 @@ const check = (f, name) => ['sh', '-c', `node scripts/${f}.mjs ${name} || true`]
 const jobs = sectors.map((s) => ({ id: pack(s), on: 'node', files: [...files, `${DIR}/s${s}.bin`, `${DIR}/s${s}-cliffs.bin`, `${DIR}/s${s}-seam.bin`, ...[`${DIR}/s${s}-asks.bin`].filter((f) => existsSync(f))], out: 'public/world-v19', cmds: [['bash', '-o', 'pipefail', '-c', `node --max-old-space-size=6000 scripts/v19-bake.mjs --sector ${s} --name ${pack(s)} 2>&1 | sed -u 's/^/pilot: /'`], check('check-v19-walk', pack(s)), check('check-v19-shape', pack(s)), check('check-v19-ladders', pack(s)), ...(test ? [] : [check('v19-layers', s)]), ['sh', '-c', `mkdir -p ${KEPT} && cp ${DIR}/s${s}-mesh.bin ${KEPT}/`]] }))
 const gates = (id) => ['walk', 'shape'].map((g) => `public/world-v19/${id}/${g}-gate.json`)
 for (const j of jobs) for (const f of gates(j.id)) rmSync(f, { force: true }) // else a check that crashed there would read as the last one's verdict
+const layers = (id) => `public/world-v19/layers/${id}/index.json`
+if (!test) for (const j of jobs) rmSync(layers(j.id), { force: true })
 for (const d of ['tmp', DIR]) mkdirSync(d, { recursive: true })
 
 const over = (run) => new Promise((r) => (run.exitCode === null ? run.on('exit', r) : r(run.exitCode)))
@@ -49,7 +51,7 @@ if (plan) { rmSync(KEPT, { recursive: true, force: true }); rmSync(JOBS, { force
 let bad = 0
 const { code, lost } = await there(jobs, (id, code, seconds, tail) => {
   if (!code) keep(`s${id.slice(1)}-mesh.bin`)
-  const failed = code ? [] : gates(id).flatMap((f) => (existsSync(f) ? JSON.parse(readFileSync(f)) : [`${f}: the check never finished`]))
+  const failed = code ? [] : gates(id).flatMap((f) => (existsSync(f) ? JSON.parse(readFileSync(f)) : [`${f}: the check never finished`])).concat(test || existsSync(layers(id)) ? [] : ['its layers were not made'])
   if (code || failed.length) bad++
   console.log(`${id}: ${seconds} s, ${code ? `the bake failed:\n${tail.split('\n').slice(-15).join('\n')}` : failed.length ? `checks failed:\n${failed.map((f) => JSON.stringify(f)).join('\n')}` : 'all clear'}`)
 })

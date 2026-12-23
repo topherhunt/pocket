@@ -1,8 +1,9 @@
 import THREE from '../three-instance.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { mulberry32 } from '../sim/mathx.js'
-import { FLORA_LAYERS } from '../textures.js'
+import { FLORA_LAYERS, TEX_SIZE } from '../textures.js'
 import { bakeImpostor, impostorCardExtents } from './impostor.js'
+import { turnLimbs } from './ragged/limb.js'
 import { CARD_EXPOSURE } from './tree-bank.js'
 
 // The biome flora (design/pocket/flora/species.md) as prop-material geometry, one mesh per species, plus
@@ -57,21 +58,22 @@ export function floraCard(species) {
   return { kind: 'spun', canopy: true, cx: 0, cy: ext.height / 2 - ext.sink, hw: ext.width / 2, hh: ext.height / 2 }
 }
 
-/** Each species photographed into its `floraCard` frame, lit the way the tree cards are, after the flora layers have reached `texArray`: per species `{ id, pixels }`, top row first. */
-export function bakeFloraCards(renderer, texArray, bank) {
-  return bank.map((s) => ({ id: s.id, pixels: bakeImpostor(renderer, s.geometry, texArray, null, { ...frameOf(s), vertexColors: true, exposure: CARD_EXPOSURE }).pixels }))
+/** Each species photographed into its `floraCard` frame, lit the way the tree cards are, after the flora layers have reached `texArray`: per species `{ id, pixels }`, `size` px square, top row first. A species' `gain` (1 if left out) brightens its photograph, alone and in a clump. */
+export function bakeFloraCards(renderer, texArray, bank, size = TEX_SIZE) {
+  return bank.map((s) => ({ id: s.id, pixels: bakeImpostor(renderer, s.geometry, texArray, null, { ...frameOf(s), vertexColors: true, exposure: CARD_EXPOSURE * (s.gain ?? 1), size }).pixels }))
 }
 
 // A clump card is props/tree-clump.js's idea for one biome class: `count` of its stems, drawn by weight,
 // standing at the class's own spacing in a shallow row, so the thinned stems around a far survivor are
-// still in its picture. A clump is `{ id, count, spacing, members: [{ species, weight }] }`.
+// still in its picture. A clump is `{ id, count, spacing, members: [{ species, weight, scale }] }`, `scale` (1 if
+// left out) the size the species is planted at.
 const CLUMP_SIZE = [0.8, 1.2]
 const CLUMP_LIFT = 1
 const CLUMP_SEED = 2000
 
 function clumpFrame({ count, spacing, members }) {
-  const r = Math.max(...members.map((m) => m.species.radius)) * CLUMP_SIZE[1]
-  const h = Math.max(...members.map((m) => m.species.height)) * CLUMP_SIZE[1]
+  const r = Math.max(...members.map(({ species, scale = 1 }) => species.radius * scale)) * CLUMP_SIZE[1]
+  const h = Math.max(...members.map(({ species, scale = 1 }) => species.height * scale)) * CLUMP_SIZE[1]
   return { width: count * spacing + 2 * r, height: h + CLUMP_LIFT }
 }
 
@@ -93,10 +95,15 @@ function composeClump({ id, count, spacing, members }, seed) {
     const m = members.find((e) => (roll -= e.weight) < 0) ?? members[members.length - 1]
     const x = spacing * (i + 0.5 - count / 2) + (rand() - 0.5) * spacing * 0.8
     const z = (rand() * 2 - 1) * spacing
-    const scale = CLUMP_SIZE[0] + rand() * (CLUMP_SIZE[1] - CLUMP_SIZE[0])
+    const { species, scale: planted = 1 } = m
+    const scale = planted * (CLUMP_SIZE[0] + rand() * (CLUMP_SIZE[1] - CLUMP_SIZE[0]))
     q.setFromAxisAngle(up, rand() * Math.PI * 2)
     m4.compose(new THREE.Vector3(x, rand() * CLUMP_LIFT, z), q, new THREE.Vector3(scale, scale, scale))
-    parts.push(m.species.geometry.clone().applyMatrix4(m4))
+    // A ragged tree's ribbons turn to the bake camera first: applyMatrix4 makes every normal unit length, which wipes the mark that tells a ribbon.
+    const camera = new THREE.Vector3(0, 0, 1).applyQuaternion(q.clone().invert())
+    const part = turnLimbs(species.geometry.clone(), camera).applyMatrix4(m4)
+    if (species.gain) part.setAttribute('color', new THREE.BufferAttribute(part.attributes.color.array.map((c) => c * species.gain), 3))
+    parts.push(part)
   }
   const geometry = mergeGeometries(parts, false)
   if (!geometry) throw new Error(`flora-bank: clump ${id}'s geometries did not merge (attribute mismatch)`)
@@ -104,15 +111,15 @@ function composeClump({ id, count, spacing, members }, seed) {
   return geometry
 }
 
-/** Each clump photographed into its floraClumpCard frame: per clump `{ id, pixels }`. Throws if a composition outgrows the frame. */
-export function bakeFloraClumps(renderer, texArray, clumps) {
+/** Each clump photographed into its floraClumpCard frame: per clump `{ id, pixels }`, `size` px square. Throws if a composition outgrows the frame. */
+export function bakeFloraClumps(renderer, texArray, clumps, size = TEX_SIZE) {
   return clumps.map((c, i) => {
     const frame = clumpFrame(c)
     const geometry = composeClump(c, CLUMP_SEED + i)
     geometry.computeBoundingBox()
     const bb = geometry.boundingBox
     if (Math.max(-bb.min.x, bb.max.x) * 2 > frame.width || bb.max.y > frame.height) throw new Error(`bakeFloraClumps: ${c.id} clump outgrows its ${frame.width.toFixed(1)} x ${frame.height.toFixed(1)} frame`)
-    const pixels = bakeImpostor(renderer, geometry, texArray, null, { ...frame, vertexColors: true, exposure: CARD_EXPOSURE }).pixels
+    const pixels = bakeImpostor(renderer, geometry, texArray, null, { ...frame, vertexColors: true, exposure: CARD_EXPOSURE, size }).pixels
     geometry.dispose()
     return { id: c.id, pixels }
   })

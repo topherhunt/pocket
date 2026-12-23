@@ -14,7 +14,7 @@ v18's ten sectors, with rivers, lakes and oases laid in them and a rugged sea be
 
 ## Rivers
 
-`scripts/v19-ribbon.mjs` draws a river from its middle line, six points across. A waterfall is a sheet of five sides bowed out from the rock, its outer sides turned back into it; the river above ends along the bowed lip, and the river below begins behind the fall.
+`scripts/v19-ribbon.mjs` draws a river from its middle line as a strip one quad wide, a row only where the river turns, narrows or steepens (at most 12 m apart) and beside each waterfall, where the traps check hangs on the water's height to a few centimetres; six points across only at a waterfall's lip. The island's five rivers come to about 2,000 triangles and their 39 falls to 1,170. A waterfall is a sheet of five sides bowed out from the rock, its outer sides turned back into it; the river above ends along the bowed lip, and the river below begins behind the fall.
 
 Each point carries how far it lies across and down the river and which way is downstream (`flow.bin`), so the shader runs its waves down the river at every bend. That and livelier waves are all that shows the flow: no foam is drawn. A fall's white streaks are tinted from waves the shader has already read, so they cost no texture read of their own.
 
@@ -34,3 +34,7 @@ All rivers, lakes, falls and swamp pools of the island are one mesh and one draw
 - Water hides its bed: rocks show on the banks and falls only.
 - Nothing swims, drowns or is carried by the current; the gates only hold that nobody can walk in and be stuck.
 - Bridges, logs and boardwalks are not in the reflections.
+
+## Places put right
+
+As on v18 (`24-terrain-v18.md`, Places put right), in `src/v19/amend.js`, with two kinds more. `crossing` gives a bridge or ladder up, where a bank has cut what it led to down to a dead end. `lean` keeps only 40% of the planned lean of the tall walls round a place: a foot that comes far out can shut a pocket of floor, and the mender's answer to that is to press every wall within 5 m plumb, so asking for less there keeps more.

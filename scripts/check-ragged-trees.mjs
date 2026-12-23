@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import THREE from '../src/three-instance.js'
 import { RAGGED_TREES } from '../src/props/ragged/index.js'
 import { MOSS_STATES, shownIndex } from '../src/props/ragged/moss.js'
+import { BIOME_TREES, CARD_GAIN, TREE_SCALE } from '../src/props/nature.js'
+import { CLUMP_COUNT, CLUMP_REACH, SWAP_M, groupTrees, isFar, swapDistance } from '../src/game/world/tree-swap.js'
 
 const TRIANGLES = 1000, GIANT = 1500, PIECES = 60, SLIVER = 0.06, LEAF_FLOOR = 2, SKIRT = 0.75
 const LEAF = 2, WOOD = 0
@@ -122,5 +124,30 @@ for (const [id, bare] of [['pine-ragged-white', 'pine-ragged'], ['pine-scots-whi
   })
   assert.ok(grown > 100, `thorns and forks were measured: ${grown}`)
   assert.ok(under.length > 0 && under.every((i) => !joined.has(i)), 'only the butts of the thorn knot\'s canes are under the ground')
+}
+// How the picks are planted and swapped (00-requirements.md "How large the trees are"; src/game/world/tree-swap.js).
+{
+  const picks = [...new Set(Object.values(BIOME_TREES).flat())].sort(), size = {}
+  assert.deepEqual(Object.keys(TREE_SCALE).sort(), picks, 'every picked tree has a planting size, and nothing else does')
+  assert.deepEqual(Object.keys(CARD_GAIN).sort(), picks, 'every picked tree has a card gain, and nothing else does')
+  for (const { id, build } of RAGGED_TREES) if (TREE_SCALE[id]) {
+    const g = build()
+    g.computeBoundingBox()
+    size[id] = TREE_SCALE[id].map((k) => k * g.boundingBox.max.y)
+  }
+  const mean = (id) => (size[id][0] + size[id][1]) / 2, pine = (mean('pine-ragged') + mean('pine-scots')) / 2, others = picks.filter((id) => size[id] && !['jungle-kapok', 'thorn-knot'].includes(id)), usual = others.reduce((s, id) => s + mean(id), 0) / others.length
+  assert.ok(mean('jungle-kapok') / usual >= 1.5 && mean('jungle-kapok') / usual <= 2.5, `the kapok is about twice the others: ${(mean('jungle-kapok') / usual).toFixed(2)}`)
+  assert.ok(size['thorn-knot'][1] < size['jungle-plantain'][0], 'the largest thorn knot is smaller than the smallest plantain')
+  assert.ok(mean('oak-ragged') >= pine, 'oaks average at least a pine')
+  assert.ok(mean('mangrove-stilt') < pine && size['mangrove-stilt'][1] > size['pine-ragged'][0] * 0.85, 'mangroves average under the pines')
+
+  const wood = Array.from({ length: 400 }, (_, i) => ({ x: (i % 20) * 5 + (i * 7) % 3, z: Math.floor(i / 20) * 5 + (i * 5) % 4, clumps: i % 9 !== 0 })), groups = groupTrees(wood), all = groups.flatMap((g) => g.members)
+  assert.equal(new Set(all).size, all.length, 'no tree is in two clumps')
+  assert.ok(all.length > 250 && all.every((i) => wood[i].clumps), 'most of a wood gathers, and only trees that may')
+  for (const g of groups) assert.ok(g.members.length >= 3 && g.members.length <= CLUMP_COUNT && g.members.every((m) => Math.hypot(wood[m].x - wood[g.members[0]].x, wood[m].z - wood[g.members[0]].z) <= CLUMP_REACH), 'a clump is 3 or 4 near neighbours')
+  assert.deepEqual(groupTrees([{ x: 0, z: 0, clumps: true }, { x: 1, z: 0, clumps: true }]), [], 'two trees stay two cards')
+  assert.equal(swapDistance(6), SWAP_M)
+  assert.ok(isFar(SWAP_M * 0.95, SWAP_M, true) && !isFar(SWAP_M * 0.95, SWAP_M, false), 'a swap comes back nearer than it goes')
+  console.log(`  ok   sizes and swaps      mean heights ${Object.keys(size).map((id) => `${id} ${mean(id).toFixed(1)}`).join(', ')}`)
 }
 process.exit(failed ? 1 : 0)

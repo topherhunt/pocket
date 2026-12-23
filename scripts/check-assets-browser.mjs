@@ -1,7 +1,7 @@
 // models.html in a real browser: the batch filter shows the newest batch alone, each of its tiles is a still the page drew and the dev
 // server kept, the type filter keeps each type apart and the discarded plants out of sight until asked for, the list comes back where it was left, and the detail page of a building,
 // a creature and a person lays its views beside a details sidebar and switches between LOD0, far card and source mesh with their triangle
-// counts, and pans on a shift-drag. A comment on an asset or a clip copies out as JSON and is cleared only on a yes.
+// counts, a creature or person between those and its moving marionette, and pans on a shift-drag. A comment on an asset or a clip copies out as JSON and is cleared only on a yes.
 //
 //   node scripts/check-assets-browser.mjs        (ASSETS_BASE=http://localhost:6271 to use a running dev server)
 //
@@ -198,6 +198,13 @@ try {
 
   const creatureCard = await open(creature, 'card')
   check(/^far card, heading: 2 triangles/.test(creatureCard), `${creature.id}'s far card is its heading card`, creatureCard)
+  for (const a of [creature, person]) {
+    check(/^lod0,marionette,card/.test(await lods(a)), `${a.id} offers LOD0, marionette and far card`)
+    const puppet = await open(a, 'marionette')
+    check(/^marionette: \d+ parts on \d+ of the shared mesh's 32 quads/.test(puppet), `${a.id}'s marionette gives its parts and quads`, puppet)
+    const [one, two] = [await shot(), (await sleep(400), await shot())]
+    check(one !== two, `${a.id}'s marionette moves`)
+  }
   const creatureLod = await open(creature, 'lod0')
   check(/^LOD0: [\d,]+ triangles · texture: a 256 px tile/.test(creatureLod), `${creature.id}'s LOD0 gives its triangles and its atlas tile`, creatureLod)
   await until(`document.querySelectorAll('.qa-clip').length > 3`, 20000)

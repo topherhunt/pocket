@@ -47,7 +47,7 @@ for (const sector of process.argv.slice(2).map(Number)) {
   for (const [name, make] of Object.entries(LAYERS)) {
     const made = make(), { y, step = 1, wl = new Float32Array(n), kind = new Uint8Array(n).fill(3), bio = new Uint8Array(n).fill(255) } = made, none = shared(Int32Array, new Int32Array(n).fill(-1)), Y = made.D ? null : shared(Float32Array, y)
     const D = made.D ? made.D : { w, h, x0, z0, S: G.S, y: Y, wl: shared(Float32Array, wl), kind: shared(Uint8Array, kind), bio: shared(Uint8Array, bio), over: none, under: none, step: none, walls: new Float32Array(0), steps: new Float32Array(0), links: [], bot: Y, top: Y }
-    const hands = crew('./v19-layerer.mjs', { D, V: survey(D, { world, plan }, []), past, step }), chunks = []
+    const hands = crew('./v19-layerer.mjs', { D, V: survey(D, { world, plan, G }, []), past, step }), chunks = []
     if (made.D) { for (let j = RIM; j + CHUNK < h; j += CHUNK) for (let i = RIM; i + CHUNK < w; i += CHUNK) chunks.push(['field', i, j, CHUNK]) }
     else for (let j = 0; j < h - 1; j += CHUNK) for (let i = 0; i < w - 1; i += CHUNK) chunks.push(['chunk', i, j, CHUNK])
     let M = trim(weld((await hands.run(chunks)).filter(Boolean)), (_, top) => top < SUNK)

@@ -93,11 +93,11 @@ export function saveThumb(root, id, key, webp) {
   fs.writeFileSync(path.join(dir, `${id}@${key}.webp`), webp)
 }
 
-/** Every asset as { id, kind, name, set, biome, plan, stage, view, image, prompt, info, batch, tris, texPx, remeshed, thumb, thumbKey, bytes, dense, card }.
+/** Every asset as { id, kind, name, set, biome, plan, stage, view, image, prompt, info, batch, tris, texPx, remeshed, thumb, thumbKey, bytes, dense, card, marionette }.
  * `kind` is creature, npc, building, prop, item (what a player picks up or uses), nature, or discarded (a plant Topher turned down, kept for its contours); a `stage` of 'picked' is a tree he chose for a biome, 'candidate' one that awaits his pick or lost it.
  * `view` is null, { vat: rosterKey }, { glb: url }, { code: id } (CODE_MADE) or { nature: id } (nature.js), `tris` and `texPx` its triangles and map width; `remeshed` the day the current adaptive
  * build made it, or null where it never has; `thumb` the URL of its current still or null; `bytes` a GLB's size with its textures;
- * `dense` the URL of the generation the adaptive build reduced; `card` the far card the game draws for it ('spun', 'heading', 'front'); a meshed
+ * `dense` the URL of the generation the adaptive build reduced; `card` its baked still card ('spun', 'heading', 'front'); `marionette` whether it has one, as every moving being the game keeps does; a meshed
  * village building's `front` the wall its card and its door face (building-card.js). */
 export function assetIndex(root) {
   const has = (rel) => fs.existsSync(path.join(root, rel))
@@ -192,7 +192,7 @@ export function assetIndex(root) {
   const batches = batchOf()
   for (const a of out.values()) {
     a.batch = batches.get(a.id) ?? null
-    Object.assign(a, { tris: null, texPx: null, remeshed: null, thumb: null, thumbKey: null, bytes: null, dense: null, card: null, lods: 1 })
+    Object.assign(a, { tris: null, texPx: null, remeshed: null, thumb: null, thumbKey: null, bytes: null, dense: null, card: null, marionette: false, lods: 1 })
     if (!a.view) continue
     const glb = a.view.glb && glbFacts(path.join(root, a.view.glb))
     const build = [PROP_WORK, CREATURE_WORK].map((w) => `${w}/${a.id}/meshes/0-adaptive.glb`).find(has)
@@ -211,6 +211,7 @@ export function assetIndex(root) {
     const dense = [`${PROP_WORK}/${a.id}/meshes/0.glb`, `${CREATURE_WORK}/${a.id}/meshes/0.glb`].find(has)
     if (dense && url(dense) !== a.view.glb) a.dense = url(dense)
     a.card = natural ? (natural.card ? 'spun' : null) : a.view.code ? null : a.view.vat ? 'heading' : a.kind === 'npc' ? (a.set === 'classic' ? null : 'front') : a.kind === 'creature' ? null : 'spun'
+    a.marionette = Boolean(a.view.vat) || (a.kind === 'npc' && a.set !== 'classic' && a.stage === 'shipped')
     if (natural) a.lods = natural.lods
     if (buildings.has(a.id)) a.front = frontOf(buildings.get(a.id))
   }

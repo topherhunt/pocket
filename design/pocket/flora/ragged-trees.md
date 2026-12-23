@@ -1,6 +1,6 @@
 # Ragged trees
 
-Trees whose ragged outline is cut in geometry, by the method of Aurora's two pines (`aurora-game/design/55-ragged-trees.md`). The code is `src/props/ragged/`, one file per biome group and a list in `index.js`; see them all in `models.html?batch=24`. 29 trees are built: 12 are picked for a biome (`BIOME_TREES` in `src/props/nature.js`, stage `picked`), and 17 he turned down stand under Discarded Props (`discarded` in the list); nothing plants any of them, and none has been measured on the headset. The green sheet in that view is ground level.
+Trees whose ragged outline is cut in geometry, by the method of Aurora's two pines (`aurora-game/design/55-ragged-trees.md`). The code is `src/props/ragged/`, one file per biome group and a list in `index.js`; see them all in `models.html?batch=24`. 29 trees are built: 12 are picked for a biome (`BIOME_TREES` in `src/props/nature.js`, stage `picked`), and 17 he turned down stand under Discarded Props (`discarded` in the list); only the test wood below plants them, and none has been measured on the headset. The green sheet in that view is ground level.
 
 ## How one is made
 
@@ -15,11 +15,25 @@ Trees whose ragged outline is cut in geometry, by the method of Aurora's two pin
 - **The mossy claw is four trees in one mesh** (`moss.js`): each moss vertex says which half of the moss it belongs to (`aMoss`), each instance which halves it hides (`aMossHide`, 0 to 3), and `createPropMaterial`'s `mossHalves` folds hidden moss to a point. Full, A hidden, B hidden and bare show 992, 750, 753 and 511 triangles, all in one InstancedMesh and one draw call; hidden moss still costs its vertices. Each state needs its own far card picture (`shownIndex`). `models.html` shows the four side by side.
 - **One tree is one geometry**, so an `InstancedMesh` of one shape and one draw call, and far off a 2-triangle card that spins to face her.
 - **Snow lies on the outer part of each leaf sheet**, only where other boughs leave it open sky and it isn't too steep (`lying` in `snow.js`). It is painted on the two pines.
-- **Painted snow** (`whitened`) adds no triangles: each vertex carries how snowed it is (`aSnow`), every leaf triangle is wound so its front is its upper side, and `createPropMaterial`'s `snow` whitens fronts only, brightest needles first so the edge breaks up along them. That is a shader program of its own, so a bare tree pays nothing for it; compile it before the first snowy tree comes into view. LOD1 is painted the same way, LOD2 is a flat facade that carries the snow LOD0 shows from its front, and the card has it in the picture. Seen from below, boughs are all green. Never mirror an instance (negative scale): its snow would land on the undersides.
+- **Painted snow** (`whitened`) adds no triangles: each vertex carries how snowed it is (`aSnow`), every leaf triangle is wound so its front is its upper side, and `createPropMaterial`'s `snow` whitens fronts only, brightest needles first so the edge breaks up along them. That is a shader program of its own, so a bare tree pays nothing for it; compile it before the first snowy tree comes into view. The card has it in the picture. Seen from below, boughs are all green. Never mirror an instance (negative scale): its snow would land on the undersides.
+
+## What the game draws
+
+**The mesh (LOD0), then a 2-triangle far card, with a 0.25 s dithered dissolve between them** (`src/game/world/trees.js`; the distances are in `tree-swap.js`). A teleport or a fresh planting cuts instead.
+
+- **Swap distance:** 24 m x √(crown width / 6 m), the width as drawn, and back to the mesh at 0.9 of that, so a tree at the line does not flicker.
+- **Clump cards:** past 50 m, in the forest and snow only, one card shows a tree with its 3 or 4 near neighbours within 9 m. They keep the distance lush. In Aurora a clump card shades about 1.9 times the area of the single cards it replaces.
+- **Two meshes a species:** trees at rest use a program with no `discard`, unless the texture itself has cut-outs; a dissolving tree moves to a twin mesh that has it.
+- **Pictures:** the cards have their own SharedCards pool of 512 px pictures, one draw call for every species (00-requirements.md C115). There are 17 single pictures, four of them the claw's moss states, and 5 of clumps. At 128 px a card is visibly blurred at the swap.
+- **Brightness:** `CARD_GAIN` in `src/props/nature.js` holds a gain per species, set so that a card is as bright as its mesh in the same light: all are within 5%, except the white pines at 1.16 (ragged) and 1.29 (Scots). Those keep their green twins' gain, because the card is photographed level and shows more snow than the mesh seen from the ground, and dimming it only greys the snow.
+
+## The test wood
+
+`tools/trees/wood/headset.html` plants each biome's picks on flat ground and draws them as the game will. `?view=lineup` stands each mesh beside its card. On the controllers: A next biome, B line-up, X swap distance, Y clumps, left grip picture size, right grip two hours later. The trigger runs a speed test of about a minute: no trees, cards only, the swap at 0.63x, 1x and 1.25x, no clumps, and meshes only. Read it with `node scripts/trace-report.mjs`. `npm run check-tree-cards-browser` holds the brightness match, that every tree is drawn exactly once after a walk, and that only forest and snow clump.
 
 ## The two pines' lower tiers
 
-The two forest pines, and the same two in painted snow, have Aurora's full ladder, for judging in `models.html`; the other candidates have a LOD0 and a card. Which tiers the game draws is not decided.
+The two forest pines, and the same two in painted snow, also have Aurora's middle tiers, for judging in `models.html`. The game draws neither LOD1 nor LOD2.
 
 | Tier | Aurora draws it from | Ragged pine | Scots pine | What it is |
 |---|---|---|---|---|
@@ -30,11 +44,11 @@ The two forest pines, and the same two in painted snow, have Aurora's full ladde
 
 The facades are Aurora's own fitted data, which fits because the crowns are the same vertex for vertex. Their trunks are straight, without Pocket's root crown.
 
-**Open idea, not built: one LOD2 mesh for every species.** About 100 loose triangles whose vertex shader reads each corner's place, texture and shade from a small table by species, and folds away the spares. Every tree's LOD2 would then be one draw. The marionettes already draw every creature this way (`../wildlife/far-creatures.md`). Each instance pays for the largest species' vertices, every species needs a facade fitted to it, and nothing has been measured on the headset.
+**Open idea, not built: one LOD2 mesh for every species.** About 100 loose triangles whose vertex shader reads each corner's place, texture and shade from a small table by species, and folds away the spares. Every tree's LOD2 would then be one draw. The marionettes already draw every creature this way (`../wildlife/far-creatures.md`). Each instance pays for the largest species' vertices, every species needs a facade fitted to it, and what it would save over the card, if anything, is to be measured first (`../roadmap.md` "Performance testing").
 
 ## The rules, held by `scripts/check-ragged-trees.mjs`
 
-At most 1,000 triangles a tree, or 1,500 for one marked `giant`; each lower tier at most 60% of the one above and within 0.3 m of the tree's outline; at most 60 leaf sheets; no leaf triangle thinner than 6 cm, which would shimmer; no leaf under 2 m, where a head would pass through it, unless marked `low`; no triangle joining two kinds of part; a solid trunk unless `low`, in one piece where it reaches the ground (the cypress's knees, the claw's second trunk and the walking mangrove's legs are counted by name), and at least 0.75 m deep; and two builds of a tree the same.
+At most 1,000 triangles a tree, or 1,500 for one marked `giant`; each lower tier at most 60% of the one above and within 0.3 m of the tree's outline; at most 60 leaf sheets; no leaf triangle thinner than 6 cm, which would shimmer; no leaf under 2 m, where a head would pass through it, unless marked `low`; no triangle joining two kinds of part; a solid trunk unless `low`, in one piece where it reaches the ground (the cypress's knees, the claw's second trunk and the walking mangrove's legs are counted by name), and at least 0.75 m deep; and two builds of a tree the same. It also holds the trees' relative sizes, that every pick has a card gain, and the swap and clump rules.
 
 ## The trees
 

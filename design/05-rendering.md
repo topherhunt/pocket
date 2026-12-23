@@ -22,12 +22,13 @@ The rule for anything new. Each shape repeated is one `InstancedMesh`; textures 
 | creatures | LOD0, skinned and animated | a baked card (`meshCardRung`) | mesh to `distAt(size, LOD_DEG)` x4, card to x16, then culled with its AI |
 | people (avatars, townsfolk, peers) | LOD0 on the shared human skeleton; skins share its texel weighting | nothing yet | mesh to `SHOW_M` (70 m, `src/game/world/people.js`), then absent |
 | generated props (gen-props scatters) | LOD0 | a baked spun card | `PROP_STEPS` in `gen-props.js`: mesh to 9 sizes (`propReach(size, 0)`), card to 72 (`propCull`) |
+| the picked trees (built, not yet in the game) | LOD0 | a spun card in a pool of the trees' own; clump cards past 50 m in forest and snow | mesh to 24 m x √(crown width / 6 m) (`src/game/world/tree-swap.js`, `design/pocket/flora/ragged-trees.md` "What the game draws") |
 | towns' and wrecks' props | merged, one mesh per cut, within `TOWN_BANDS.near` (60 m) of the group's edge | each piece a spun card to its own `propCull(size)`, its arc on a Quest 2 eye buffer | the merge holds until the cards have dissolved in (`src/game/world/wrecks.js`) |
 | village buildings (meshed, not yet placed) | merged as the props are | each a spun card of the house turned 45 degrees to the right, its front wall and left wall showing: photograph and size it from `buildingCard` (`src/v2/render/building-card.js`), never flat-on | as the props |
 
 **Planned, trial only:** creatures and people of every kind as marionettes past their mesh, all in one draw, in place of the still card, the mesh to 8 m + 12 x size (at most 60 m) and gone at three times that, each change dithered over 0.35 s (`design/pocket/wildlife/far-creatures.md`). **Undecided:** large objects may need a hard-coded cull distance on top of `propCull`'s arc rule.
 
-**Exceptions: procedural trees, rocks, ferns and grass, and procedural houses when they come.** They are generated per tier rather than collapsed from one mesh, so a tier is cheap to make, and their dense populations were tuned on their own terms; their ladders are the tables below. **Not yet on the rule:** the Aurora leafkin (their own skinned ladder, kept until the glades are rebuilt), mushrooms (two mesh rungs, §24), and the crafted town props (`craft-props.js`), which still build a coarse tier that nothing draws.
+**Exceptions: the older client's procedural trees, rocks, ferns and grass, and procedural houses when they come.** They are generated per tier rather than collapsed from one mesh, so a tier is cheap to make, and their dense populations were tuned on their own terms; their ladders are the tables below. **Not yet on the rule:** the Aurora leafkin (their own skinned ladder, kept until the glades are rebuilt), mushrooms (two mesh rungs, §24), and the crafted town props (`craft-props.js`), which still build a coarse tier that nothing draws.
 
 ### Terrain is batched, for the same reason props are
 

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <base href="/" />
+    <title>Pocket -- the test wood</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1420; color: #dbe6f7; font: 15px/1.5 system-ui, sans-serif; }
+      canvas { display: block; }
+      #help { position: fixed; left: 12px; top: 12px; max-width: 480px; padding: 10px 16px; background: #0d1420dd; border-radius: 8px; }
+      #help td { padding: 1px 14px 1px 0; vertical-align: top; }
+      #status { font-weight: 600; color: #8fd4ff; }
+    </style>
+  </head>
+  <body>
+    <div id="help">
+      <div id="status" class="qa-status">photographing the trees...</div>
+      <table>
+        <tr><td>A (N)</td><td>next biome's wood</td></tr>
+        <tr><td>B (V)</td><td>wood, or a line-up at the swap distance: each tree's mesh on the left, its card on the right</td></tr>
+        <tr><td>X (C)</td><td>swap distance: as planned (24 m for a 6 m crown), 0.63x, 1.25x, cards only</td></tr>
+        <tr><td>Y (U)</td><td>clump cards on or off</td></tr>
+        <tr><td>left grip (P)</td><td>card pictures at 512, 256 or 128 px</td></tr>
+        <tr><td>right grip (H)</td><td>two hours later</td></tr>
+        <tr><td>trigger (T)</td><td><b>run the speed test</b>, about a minute: look straight ahead and hold still. Again to stop it.</td></tr>
+        <tr><td>left stick (WASD)</td><td>walk; shift runs</td></tr>
+        <tr><td>right stick (arrows)</td><td>turn</td></tr>
+      </table>
+    </div>
+    <script type="module" src="/tools/trees/wood/headset.js"></script>
+  </body>
+</html>
