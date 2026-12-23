@@ -64,20 +64,11 @@ export const LOCOMOTION = {
   // Controls are Minecraft's, because that is the muscle memory she already
   // has: hold space to rise, hold shift to sink, either combined freely with
   // WASD, double-tap space to drop back to walking.
-  // Speed scales with HEIGHT ABOVE GROUND, not with a fixed rate, because the
-  // two things fly mode is used for want opposite speeds. Down among the rocks
-  // you are inspecting a cliff face or a treeline and 29 m/s overshoots
-  // everything; up at survey altitude you are crossing a 16 km world and 29 m/s
-  // is a four-minute commute. Tying it to altitude means the gesture that says
-  // "I want to look at the big picture" -- climbing -- is the same gesture that
-  // makes crossing it quick, with no extra control to learn.
-  //
-  // Linear between the two anchors and clamped outside them. Linear rather than
-  // exponential, and now for a stronger reason than when the ratio was 20x: at
-  // 100x a power curve is actually FASTER than linear through the low altitudes
-  // that matter (at 30 m it gives 96 m/s against linear's 66), which is the
-  // opposite of what "10 m/s when I'm two metres off the ground" is asking for.
-  // Linear keeps the slow end slow and puts the whole 100x into the climb.
+  // Speed follows the distance to the NEAREST ground in any direction
+  // (flySpeedAt), so it is slow beside a cliff as well as just over a floor,
+  // and quick in the open. Linear between the two anchors, clamped outside
+  // them: a power curve is faster than linear at the low end, where slow is
+  // wanted.
   flyLowAlt: 2,
   flyLowSpeed: 10,
   flyHighAlt: 500,
@@ -715,18 +706,43 @@ export class Player {
     this.standY = floor
   }
 
-  // Fly speed at a given locomotion origin, from height above the ground
-  // directly below. The HUD already shows both halves of this -- `agl` and
-  // `speed` on the position block -- which is what makes a speed that changes on
-  // its own legible rather than mysterious. Where floors stack (solidAt, the
-  // caves) it is a steady flyLowSpeed: a speed that follows the floors and
-  // roofs she passes over and through is too jumpy in a cave.
+  // Fly speed at a given locomotion origin, from how far the nearest ground is.
+  // Where floors stack (solidAt, the caves) it is a steady flyLowSpeed: a speed
+  // that follows the floors and roofs she passes over and through is too jumpy
+  // in a cave.
   flySpeedAt(origin) {
     const L = LOCOMOTION
     if (typeof this.th.solidAt === 'function') return L.flyLowSpeed * this.scale
-    const alt = (origin.y - this.th.heightAt(origin.x, origin.z)) / this.scale
-    const t = THREE.MathUtils.clamp((alt - L.flyLowAlt) / (L.flyHighAlt - L.flyLowAlt), 0, 1)
+    const t = THREE.MathUtils.clamp((this._groundWithin(origin.x, origin.y, origin.z, L.flyHighAlt * this.scale) / this.scale - L.flyLowAlt) / (L.flyHighAlt - L.flyLowAlt), 0, 1)
     return (L.flyLowSpeed + (L.flyHighSpeed - L.flyLowSpeed) * t) * this.scale
+  }
+
+  /** How far the nearest ground is from a point over it, at most `reach`: read off heightAt under it and on rings round it, each half as wide again as the last. */
+  _groundWithin(x, y, z, reach) {
+    let best = Math.min(reach, Math.max(0, y - this.th.heightAt(x, z)))
+    for (let r = this.scale; r < best; r *= 1.5) {
+      for (let k = 0; k < 12; k++) {
+        const a = (k / 12) * Math.PI * 2
+        best = Math.min(best, Math.hypot(r, Math.max(0, y - this.th.heightAt(x + Math.cos(a) * r, z + Math.sin(a) * r))))
+      }
+    }
+    return best
+  }
+
+  /** Lifts the rig off ground it has flown into along that ground's own slope, so a cliff turns her along it and only a floor raises her; false where that finds her no room. ox, oz: the locomotion origin's offset from the rig. */
+  _slideOff(ox, oz) {
+    const p = this.rig.position, clear = LOCOMOTION.flyClearance * this.scale, e = 0.5 * this.scale
+    const floor = (x, z) => this.th.heightAt(x + ox, z + oz) + clear
+    for (let n = 0; n < 8; n++) {
+      const deep = floor(p.x, p.z) - p.y
+      if (deep <= 1e-3) return true
+      const gx = (floor(p.x + e, p.z) - floor(p.x - e, p.z)) / (2 * e), gz = (floor(p.x, p.z + e) - floor(p.x, p.z - e)) / (2 * e)
+      const k = deep / (1 + gx * gx + gz * gz)
+      p.x -= gx * k
+      p.y += k
+      p.z -= gz * k
+    }
+    return floor(p.x, p.z) - p.y <= 0.05 * this.scale
   }
 
   // Free 6DOF flight. Forward follows the full look direction including pitch,
@@ -781,16 +797,31 @@ export class Player {
       return
     }
 
-    // Never below the ground. Flying inside a mountain is disorienting and the
-    // only way out is guesswork, so the floor just pushes her back up. On the
-    // origin, not the head: a floor that tracked the head would lift the rig
-    // whenever she leaned out over a drop. See originPosition. Nor above a
+    // Never into the ground: she slides along it (_slideOff), in steps short
+    // enough not to pass through a ridge. On the origin, not the head: a floor
+    // that tracked the head would lift the rig whenever she leaned out over a
+    // drop. See originPosition. Nor above a
     // roof (WalkSurface.ceilingAt): her head keeps the same clearance under it
     // that her feet keep over the ground, and a column with no room for both
     // -- the foot of a room's wall -- refuses the step, unless she was already
     // in one, so a step out of stone is never refused the way a step in is.
+    const from = this.originPosition()
+    const ox = from.x - p.x, oz = from.z - p.z
+    const clear = LOCOMOTION.flyClearance * this.scale
+    const dx = p.x - x0, dy = p.y - y0, dz = p.z - z0
+    const steps = Math.ceil(Math.hypot(dx, dy, dz) / this.scale)
+    // Taken off from the ground, or put under it, she is raised to the clearance first.
+    p.set(x0, Math.max(y0, this.th.heightAt(x0 + ox, z0 + oz) + clear), z0)
+    for (let i = 0; i < steps; i++) {
+      const x = p.x, y = p.y, z = p.z
+      p.set(THREE.MathUtils.clamp(x + dx / steps, this.bounds.x0, this.bounds.x1), y + dy / steps, THREE.MathUtils.clamp(z + dz / steps, this.bounds.z0, this.bounds.z1))
+      if (!this._slideOff(ox, oz)) {
+        p.set(x, y, z)
+        break
+      }
+    }
     const origin = this.originPosition()
-    const floor = this.th.heightAt(origin.x, origin.z) + LOCOMOTION.flyClearance * this.scale
+    const floor = this.th.heightAt(origin.x, origin.z) + clear
     const ceiling = this._ceiling(origin.x, origin.z, floor, headUp)
     if (ceiling < floor) {
       const floor0 = this.th.heightAt(x0, z0) + LOCOMOTION.flyClearance * this.scale

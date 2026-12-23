@@ -3,17 +3,22 @@ import * as THREE from 'three'
 import { loadRoster, lodGeometry, makeMaterial } from '/src/v2/render/wild-creatures.js'
 import { SharedCards, cardPicture } from '/src/v2/render/shared-cards.js'
 import { PropArena } from '/src/v2/render/prop-arena.js'
-import { LOD_DEG, distAt } from '/src/v2/render/critters.js'
-import { Marionettes, sendFirst, wearSkins } from './marionette.js'
+import { PROP_FADE_SECONDS, getPropClock, setPropFadeTimerAt, setPropSolidAt } from '/src/material.js'
+import { Marionettes, dissolves, sendFirst, wearSkins } from './marionette.js'
 import { PEOPLE, loadPeople } from './people.js'
 
 const CREATURES = { bowerstag: 'Bowerstag, 4 legs', gravelfist: 'Gravelfist, 2 legs 4 arms', echowing: 'Echowing, winged and upright', gyreking: 'Gyreking, bird', vinecoil: 'Vinecoil, snake', rootcrawler: 'Rootcrawler, 35 legs', sapweaver: 'Sapweaver, 8 legs', nightvane: 'Nightvane, 6 wings', sandray: 'Sandray, flat ray', icewisp: 'Icewisp, jelly' }
 export const NAMES = { ...CREATURES, ...PEOPLE }
 export const IDS = Object.keys(NAMES)
 export const CREATURE_IDS = Object.keys(CREATURES), PEOPLE_IDS = Object.keys(PEOPLE)
-const PEOPLE_SWAP_M = 20 // Topher's ruling
-/** Where a being stops being its mesh, in metres: a person at a fixed distance, a creature by wild-creatures.js's own rule. */
-export const swapM = (body) => (body.id in PEOPLE ? PEOPLE_SWAP_M : distAt(body.sizeM, LOD_DEG) * 4)
+/** Where a being drawn `size` metres long, growth included, stops being its mesh, in metres (design/pocket/wildlife/far-creatures.md "Where it shows"). */
+export const swapM = (size) => Math.min(60, 8 + 12 * size)
+/** Where it vanishes. */
+export const goneM = (size) => 3 * swapM(size)
+/** Seconds a swap, an appearance or a vanishing takes to dither through. */
+const DISSOLVE_S = 0.35
+/** Coming nearer, a being changes at this share of the distance it changed at going away, so that one standing on a line does not flicker. */
+const RETURN = 0.9
 
 /** `tiles` are the picture sizes to build marionettes at: `put` draws the first as 'puppet', the second as 'fine'. `max` is the most of any one kind at once. */
 export async function createStage(renderer, { tiles = [32], max = 240 } = {}) {
@@ -65,17 +70,31 @@ export async function createStage(renderer, { tiles = [32], max = 240 } = {}) {
   const puppets = tiles.map((px) => new Marionettes(renderer, { sources, atlas, pose, px, max }))
   for (const p of puppets) scene.add(p.mesh)
 
-  const creatureMaterial = makeMaterial(atlas, pose)
-  const meshes = sources.map(({ geometry, skins }) => {
-    const g = geometry.clone(), material = skins ? makeMaterial(atlas, pose) : creatureMaterial
-    if (skins) wearSkins(material, skins.texture, true)
+  /** `material` with a per-instance dissolve, `aFade`. */
+  function fading(material) {
+    const before = material.onBeforeCompile, key = material.customProgramCacheKey()
+    material.onBeforeCompile = (s, r) => {
+      before.call(material, s, r)
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aFade;\nflat varying float vPropFade;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPropFade = aFade;')
+      s.fragmentShader = dissolves(s.fragmentShader)
+    }
+    material.customProgramCacheKey = () => `${key}-fading`
+    return material
+  }
+  const creatureMaterials = [makeMaterial(atlas, pose), fading(makeMaterial(atlas, pose))]
+  // Two pools a kind: the solid ones first, then those mid-dissolve, so a settled mesh never pays for a shader that discards.
+  const meshes = [0, 1].flatMap((fades) => sources.map(({ geometry, skins }) => {
+    const g = new THREE.BufferGeometry().setIndex(geometry.index)
+    for (const [n, a] of Object.entries(geometry.attributes)) g.setAttribute(n, a)
+    let material = creatureMaterials[fades]
+    if (skins) { material = makeMaterial(atlas, pose); wearSkins(material, skins.texture, true); if (fades) fading(material) }
     for (const n of ['aInstA', 'aInstB']) g.setAttribute(n, new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4))
-    g.setAttribute('aLook', new THREE.InstancedBufferAttribute(new Float32Array(max), 1))
+    for (const n of ['aLook', 'aFade']) g.setAttribute(n, new THREE.InstancedBufferAttribute(new Float32Array(max), 1))
     const m = new THREE.InstancedMesh(g, material, max)
     m.frustumCulled = false
     scene.add(m)
     return m
-  })
+  }))
 
   const cards = new SharedCards(max)
   const cardView = PropArena.over(cards.meshes, max, 'marionette-trial')
@@ -104,7 +123,7 @@ export async function createStage(renderer, { tiles = [32], max = 240 } = {}) {
 
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), UP = new THREE.Vector3(0, 1, 0)
   let cardN = 0
-  const counts = IDS.map(() => 0)
+  const counts = meshes.map(() => 0)
   function clipAt(body, want, t) {
     const name = want === 'move' ? (body.clips.fly ? 'fly' : 'walk') : body.clips[want] ? want : 'idle'
     const c = body.clips[name], u = t * c.rate
@@ -112,30 +131,53 @@ export async function createStage(renderer, { tiles = [32], max = 240 } = {}) {
     return { start: c.start, frames: c.loop ? c.frames : -c.frames, at, joints: body.joints }
   }
   function begin() { puppets.forEach((p) => p.begin()); counts.fill(0); for (let i = 0; i < cardN; i++) cardView.setVisibleAt(i, false); cardN = 0 }
-  /** `heading` turns the nose from +X toward +Z. */
-  function put(kind, how, x, y, z, heading, clip, look = 0) {
+  /** `heading` turns the nose from +X toward +Z. `fade` is 1, or the half of a dissolve it is (`dissolves`): positive for a mesh, negative for a stand-in. */
+  function put(kind, how, x, y, z, heading, clip, look = 0, fade = 1) {
     _m.compose(_p.set(x, y, z), _q.setFromAxisAngle(UP, -heading), _s)
-    if (how === 'puppet') puppets[0].put(kind, _m, clip, look)
-    else if (how === 'fine') puppets[1].put(kind, _m, clip, look)
-    else if (how === 'angled') puppets[0].put(kind + IDS.length, _m, clip, look)
-    else if (how === 'card') { const i = cardN++; cardView.setLayerShiftAt(i, cardPics[kind][look]); cardView.setMatrixAt(i, _m); cardView.setVisibleAt(i, true) }
-    else {
-      const m = meshes[kind], i = counts[kind]++
+    if (how === 'puppet') puppets[0].put(kind, _m, clip, look, fade)
+    else if (how === 'fine') puppets[1].put(kind, _m, clip, look, fade)
+    else if (how === 'angled') puppets[0].put(kind + IDS.length, _m, clip, look, fade)
+    else if (how === 'card') {
+      const i = cardN++
+      cardView.setLayerShiftAt(i, cardPics[kind][look]); cardView.setMatrixAt(i, _m); cardView.setVisibleAt(i, true)
+      if (fade === 1) setPropSolidAt(cardView, i)
+      else setPropFadeTimerAt(cardView, i, getPropClock() - PROP_FADE_SECONDS * (1 - Math.sqrt(1 + fade)), true) // a card eases its own fade by p * (2 - p), undone here to match the mesh's half
+    } else {
+      const pool = fade === 1 ? kind : kind + IDS.length, m = meshes[pool], i = counts[pool]++
       m.setMatrixAt(i, _m)
       m.geometry.attributes.aInstA.setXYZW(i, clip.start, clip.frames, clip.at, clip.joints)
       m.geometry.attributes.aLook.setX(i, sources[kind].skins?.looks[look].layer ?? 0)
+      m.geometry.attributes.aFade.setX(i, fade)
     }
   }
   function end() {
     puppets.forEach((p) => p.end())
-    meshes.forEach((m, k) => { m.count = counts[k]; m.visible = m.count > 0; for (const a of [m.instanceMatrix, m.geometry.attributes.aInstA, m.geometry.attributes.aLook]) sendFirst(a, counts[k]) })
+    meshes.forEach((m, k) => { m.count = counts[k]; m.visible = m.count > 0; for (const a of [m.instanceMatrix, m.geometry.attributes.aInstA, m.geometry.attributes.aLook, m.geometry.attributes.aFade]) sendFirst(a, counts[k]) })
   }
   /** Until the next `end`, only this kind's mesh is drawn (null: none). */
   const only = (kind) => meshes.forEach((m, k) => { m.visible = k === kind && m.count > 0 })
   return { bodies, looks, scene, sky, sun, ground, puppets, clipAt, begin, put, end, only }
 }
 
-/** 90 creatures and 45 people wandering about the origin. `draw` puts the near ones as meshes and the rest as `far` (`all`: near ones too), and returns how many of each. */
+const GONE = 0, FAR = 1, MESH = 2
+/** What a being `d` metres off is drawn as, being `was` until now. */
+function rungAt(d, size, was, all) {
+  if (!all && d < swapM(size) * (was === MESH ? 1 : RETURN)) return MESH
+  return d <= goneM(size) * (was === GONE ? RETURN : 1) ? FAR : GONE
+}
+/** Move being `b` toward `rung`. A dissolve cut short by its own reverse runs back from where it is; any other change waits for it to end. */
+function stepRung(b, rung, dt) {
+  if (b.to === undefined) Object.assign(b, { from: rung, to: rung, p: 1 })
+  b.p = Math.min(1, b.p + dt / DISSOLVE_S)
+  if (rung === b.to || (b.p < 1 && rung !== b.from)) return
+  b.p = 1 - b.p
+  b.from = b.to
+  b.to = rung
+}
+/** How much of `b` is drawn as `rung`, 0 to 1. */
+const share = (b, rung) => (b.to === rung ? b.p : b.from === rung ? 1 - b.p : 0)
+
+/** 90 creatures and 45 people wandering about the origin. `draw`, `dt` seconds after the last, puts the near ones as meshes and the rest as `farHow` (`all`: near ones too), and returns how many of each and how many are mid-dissolve. */
 export function createMeadow(stage) {
   let seed = 7
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
@@ -144,16 +186,21 @@ export function createMeadow(stage) {
     const flies = Boolean(body.clips.fly) || body.plan === 'floater'
     return { kind, body, look: person ? Math.floor((i - 90) / PEOPLE_IDS.length) % stage.looks[kind].length : 0, still: person && i % 2 ? 'talk' : 'idle', x: Math.sin(a) * d, z: -Math.cos(a) * d, r: body.sizeM * (1.5 + rnd() * 2.5), ph: rnd() * 6.28, dir: rnd() < 0.5 ? 1 : -1, v: body.speeds.walk * (flies ? 2 : 1), y: flies ? body.sizeM * (0.4 + rnd()) : 0, rests: !flies && rnd() < 0.3 }
   })
-  return function draw(t, eye, farHow, all) {
-    let near = 0, far = 0
+  return function draw(t, eye, farHow, all, dt) {
+    let near = 0, far = 0, fading = 0
     for (const b of herd) {
       const w = (b.rests ? 0 : (b.v / b.r) * t * b.dir) + b.ph
       const x = b.x + Math.cos(w) * b.r, z = b.z + Math.sin(w) * b.r, d = Math.hypot(x - eye.x, z - eye.z)
-      const mesh = d < swapM(b.body) && !all
-      if (d > swapM(b.body) * 4) continue
-      mesh ? near++ : far++
-      stage.put(b.kind, mesh ? 'mesh' : farHow, x, b.y, z, w + (b.dir * Math.PI) / 2, stage.clipAt(b.body, b.rests ? b.still : 'move', t + b.ph), b.look)
+      stepRung(b, rungAt(d, b.body.sizeM, b.to ?? MESH, all), dt)
+      const mesh = share(b, MESH), stand = share(b, FAR)
+      if (b.to === MESH) near++
+      else if (b.to === FAR) far++
+      if (b.p < 1) fading++
+      if (mesh + stand === 0) continue
+      const clip = stage.clipAt(b.body, b.rests ? b.still : 'move', t + b.ph), heading = w + (b.dir * Math.PI) / 2
+      if (mesh > 0) stage.put(b.kind, 'mesh', x, b.y, z, heading, clip, b.look, mesh)
+      if (stand > 0) stage.put(b.kind, farHow, x, b.y, z, heading, clip, b.look, stand === 1 ? 1 : -stand)
     }
-    return { near, far }
+    return { near, far, fading }
   }
 }

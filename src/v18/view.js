@@ -1,4 +1,4 @@
-// Viewer for the v18 pack (scripts/v18-bake.mjs, design/pocket/23-terrain-v17.md): the baked quadtree of tiles is drawn as it is, and only the ground right by the viewer is made finer (refine.js). URL: ?w=<pack name, default s0; all for the ten sectors at once>&cam=x,y,z,tx,ty,tz or &eye=x,z,heading,pitch,height, &fov=55&hud=0&trees=0&paths=1&tiles=1&fine=1&near=30&canyon=bands,sandstone. Click to capture the mouse (Esc frees it); WASD flies, space up, shift down, faster the higher above the ground; double-tap space (or G) to walk, space to take off again; the address bar follows the camera.
+// Viewer for the v18 pack (scripts/v18-bake.mjs, design/pocket/23-terrain-v17.md): the baked quadtree of tiles is drawn as it is, and only the ground right by the viewer is made finer (refine.js). URL: ?w=<pack name, default s0; all for the ten sectors at once>&cam=x,y,z,tx,ty,tz or &eye=x,z,heading,pitch,height, &fov=55&hud=0&trees=0&paths=1&tiles=1&fine=1&near=30&canyon=bands,sandstone. Click to capture the mouse (Esc frees it); WASD flies, space up, shift down, faster the further from the nearest ground (src/world/fly.js), sliding along any it meets; double-tap space (or G) to walk, space to take off again; the address bar follows the camera.
 import THREE from '../three-instance.js'
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'
@@ -7,6 +7,7 @@ import { makePick, OVER } from './pick.js'
 import { refine } from './refine.js'
 import { REACH } from './edges.js'
 import { HALF } from '../v16/world.js'
+import { makeFlight } from '../world/fly.js'
 import { loadGroundArray } from '../game/world/terrain.js'
 import { LAYER, LAYERS as TILES, layerMetres } from '../world/ground-layers.js'
 
@@ -62,7 +63,7 @@ const LEVEL_TINT = [[0.2, 0.9, 0.3], [0.2, 0.85, 1.0], [1.0, 0.95, 0.2], [1.0, 0
 // Tile positions are quantised to [0, 1] per tile (the mesh matrix carries corner and size), so world position is modelMatrix * position and the normal goes through untouched.
 // Each pack has its own floor maps. Where packs are drawn side by side, each stops OVER m (pick.js) past its own sector's border (uOwn; -1: alone, drawn whole).
 const BLEND = [3, 1.5] // a floor is its biome's ground tile alone and any other face bare rock alone, but for rock this near (m) the ground at the top of its wall or at its foot, which blends from the one to the other
-const BOULDER = 2 // the rock tile (m) on the finest level, Aurora's finer stone octave (src/terrain/terrain-material.js FINE_METRES); each level up doubles it, so it changes only where a tile's mesh does
+const BOULDER = 4 // the rock tile (m) on the finest level; each level up doubles it, so it changes only where a tile's mesh does
 // The canyon's walls (paint.js beds 1: rock where beds > 0.88): BANDS m thick on average, wobbling up to WOBBLE m over the island, and the sandstone (design/pocket/art/cliff-tiles, FLUX 3.1, made to tile) STRATA m square.
 const BANDS = 1.8, WOBBLE = 3, STRATA = 12
 const canyonWalls = await (async () => {
@@ -78,10 +79,10 @@ const canyonWalls = await (async () => {
   return { uStrata: { value: t }, uStrataMean: { value: mean }, uCanyon: { value: new THREE.Vector2(1, 1) } }
 })()
 const SOIL = ['forest', 'sand', 'jungle', 'sand', 'swamp', 'snow'].map((n) => LAYER[n]) // the ground tile of each biome, in world.js order; a beach is sand, and so is the canyon's floor
-const owners = { uOwners: { value: null } }, tiles = { uTiles: { value: await loadGroundArray() } }
+const sectorMap = { uOwners: { value: null } }, tiles = { uTiles: { value: await loadGroundArray() } }
 // uMaps: 1 where the floor maps hold the ground's colour, 0 where the vertices do (a layer under the finished ground, where color.a is how bare the rock is), -1 on the rest of the island, which has no biome map either: only its rock is tiled. SWAP: half of a dithered change between two meshes, uSwap the share of pixels drawn, or if negative the share left out.
 const landOf = () => new THREE.ShaderMaterial({
-  uniforms: { ...shared, ...owners, ...tint, ...tiles, ...canyonWalls, uFloor: { value: null }, uLight: { value: null }, uSoil: { value: null }, uSnow: { value: null }, uMaps: { value: 1 }, uMap: { value: new THREE.Vector4() }, uRes: { value: 1 }, uOwn: { value: -1 } },
+  uniforms: { ...shared, ...sectorMap, ...tint, ...tiles, ...canyonWalls, uFloor: { value: null }, uLight: { value: null }, uSoil: { value: null }, uSnow: { value: null }, uMaps: { value: 1 }, uMap: { value: new THREE.Vector4() }, uRes: { value: 1 }, uOwn: { value: -1 } },
   vertexShader: /* glsl */ `
     attribute vec4 color; attribute vec4 aux; attribute float beds;
     varying vec3 vPos; varying vec3 vNor; varying vec4 vCol; varying vec4 vAux; varying vec3 vTile; varying vec3 vRel; varying vec2 vEdge; varying vec2 vCanyon; // vRel: from the camera, as a face's slope read off vPos itself is speckled by rounding. vEdge: how far the ground is (edges.js). vCanyon: how much of the canyon's rock, and the height its beds are laid at
@@ -150,6 +151,9 @@ const landOf = () => new THREE.ShaderMaterial({
           float b = floor(texture2D(uSoil, uv).r * 255.0 + 0.5);
           vec2 kind = ${SOIL.map((l, b) => `b < ${b}.5 ? vec2(${l}.0, ${layerMetres(TILES[l]).toFixed(1)}) : `).join('')}vec2(${LAYER.sand}.0, ${layerMetres('sand').toFixed(1)});
           soil = tile(p, kind.y, kind.x);
+          // The coast is painted sand (paint.js ground: all but snow and swamp), and wears its tile.
+          float beach = b == 4.0 || b == 5.0 ? 0.0 : smoothstep(1.9, 1.0, vPos.y);
+          if (beach > 0.0) soil = mix(soil, tile(p, ${layerMetres('sand').toFixed(1)}, ${LAYER.sand}.0), beach);
         }
         grain = mix(soil, stone, bare);
       }
@@ -486,7 +490,7 @@ if (q.get('trees') !== '0') {
 }
 // What is built on the ground, all of instanced boxes and logs: fallen logs, plank walks (on legs where they run low over water), sagging rope bridges, and ladders up the walls.
 const ARCH = { rise: [0.035, 0.17], steep: 0.46 } // how high a boardwalk's middle rises, per metre of its length, and the steepest any length of it climbs (m a metre)
-const ours = index.built.filter((k) => own((k.ax + k.bx) / 2, (k.az + k.bz) / 2)), spans = ours.filter((k) => k.kind !== 'ladder' && k.kind !== 'tunnel' && k.kind !== 'arch'), ladders = ours.filter((k) => k.kind === 'ladder')
+const ours = index.built.filter((k) => own((k.ax + k.bx) / 2, (k.az + k.bz) / 2)), spans = ours.filter((k) => k.kind !== 'ladder' && k.kind !== 'tunnel' && k.kind !== 'arch'), ladders = ours.filter((k) => k.kind === 'ladder' && k.feet)
 if (spans.length + ladders.length) {
   const box = new THREE.BoxGeometry(1, 1, 1), log = new THREE.CylinderGeometry(0.5, 0.43, 1, 9).rotateX(Math.PI / 2)
   for (const g of [box, log]) g.setAttribute('leaf', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(1), 1))
@@ -538,9 +542,12 @@ if (spans.length + ladders.length) {
     }
   })
   for (const L of ladders) {
-    const foot = V(L.ax, L.ay, L.az), head = V(L.bx, L.by, L.bz), side = V(foot.z - head.z, 0, head.x - foot.x).normalize(), n = Math.floor(foot.distanceTo(head) / 0.36)
-    for (const sd of [-0.27, 0.27]) span(parts[0], foot.clone().addScaledVector(side, sd), head.clone().addScaledVector(side, sd), 0.09, 0.07, 0.7)
-    for (let i = 1; i < n; i++) { const c = foot.clone().lerp(head, i / n); span(parts[0], c.clone().addScaledVector(side, -0.3), c.clone().addScaledVector(side, 0.3), 0.05, 0.05, 0.85) }
+    // Leant by scripts/v18-finish.mjs: feet and tops lie in the plane that touches the lip, and the wood stands just in front of it.
+    const [fl, fr] = L.feet.map((p) => V(...p)), [tl, tr] = L.tops.map((p) => V(...p)), up = tl.clone().sub(fl).normalize(), side = tr.clone().sub(tl).normalize(), out = up.clone().cross(side).multiplyScalar(0.045)
+    if (out.x * (L.ax - L.bx) + out.z * (L.az - L.bz) < 0) out.negate()
+    for (const [p, q] of [[fl, tl], [fr, tr]]) span(parts[0], p.clone().add(out), q.clone().add(out), 0.08, 0.08, 0.7)
+    const tall = Math.min(tl.distanceTo(fl), tr.distanceTo(fr)), n = Math.floor((tall - 0.2) / 0.36)
+    for (let i = 0; i < n; i++) { const c = tl.clone().add(tr).multiplyScalar(0.5).addScaledVector(up, -0.2 - i * 0.36).add(out); span(parts[0], c.clone().addScaledVector(side, -0.3), c.clone().addScaledVector(side, 0.3), 0.05, 0.05, 0.85) }
   }
   parts.forEach((list, shape) => {
     if (!list.length) return
@@ -551,7 +558,7 @@ if (spans.length + ladders.length) {
   })
 }
 }
-// The pathability overlay (the pack's graph.bin, src/v18/graph.js packGraph): a 3 m disc at each walked room's centre, the ways between rooms, each slide slope (orange, walked down only) and a curtain along each sector boundary; a layer with no paths yet shows the curtains alone. A line is 3 px wide near the camera and 1 px past 100 m. A disc or line the ground hides shows through it at half strength within SEEN[0] m of the camera, fading out by SEEN[1] m, so far paths never show through mountains. Built on first use; &paths=1 opens with it on.
+// The pathability overlay (the pack's graph.bin, src/v18/graph.js packGraph): a 3 m disc at each walked room's centre, the ways between rooms, each slide slope (orange, walked down only) and a curtain along each sector boundary. A line is 3 px wide near the camera and 1 px past 100 m. A disc or line the ground hides shows through it at half strength within SEEN[0] m of the camera, fading out by SEEN[1] m, so far paths never show through mountains. Built on first use; &paths=1 opens with it on.
 const SEEN = [50, 100]
 const FAR_THIN = 'vNear = length( ( position.y < 0.5 ) ? start.xyz : end.xyz ); offset *= mix( linewidth, 1.0, smoothstep( 80.0, 100.0, vNear ) );'
 const fade = (a) => `${a} * ( 1.0 - smoothstep( ${SEEN[0].toFixed(1)}, ${SEEN[1].toFixed(1)}, vNear ) )`
@@ -586,12 +593,12 @@ function showPaths() {
 function makePaths(L) {
   if (L.paths) return
   const g = new Float32Array(L.graph)
-  // graph.bin (scripts/v16-graph.mjs): a header of counts, rooms (x, y, z, gx, gz, main), then main ways, other ways, sector bounds, slides and one-way ways as segments.
-  const [nr, nm, no, nb, ns, n1] = g, at = { o: 8 }, take = (n, w) => { const p = g.subarray(at.o, at.o + n * w); at.o += n * w; return p }
+  // graph.bin (scripts/v18-finish.mjs, crowded rooms drawn as one): a header of counts, rooms (x, y, z, gx, gz, main), then main ways, other ways, slides and one-way ways as segments.
+  const [nr, nm, no, , ns, n1] = g, at = { o: 8 }, take = (n, w) => { const p = g.subarray(at.o, at.o + n * w); at.o += n * w; return p }
   // A pack's solve covers a box past its sector, so with every sector loaded each pack draws only the rooms and segments on its own ground, or the neighbours' graphs overlap.
   const mine = (x, z) => !all || ownerAt(x, z) === L.index.sectors[0]
   const ours = (a, mid) => { const o = []; for (let i = 0; i < a.length; i += 6) if (mid ? mine((a[i] + a[i + 3]) / 2, (a[i + 2] + a[i + 5]) / 2) : mine(a[i], a[i + 2])) o.push(...a.subarray(i, i + 6)); return new Float32Array(o) }
-  const rooms = ours(take(nr, 6), false), mainWays = ours(take(nm, 6), true), otherWays = ours(take(no, 6), true), bounds = take(nb, 6), slides = ours(take(ns, 6), true), oneWays = ours(take(n1, 6), true)
+  const rooms = ours(take(nr, 6), false), mainWays = ours(take(nm, 6), true), otherWays = ours(take(no, 6), true), slides = ours(take(ns, 6), true), oneWays = ours(take(n1, 6), true)
   const paths = L.paths = new THREE.Group()
   const blue = 0x1560ff, purple = 0x9b40ff, amber = 0xffb000
   // Room nodes: blue where the start reaches and comes back (walk.js home), the rest purple, mostly islands reached from their own landing.
@@ -611,10 +618,16 @@ function makePaths(L) {
   if (otherWays.length) paths.add(...pathLines(otherWays, purple))
   if (oneWays.length) paths.add(...pathLines(oneWays, amber))
   if (slides.length) paths.add(...pathLines(slides, 0xff7a00))
-  // A sector boundary: a curtain from under the ground to 14 m over it.
-  const pos = new Float32Array(nb * 18)
-  for (let i = 0; i < nb; i++) { const b = bounds.subarray(i * 6, i * 6 + 6), [x0, y0, z0, x1, y1, z1] = b; pos.set([x0, y0 - 3, z0, x1, y1 - 3, z1, x1, y1 + 14, z1, x0, y0 - 3, z0, x1, y1 + 14, z1, x0, y0 + 14, z0], i * 18) }
-  const curtain = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)), new THREE.MeshBasicMaterial({ color: 0xff3fb4, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }))
+  // A sector boundary, along the 8 m squares the packs are drawn by: a curtain from under the ground to 14 m over it, each drawn once, by the lower-numbered sector of the two (a lone pack draws all of its own).
+  const pos = [], me = L.index.sectors[0], c = cellSize, n = (2 * HALF) / c, wall = (x0, z0, x1, z1) => {
+    const [y0, y1] = [[x0, z0], [x1, z1]].map(([x, z]) => { const g = groundIn(L.rock, x, 900, z); return Number.isNaN(g) ? 0 : Math.max(g, 0) })
+    pos.push(x0, y0 - 3, z0, x1, y1 - 3, z1, x1, y1 + 14, z1, x0, y0 - 3, z0, x1, y1 + 14, z1, x0, y0 + 14, z0)
+  }
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const x = i * c - HALF, z = j * c - HALF, s = ownerAt(x + c / 2, z + c / 2)
+    for (const [t, edge] of [[ownerAt(x + 1.5 * c, z + c / 2), [x + c, z, x + c, z + c]], [ownerAt(x + c / 2, z + 1.5 * c), [x, z + c, x + c, z + c]]]) if (s !== t && s !== 255 && t !== 255 && (all ? Math.min(s, t) === me : s === me || t === me)) wall(...edge)
+  }
+  const curtain = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)), new THREE.MeshBasicMaterial({ color: 0xd030ff, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }))
   curtain.frustumCulled = false
   paths.add(curtain)
   L.group.add(paths)
@@ -647,6 +660,15 @@ const deep = new THREE.Mesh(sea.geometry, new THREE.ShaderMaterial({
 }))
 scene.add(sea, deep)
 
+/** A tile's ground in world metres, decoded on first use. */
+function faces(t) {
+  if (!t.xyz) {
+    const raw = new Uint16Array(t.land, t.at, t.nv * 4), w = t.s * 1.25, h = t.y1 - t.y0, v = new Float32Array(t.nv * 3)
+    for (let i = 0; i < t.nv; i++) { v[i * 3] = t.x - t.s / 8 + (raw[i * 4] / 65535) * w; v[i * 3 + 1] = t.y0 + (raw[i * 4 + 1] / 65535) * h; v[i * 3 + 2] = t.z - t.s / 8 + (raw[i * 4 + 2] / 65535) * w }
+    t.xyz = v; t.idx = new Uint16Array(t.land, t.at + t.nv * 20 + t.is[1] * 2, t.is[2] - t.is[1])
+  }
+  return t
+}
 // The ground under (x, z) at or below height y: the highest surface of the level-0 tile there (its triangles decoded once, on first use); NaN where there is none.
 function groundAt(x, y, z) {
   const own = all ? ownerAt(x, z) : -1
@@ -662,12 +684,7 @@ function groundIn(pack, x, y, z) {
   }
   const t = grid.cells.get(`${Math.floor((x - grid.ox) / grid.s)},${Math.floor((z - grid.oz) / grid.s)}`)
   if (!t) return NaN
-  if (!t.xyz) {
-    const raw = new Uint16Array(pack.land, t.at, t.nv * 4), w = t.s * 1.25, h = t.y1 - t.y0, v = new Float32Array(t.nv * 3)
-    for (let i = 0; i < t.nv; i++) { v[i * 3] = t.x - t.s / 8 + (raw[i * 4] / 65535) * w; v[i * 3 + 1] = t.y0 + (raw[i * 4 + 1] / 65535) * h; v[i * 3 + 2] = t.z - t.s / 8 + (raw[i * 4 + 2] / 65535) * w }
-    t.xyz = v; t.idx = new Uint16Array(pack.land, t.at + t.nv * 20 + t.is[1] * 2, t.is[2] - t.is[1])
-  }
-  const v = t.xyz, ix = t.idx, EPS = -1e-4
+  const { xyz: v, idx: ix } = faces(t), EPS = -1e-4
   let best = NaN
   for (let i = 0; i < ix.length; i += 3) {
     const a = ix[i] * 3, b = ix[i + 1] * 3, c = ix[i + 2] * 3, ax = v[a], az = v[a + 2], bx = v[b], bz = v[b + 2], cx = v[c], cz = v[c + 2]
@@ -684,12 +701,12 @@ function groundIn(pack, x, y, z) {
 
 // Which sector owns each 8 m of the island (255: none), as the packs beside each other need to know.
 const all = first === 'all'
-let ownerAt = null
+let ownerAt = null, cellSize = 0
 async function loadOwners() {
   const r = await fetch('/world-v18/sectors.bin')
   if (!r.ok) throw new Error(`no sectors.bin in public/world-v18. Any bake writes it: ${BAKE} 0 --name s0`)
   const at = new Uint8Array(await r.arrayBuffer()), n = Math.sqrt(at.length), t = new THREE.DataTexture(at, n, n, THREE.RedFormat)
-  t.unpackAlignment = 1; t.needsUpdate = true; owners.uOwners.value = t
+  t.unpackAlignment = 1; t.needsUpdate = true; sectorMap.uOwners.value = t; cellSize = (2 * HALF) / n
   const cell = (v) => Math.max(0, Math.min(n - 1, Math.floor(((v + HALF) / (2 * HALF)) * n)))
   ownerAt = (x, z) => at[cell(z) * n + cell(x)]
   // The sectors by how near each comes to the camera.
@@ -699,7 +716,7 @@ async function loadOwners() {
 }
 let pack, loading = all
 try {
-  const order = all ? await loadOwners() : []
+  const order = await loadOwners()
   pack = await fetchPack(all ? `s${order[0]}` : first)
   loadPack(pack)
   // The other sectors follow one at a time, while the first is flown over.
@@ -710,6 +727,9 @@ if (q.get('paths') === '1') showPaths()
 if (q.get('tiles') === '1') showTiles()
 if (q.has('layer')) openLayer(q.get('layer'))
 
+// Flown among the tiles as they are drawn, each pack's as far as it is drawn.
+const flight = makeFlight({ tiles: function* () { for (const [t] of settled) yield t }, mesh: faces, owns: (t, x, z) => !all || [[0, 0], [OVER, 0], [-OVER, 0], [0, OVER], [0, -OVER]].some(([a, b]) => { const s = ownerAt(x + a, z + b); return s === 255 || s === t.pack.index.sectors[0] }) })
+
 // Camera: position and target from the URL (cam), or standing on the ground (eye), else a view of the start from the sea.
 const st = pack.index.start, STEP = 1, TALL = 1.7
 let yaw = 0, pitch = 0, walk = false, settle = false, feet = 0, fall = 0, tall = TALL, calm = 0
@@ -718,7 +738,7 @@ function setCam(c) {
   if (c.length !== 6 || !c.every(Number.isFinite)) throw new Error(`cam wants six numbers (x,y,z of the eye, then of what it looks at), got "${q.get('cam')}"`)
   camera.position.set(c[0], c[1], c[2])
   yaw = Math.atan2(c[3] - c[0], c[5] - c[2]); pitch = Math.atan2(c[4] - c[1], Math.hypot(c[3] - c[0], c[5] - c[2]))
-  walk = false; calm = 0; window.__shot = false; aim()
+  walk = false; calm = 0; window.__shot = false; flight.place(); aim()
 }
 // eye=x,z,heading,pitch,height: heading in degrees clockwise from north.
 function setEye(x, z, head = 0, tilt = 0, height = TALL) {
@@ -731,13 +751,11 @@ else setCam((q.get('cam') ?? `${st[0]},${st[1] + 70},${st[2] + 190},${st[0]},${s
 window.__cam = (...c) => setCam(c)
 window.__eye = setEye
 
-// Flying as in v2-v3 (src/player.js LOCOMOTION): speed runs from LOW m/s at 2 m above the ground to HIGH at 500 m, and the camera keeps CLEAR m off the ground.
-const keys = new Set(), canvas = renderer.domElement, LOW = 10, HIGH = 1000, CLEAR = 2, DOUBLE_TAP_MS = 320
+const keys = new Set(), canvas = renderer.domElement, DOUBLE_TAP_MS = 320
 let tap = 0
 // Walking starts on the ground under the camera.
 function toggleWalk() {
-  let g = groundAt(camera.position.x, camera.position.y, camera.position.z)
-  if (Number.isNaN(g)) g = groundAt(camera.position.x, 900, camera.position.z)
+  const g = groundAt(camera.position.x, camera.position.y, camera.position.z)
   walk = !walk && !Number.isNaN(g)
   feet = g; fall = 0; tall = TALL; tap = 0
 }
@@ -793,12 +811,8 @@ function frame(now) {
     }
     p.y = feet + tall
   } else if (f || s || u) {
-    // The ground is looked for from just over the camera, then from the sky (the camera is under an overhang or in the rock), else it is the sea.
-    const under = () => { let g = groundAt(p.x, p.y + CLEAR, p.z); if (Number.isNaN(g)) g = groundAt(p.x, 900, p.z); return Number.isNaN(g) ? 0 : Math.max(g, 0) }
-    const speed = (LOW + (HIGH - LOW) * Math.max(0, Math.min(1, (p.y - under() - 2) / 498))) * dt
-    p.x += (Math.sin(yaw) * Math.cos(pitch) * f - Math.cos(yaw) * s) * speed
-    p.z += (Math.cos(yaw) * Math.cos(pitch) * f + Math.sin(yaw) * s) * speed
-    p.y = Math.max(p.y + (Math.sin(pitch) * f + u) * speed, under() + CLEAR)
+    const step = flight.speed(p) * dt
+    flight.move(p, (Math.sin(yaw) * Math.cos(pitch) * f - Math.cos(yaw) * s) * step, (Math.sin(pitch) * f + u) * step, (Math.cos(yaw) * Math.cos(pitch) * f + Math.sin(yaw) * s) * step)
   }
   aim()
   const made = lod(dt)

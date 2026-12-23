@@ -2,7 +2,7 @@
 
 v18 is v17 (`23-terrain-v17.md`, locked 2026-12-22) with its swamps laid anew, many more links and one-way drops, and sector borders that meet. This doc holds only what differs; the pipeline, the pack, the mesh and the gates are as v17's doc tells them, with `v17` read as `v18` in every path. The rulings behind it are in `00-requirements.md`.
 
-Code: `src/v18/`, `scripts/v18-*.mjs`, `scripts/check-v18-{shape,walk}.mjs`, `v18.html`. Packs: `public/world-v18/`. Kept solves: `node_modules/.cache/v18/`.
+Code: `src/v18/`, `scripts/v18-*.mjs`, `scripts/check-v18-{shape,walk,ladders}.mjs`, `v18.html`. Packs: `public/world-v18/`. Kept solves: `node_modules/.cache/v18/`.
 
 ## Swamp
 
@@ -21,6 +21,24 @@ Everything reads the island's own coordinates, so two sectors that share a swamp
 `src/v18/links.js`. Fallen trees and boardwalks alone cross swamp water (`crossWater`), from dry ground to dry ground; there are no fords. Elsewhere `shortcuts` looks at every place where near ground is far by path and builds the one that saves the most walk for its cost, over again. A bridge must save 8 times its span, or 12 times when it is over 50 m, and never less than 150 m. A tunnel must save 150 m and its own length, and is refused where its bore would break through a floor over it or out into the open between its mouths (`holds`); a ladder, 10 m tall at most, 150 m and 15 m more for each metre over 4.5. A swamp's logs and boardwalks must save 100 m (`SAVES`). A shorter link comes before a longer one: a bridge gives way to any link at most 0.6 of its length that saves 0.7 of its walk or more (`INSTEAD`), and the high places feet cannot reach get the shortest link there is, a metre of ladder counting as two of bridge (`climbs`).
 
 A log lies with its middle over the water. A boardwalk turns to alternate sides at each joint, and one of three or more segments arches, from nearly flat to a steep hump, no segment steeper than 0.46 m a metre (`ARCH` in `src/v18/view.js`). A bridge over a gap spans up to 70 m, sets out square to its wall or up to 40 degrees aside, whichever lands best, and may climb 0.3 m a metre from end to end; past 0.14 it counts against the bridge, and only a rope bridge does it (`TILT`, `FAN` in `src/v18/links.js`).
+
+## Ladders
+
+The solve plans a ladder as a line between two standing places, and the cliff between them is roughened later. So the last step of a bake, `scripts/v18-finish.mjs`, leans each one against the finished triangles (`lean` in `src/v18/ladders.js`). It tries turns, shifts to the side and leans of 4 to 46 degrees until the rails touch the upper lip, their tops stand 1 m over the ground just behind it, the feet rest on the lower ground, and nothing is deeper than 3 cm in rock. The pack keeps the result as `feet` and `tops`; the viewer draws no ladder without them. `scripts/check-v18-ladders.mjs` measures the same rules by its own method, and all 458 pass.
+
+The finishing step reads only a finished pack, so `node scripts/v18-finish.mjs <pack>` can be run again on its own, with no baking.
+
+## The path overlay
+
+The graph the gates walk has many rooms a few metres across, and drawn whole it looks like two graphs laid over each other. The finishing step writes a thinned one for the viewer (`thin` in `src/v18/overlay.js`, `graph.bin`): the largest room takes in those within 9 m by path, and one shortest way is kept between each two that remain. Every bridge, ladder, drop and slide stays. `walk.json` keeps the full graph. Show paths also draws the sector borders as magenta curtains.
+
+## Flying in the viewer
+
+`src/world/fly.js`, shared with v17's viewer. The camera is a ball of 1 m that slides along any ground it meets, and flies at 10 m/s within 2 m of the nearest ground in any direction, up to 1000 m/s at 500 m. Put inside solid rock, it may fly out. The game's own flight (`src/player.js`) follows the same two rules. `scripts/check-fly.mjs` checks it.
+
+## Rock and sand
+
+The nearest rock texture repeats over twice v17's length (`BOULDER` in `src/v18/view.js`), and beaches wear the desert's sand.
 
 ## One-way drops
 
@@ -45,6 +63,6 @@ A place that names no slide, or no steep ground, throws: weed the list whenever 
 
 ## Sector borders
 
-Two packs lay the same ground along a border, but each meshes, mends and reduces its own copy of the rock on it, and the mends differ. So a sector is drawn onto the finished skin of every neighbour of a lower number (`src/v18/zip.js`, called through `scripts/v18-border.mjs` after the mesh is made). Faces near the border are split to 0.8 m; points within 1.5 m of it lie on the neighbour's skin, and those out to 6 m ease back to their own. Points move together, or cliffs crumple while both gates still pass. A wall that comes out straight is cracked again. Moving ground by a metre can also close a way out or leave a trap, so the drawn mesh is held to the mender's own checks, jittered as a pack rounds it. A place at fault keeps its own shape within 2 m, and 2 m more each time the mesh is drawn again; after seven drawings the bake fails.
+Two packs lay the same ground along a border, but each meshes, mends and reduces its own copy of the rock on it, and the mends differ. So a sector is drawn onto the finished skin of every neighbour of a lower number (`src/v18/zip.js`, called through `scripts/v18-border.mjs` after the mesh is made). Faces near the border are split to 0.8 m; points within 1.5 m of it lie on the neighbour's skin, and those out to 6 m ease back to their own. The split faces are then thinned again, to 4 cm of that shape where the two skins lie on each other and 15 cm past it: at 4 cm throughout, sector 9 came out over the triangle budget. Points move together, or cliffs crumple while both gates still pass. A wall that comes out straight is cracked again. Moving ground by a metre can also close a way out or leave a trap, so the drawn mesh is held to the mender's own checks, jittered as a pack rounds it. A place at fault keeps its own shape within 2 m, and 2 m more each time the mesh is drawn again; after seven drawings the bake fails.
 
 Each sector leaves its skin in `node_modules/.cache/v18/s<N>-skin.bin`, so sectors are packed in order, 0 to 9; one whose lower neighbour has no skin newer than its mesh says so and is not drawn onto it. Bakes on Modal run at once and see no skins: pack them again here afterwards, from the kept mesh. When a sector is packed again, so must those of a higher number that border it be. Each drawing takes about a minute and a half, and sector 3 took three. Coarser levels are still reduced per pack, so far walls may differ by up to their level's error.

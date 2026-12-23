@@ -127,6 +127,7 @@ for (let k = 0; k < G.n; k++) maps.light[k * 3 + 2] = maps.light[k * 3 + 1]
 for (const m of ['floor', 'light']) webp(`${dir}/${m}`, G.w, G.h, maps[m], m === 'floor' ? 88 : 80)
 const r1 = (v) => +v.toFixed(2), built = J.links.map((l) => ({ kind: l.kind, ax: r1(l.ax), ay: r1(l.ay), az: r1(l.az), bx: r1(l.bx), by: r1(l.by), bz: r1(l.bz), w: l.w, sag: l.sag, low: l.low, water: l.water }))
 writeFileSync(`${dir}/index.json`, JSON.stringify({ seed, sectors, sun: SUN, start: [s.x, s.y, s.z].map(r1), map: { x0: D.x0, z0: D.z0, w: G.w, h: G.h, res: RES }, levels: LEVELS, tiles: tiles.map((t) => t.head), far: backs.map((t) => t.head), water: sheets.length ? [{ at: 0, n: sheets.length }] : [], built, stats: J.line }))
+;(await import('./v18-finish.mjs')).finish(dir.split('/').pop()) // its ladders and the drawn map of paths, off the finished ground
 lap(`packed ${dir}: ${(at / 1e6).toFixed(1)} MB of tiles, ${trees.length / 5} trees and boulders`)
 
 function webp(file, w, h, rgb, quality) {

@@ -4,7 +4,7 @@ const FULL = 1.5, FADE = 6 // within FULL metres of the border a point lies on t
 const SEEN = 3, C = 2 // how far (m) a skin is looked for, and the cube it is kept by
 const ALIKE = 0.3 // the least cosine between a point's normal and a face it may be drawn onto
 const FINE = 0.8 // the longest edge (m) a face by the border keeps, as a large one cannot follow the neighbour's skin
-const THIN = 0.04 // how far (m) the faces split for it may leave that skin again, to be fewer
+const THIN = [0.15, 0.04] // how far (m) the faces split for it may leave their shape again, to be fewer: past FULL, and within it, where the two skins lie on each other
 const DRAWS = 6, EVEN = 12 // rounds of drawing, and how often a point's move is evened out with its neighbours' in the first; none in the last
 const TURN = 0.2 // the least cosine between a face as made and as drawn
 const STEP = 0.2 // how much more of its move a point may make than one beside it that is held back
@@ -24,6 +24,7 @@ function closest(p, [a, b, c]) {
 }
 /** A triangle's normal, and its area last. */
 const normal = (q) => { const u = sub(q[1], q[0]), v = sub(q[2], q[0]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n); return [n[0] / (l || 1), n[1] / (l || 1), n[2] / (l || 1), l / 2] }
+const at = (P, v) => `${P[v * 3]},${P[v * 3 + 1]},${P[v * 3 + 2]}`
 const corners = (P, I, i) => [0, 1, 2].map((c) => [0, 1, 2].map((d) => P[I[i + c] * 3 + d]))
 
 /** The mesh with every edge over FINE split in half, round after round, in the faces near(x, z) holds for; faces beside them are split along, so that none opens. */
@@ -52,7 +53,7 @@ function refine(mesh, near) {
 /** meshes: { pos, idx } each, which are given finer faces by the border and have their points moved; s: their sector; others: [[t, mesh]] the finished finest meshes of the neighbours it gives way to; spare: [x, z, r] places within r metres of which nothing is moved, and all of it again 4 m past that. Returns { moved, far: the farthest (m), held: the points kept back as a face would turn over }. */
 export function zip(meshes, s, others, world, spare = []) {
   const free = (x, z) => spare.reduce((m, [a, b, r]) => Math.min(m, Math.max(0, (Math.hypot(x - a, z - b) - r) / 4)), 1)
-  const drawn = meshes.map(() => new Set())
+  const drawn = meshes.map(() => new Set()), laid = meshes.map(() => new Set()) // the points within FADE of a border, and within FULL
   const memo = new Map(), sec = (i, j) => { const k = i * 100003 + j; let v = memo.get(k); if (v === undefined) memo.set(k, v = world.sectorAt(i / 2, j / 2)); return v }, tally = { moved: 0, far: 0, held: 0 }
   for (const [t, skin] of others) {
     const near = new Map(), by = (x, z) => { const i = Math.floor(x / 8), j = Math.floor(z / 8), k = i * 100003 + j; let v = near.get(k); if (v === undefined) { const on = new Set(); for (let q = -2; q <= 3; q++) for (let p = -2; p <= 3; p++) on.add(sec((i + p) * 16, (j + q) * 16)); near.set(k, v = on.has(s) && on.has(t)) } return v }
@@ -73,9 +74,9 @@ export function zip(meshes, s, others, world, spare = []) {
     }
     for (const [m, mesh] of meshes.entries()) {
       refine(mesh, (x, z) => by(x, z) && edge(x, z) < FADE)
-      const { pos: P, idx: I } = mesh, was = P.slice(), share = new Map(), to = new Map(), beside = new Map()
+      const { pos: P, idx: I } = mesh, was = P.slice(), share = new Map(), to = new Map(), beside = new Map(), full = new Set()
       const lay = () => { const turn = new Float32Array(P.length); for (let i = 0; i < I.length; i += 3) if (share.has(I[i]) || share.has(I[i + 1]) || share.has(I[i + 2])) { const n = normal(corners(P, I, i)); for (let c = 0; c < 3; c++) for (let d = 0; d < 3; d++) turn[I[i + c] * 3 + d] += n[d] * n[3] } return turn }
-      for (let v = 0; v * 3 < P.length; v++) if (by(was[v * 3], was[v * 3 + 2])) { const d = edge(was[v * 3], was[v * 3 + 2]); if (d < FADE) { share.set(v, (d <= FULL ? 1 : (FADE - d) / (FADE - FULL)) * free(was[v * 3], was[v * 3 + 2])); to.set(v, [0, 0, 0]); beside.set(v, new Set()) } }
+      for (let v = 0; v * 3 < P.length; v++) if (by(was[v * 3], was[v * 3 + 2])) { const d = edge(was[v * 3], was[v * 3 + 2]); if (d < FADE) { if (d <= FULL) full.add(v); share.set(v, (d <= FULL ? 1 : (FADE - d) / (FADE - FULL)) * free(was[v * 3], was[v * 3 + 2])); to.set(v, [0, 0, 0]); beside.set(v, new Set()) } }
       for (let i = 0; i < I.length; i++) { const v = I[i], u = I[i % 3 === 2 ? i - 2 : i + 1]; if (beside.has(v) && beside.has(u)) { beside.get(v).add(u); beside.get(u).add(v) } }
       const put = (v, w = share.get(v)) => { const m = to.get(v); for (let d = 0; d < 3; d++) P[v * 3 + d] = was[v * 3 + d] + w * m[d] }
       // Each point goes toward the skin with those beside it: left to itself, one would land on another fold than the next, and the wall would crumple.
@@ -104,10 +105,14 @@ export function zip(meshes, s, others, world, spare = []) {
         for (const v of back) put(v)
       }
       for (const [v, m] of to) tally.far = Math.max(tally.far, share.get(v) * Math.hypot(...m))
-      for (const v of to.keys()) drawn[m].add(v)
+      for (const v of to.keys()) (full.has(v) ? laid : drawn)[m].add(v)
       tally.moved += to.size; tally.held += back.size
     }
   }
-  for (const [m, mesh] of meshes.entries()) if (drawn[m].size) Object.assign(mesh, decimate(mesh, THIN, false, Uint8Array.from({ length: mesh.pos.length / 3 }, (_, v) => (drawn[m].has(v) ? 0 : 1))))
+  for (const [m, mesh] of meshes.entries()) {
+    // Simplifying numbers the points anew but moves none, so each is known by its place.
+    const by = (set) => new Set([...set].map((v) => at(mesh.pos, v))), strip = by(laid[m]), rest = by([...drawn[m]].filter((v) => !laid[m].has(v)))
+    for (const [i, on] of [rest, strip].entries()) if (on.size) Object.assign(mesh, decimate(mesh, THIN[i], false, Uint8Array.from({ length: mesh.pos.length / 3 }, (_, v) => (on.has(at(mesh.pos, v)) ? 0 : 1))))
+  }
   return tally
 }

@@ -1,5 +1,6 @@
 // The marionette far creature (design/pocket/wildlife/far-creatures.md): every species is rows of a table read by ONE InstancedMesh of loose quads.
 import * as THREE from 'three'
+import { FADE_FRAGMENT, IGN_GLSL } from '/src/material.js'
 
 export const QUADS = 32 // in the shared mesh; a species' unused ones collapse
 const COLS = 8
@@ -378,7 +379,8 @@ const VERT = /* glsl */ `
   uniform highp sampler2D uPose;
   uniform highp sampler2D uTable;
   attribute vec4 aInstA;
-  attribute vec2 aKind; // the table's block of rows, and the first picture of the look it wears
+  attribute vec3 aKind; // the table's block of rows, the first picture of the look it wears, and its dissolve
+  flat varying float vPropFade;
   varying vec2 vMUv;
   flat varying float vMLayer;
   flat varying vec3 vMUp;
@@ -399,6 +401,7 @@ const VERT = /* glsl */ `
 const BODY = /* glsl */ `
   vec3 mFront = vec3( 0.0 );
   vec3 mP = vec3( 0.0 );
+  vPropFade = aKind.z;
   vMUv = vec2( 0.0 ); vMLayer = 0.0; vMUp = vec3( 0.0 ); vMOut = vec3( 0.0 );
   vec4 m0 = mRow( 0 ), m1 = mRow( 1 ), m2 = mRow( 2 ), m7 = mRow( 7 );
   vec2 c = position.xy; // 0..1 across and along
@@ -458,6 +461,9 @@ const BODY = /* glsl */ `
   }
 `
 
+/** Dither a material by its flat varying `vPropFade`, 1 for solid. Below 1 its size is the share of pixels kept; f and f - 1 keep opposite pixels, so the two halves of a swap cover each once (FADE_FRAGMENT, src/material.js). */
+export const dissolves = (fragmentShader) => fragmentShader.replace('#include <common>', `#include <common>\nflat varying float vPropFade;\n${IGN_GLSL}`).replace('#include <alphatest_fragment>', `#include <alphatest_fragment>\n${FADE_FRAGMENT}`)
+
 /** Upload only the first `n` instances of an attribute. */
 export function sendFirst(attribute, n) {
   attribute.clearUpdateRanges()
@@ -483,7 +489,7 @@ export class Marionettes {
     g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3))
     g.setIndex(ix)
     this.a = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4).setUsage(THREE.DynamicDrawUsage)
-    this.k = new THREE.InstancedBufferAttribute(new Float32Array(max * 2), 2).setUsage(THREE.DynamicDrawUsage)
+    this.k = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3).setUsage(THREE.DynamicDrawUsage)
     g.setAttribute('aInstA', this.a)
     g.setAttribute('aKind', this.k)
     const material = new THREE.MeshLambertMaterial({ alphaTest: 0.42, side: THREE.DoubleSide })
@@ -492,7 +498,7 @@ export class Marionettes {
       Object.assign(s.uniforms, { uPose: { value: pose }, uTable: { value: T }, uPics: { value: pics }, uBumps: { value: bumps } })
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERT}`).replace('#include <skinbase_vertex>', BODY).replace('#include <skinning_vertex>', 'transformed = mP;')
         .replace('#include <project_vertex>', '#include <project_vertex>\nvec4 mF = projectionMatrix * modelViewMatrix * instanceMatrix * vec4( mFront, 1.0 );\ngl_Position.z = mF.z / mF.w * gl_Position.w;')
-      s.fragmentShader = s.fragmentShader
+      s.fragmentShader = dissolves(s.fragmentShader)
         .replace('#include <common>', '#include <common>\nuniform highp sampler2DArray uPics;\nuniform mediump sampler2DArray uBumps;\nvarying vec2 vMUv;\nflat varying float vMLayer;\nflat varying vec3 vMUp;\nflat varying vec3 vMOut;')
         .replace('#include <map_fragment>', 'diffuseColor *= texture( uPics, vec3( vMUv, vMLayer ) );')
         .replace('#include <normal_fragment_begin>', 'vec3 mB = texture( uBumps, vec3( vMUv, vMLayer ) ).xyz * 2.0 - 1.0;\nvec3 normal = normalize( cross( vMUp, vMOut ) * mB.x + vMUp * mB.y + vMOut * mB.z );\nvec3 nonPerturbedNormal = normal;')
@@ -503,12 +509,12 @@ export class Marionettes {
     this.n = 0
   }
   begin() { this.n = 0 }
-  put(kind, matrix, clip, look = 0) {
+  put(kind, matrix, clip, look = 0, fade = 1) {
     const i = this.n++
     if (i >= this.mesh.instanceMatrix.count) throw new Error('marionette pool is full')
     this.mesh.setMatrixAt(i, matrix)
     this.a.setXYZW(i, clip.start, clip.frames, clip.at, clip.joints)
-    this.k.setXY(i, kind, look * this.kinds[kind].block)
+    this.k.setXYZ(i, kind, look * this.kinds[kind].block, fade)
   }
   end() {
     this.mesh.count = this.n

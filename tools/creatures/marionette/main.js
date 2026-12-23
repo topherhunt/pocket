@@ -1,7 +1,7 @@
 // The marionette trial page. URL: ?mode=grid|people|outfits|meadow &px= &turn= (degrees, or 'auto') &up= &clip= &quest=0|1 &one=<id> &far=mesh|puppet|card|angled &all=0|1 &t= (seconds, frozen) &tile=
 import * as THREE from 'three'
 import { QUADS } from './marionette.js'
-import { CREATURE_IDS, IDS, NAMES, PEOPLE_IDS, createMeadow, createStage, swapM } from './stage.js'
+import { CREATURE_IDS, IDS, NAMES, PEOPLE_IDS, createMeadow, createStage } from './stage.js'
 
 const Q = new URLSearchParams(location.search)
 const FAR = { mesh: 'Real mesh', puppet: 'Marionette', card: 'Still card', angled: 'Still card, 8 angles' }
@@ -165,7 +165,7 @@ function drawMeadow(t, dt) {
   eye.x += Math.sin(eye.yaw) * f + Math.cos(eye.yaw) * g
   eye.z += -Math.cos(eye.yaw) * f + Math.sin(eye.yaw) * g
   begin()
-  const { near, far } = meadow(t, eye, S.far, S.all)
+  const { near, far, fading } = meadow(t, eye, S.far, S.all, dt)
   end()
   const vfov = 60, n = S.quest ? Math.round(vfov * PX_DEG) : H
   cam.fov = vfov
@@ -185,7 +185,7 @@ function drawMeadow(t, dt) {
   renderer.setViewport(0, 0, W, H)
   renderer.render(blitScene, blitCam)
   const farDraws = S.far === 'mesh' ? `up to ${IDS.length}` : far ? 1 : 0
-  info.textContent = `${near} near as meshes, ${far} far as ${FAR[S.far].toLowerCase()}\nfar beings: ${farDraws} draw${farDraws === 1 ? '' : 's'}\nwhole scene: ${calls} draws, ${(tris / 1000).toFixed(0)}k triangles`
+  info.textContent = `${near} near as meshes, ${far} far as ${FAR[S.far].toLowerCase()}, ${fading} dissolving\nfar beings: ${farDraws} draw${farDraws === 1 ? '' : 's'}\nwhole scene: ${calls} draws, ${(tris / 1000).toFixed(0)}k triangles`
 }
 const keys = {}
 addEventListener('keydown', (e) => { keys[e.key.toLowerCase()] = true; if (S.mode === 'meadow' && FARS[+e.key - 1]) { S.far = FARS[+e.key - 1]; controls() } })
@@ -249,7 +249,7 @@ function light(how, n, px, up, mode = 'grid') {
   const line = (name, v) => name.padEnd(20) + v.map((x) => String(Math.round(x)).padStart(9)).join('')
   return [line(how, []) + Object.keys(SUNS).map((s) => s.padStart(9)).join(''), ...ids.map((id, i) => line(id, table.map((t) => t[i]))), line('all', table.map((t) => t.reduce((a, b) => a + b, 0) / ids.length))].join('\n')
 }
-window.__trial = { score, light, puppets, S, controls, layout, eye }
+window.__trial = { score, light, renderer, stage, puppets, S, controls, layout, eye }
 console.log(`marionettes: ${puppets.pictures} pictures, quads ${IDS.map((id, i) => `${id} ${puppets.kinds[i].rows.length}`).join(', ')}`)
 let last = performance.now(), frames = 0
 renderer.setAnimationLoop(() => {

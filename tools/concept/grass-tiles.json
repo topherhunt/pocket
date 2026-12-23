@@ -1,0 +1,11 @@
+{
+  "style": "Seamless tileable game ground texture seen straight down from directly above, filling the whole frame edge to edge with an even density of detail and even brightness from corner to corner, no single focal point, no vignette, no horizon, no perspective, no bare patches, no large features that would show when the picture repeats. Flat even overcast light with no directional shadows, stylized and hand-painted like the ground of a storybook fantasy game, clean readable shapes, sharp focus everywhere. No text, no border, no objects other than the surface itself.",
+  "aspect": "1:1",
+  "model": "black-forest-labs/flux-3-1-image",
+  "images": [
+    {"id": "forest-1", "prompt": "Short dense woodland grass: small overlapping tufts of soft pointed blades fanning in every direction, fresh mid green with slightly lighter tips and slightly deeper green between the tufts. Low contrast."},
+    {"id": "forest-2", "prompt": "Mossy forest lawn: fine short grass mixed evenly with cushions of soft moss, tiny clover leaves and a very sparse scatter of tiny pale flower specks, cool gentle greens. Low contrast."},
+    {"id": "jungle-1", "prompt": "Lush jungle ground cover: broad short grass blades and small rounded tropical leaves layered closely over one another, rich warm saturated green with yellow-green edges and deep green gaps, evenly spread. Medium-low contrast."},
+    {"id": "jungle-2", "prompt": "Thick tropical turf: chunky curved grass blades in interlocking swirling clumps, vivid emerald and lime greens, with a few tiny curled fern fronds scattered evenly among them. Medium-low contrast."}
+  ]
+}

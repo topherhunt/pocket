@@ -4,7 +4,6 @@
 require_host
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 ( cd "${REPO_ROOT}" && node scripts/bake-v3.mjs ) || { echo >&2 "ERROR: v3 island bake failed; not deploying"; exit 1; }
-( cd "${REPO_ROOT}" && node scripts/ensure-bake.mjs ) || { echo >&2 "ERROR: v5 world bake failed; not deploying"; exit 1; }
 ( cd "${REPO_ROOT}" && npm run build ) || { echo >&2 "ERROR: build failed; not deploying"; exit 1; }
 ( cd "${REPO_ROOT}" && node scripts/bake-cards.mjs ) || { echo >&2 "ERROR: card bake failed; not deploying"; exit 1; }
 ( cd "${REPO_ROOT}" && printf '{"commit":"%s","dirtyFiles":%s}\n' "$(git rev-parse --short HEAD)" "$(git status --porcelain | wc -l | tr -d ' ')" > dist/build.json )

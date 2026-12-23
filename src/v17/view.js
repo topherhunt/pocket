@@ -1,4 +1,4 @@
-// Viewer for the v17 pack (scripts/v17-bake.mjs, design/pocket/23-terrain-v17.md): the baked quadtree of tiles is drawn as it is, and only the ground right by the viewer is made finer (refine.js). URL: ?w=<pack name, default s0; all for the ten sectors at once>&cam=x,y,z,tx,ty,tz or &eye=x,z,heading,pitch,height, &fov=55&hud=0&trees=0&paths=1&tiles=1&fine=1&near=30&canyon=bands,sandstone. Click to capture the mouse (Esc frees it); WASD flies, space up, shift down, faster the higher above the ground; double-tap space (or G) to walk, space to take off again; the address bar follows the camera.
+// Viewer for the v17 pack (scripts/v17-bake.mjs, design/pocket/23-terrain-v17.md): the baked quadtree of tiles is drawn as it is, and only the ground right by the viewer is made finer (refine.js). URL: ?w=<pack name, default s0; all for the ten sectors at once>&cam=x,y,z,tx,ty,tz or &eye=x,z,heading,pitch,height, &fov=55&hud=0&trees=0&paths=1&tiles=1&fine=1&near=30&canyon=bands,sandstone. Click to capture the mouse (Esc frees it); WASD flies, space up, shift down, faster the further from the nearest ground (src/world/fly.js), sliding along any it meets; double-tap space (or G) to walk, space to take off again; the address bar follows the camera.
 import THREE from '../three-instance.js'
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'
@@ -7,6 +7,7 @@ import { makePick, OVER } from './pick.js'
 import { refine } from './refine.js'
 import { REACH } from './edges.js'
 import { HALF } from '../v16/world.js'
+import { makeFlight } from '../world/fly.js'
 import { loadGroundArray } from '../game/world/terrain.js'
 import { LAYER, LAYERS as TILES, layerMetres } from '../world/ground-layers.js'
 
@@ -646,6 +647,15 @@ const deep = new THREE.Mesh(sea.geometry, new THREE.ShaderMaterial({
 }))
 scene.add(sea, deep)
 
+/** A tile's ground in world metres, decoded on first use. */
+function faces(t) {
+  if (!t.xyz) {
+    const raw = new Uint16Array(t.land, t.at, t.nv * 4), w = t.s * 1.25, h = t.y1 - t.y0, v = new Float32Array(t.nv * 3)
+    for (let i = 0; i < t.nv; i++) { v[i * 3] = t.x - t.s / 8 + (raw[i * 4] / 65535) * w; v[i * 3 + 1] = t.y0 + (raw[i * 4 + 1] / 65535) * h; v[i * 3 + 2] = t.z - t.s / 8 + (raw[i * 4 + 2] / 65535) * w }
+    t.xyz = v; t.idx = new Uint16Array(t.land, t.at + t.nv * 20 + t.is[1] * 2, t.is[2] - t.is[1])
+  }
+  return t
+}
 // The ground under (x, z) at or below height y: the highest surface of the level-0 tile there (its triangles decoded once, on first use); NaN where there is none.
 function groundAt(x, y, z) {
   const own = all ? ownerAt(x, z) : -1
@@ -661,12 +671,7 @@ function groundIn(pack, x, y, z) {
   }
   const t = grid.cells.get(`${Math.floor((x - grid.ox) / grid.s)},${Math.floor((z - grid.oz) / grid.s)}`)
   if (!t) return NaN
-  if (!t.xyz) {
-    const raw = new Uint16Array(pack.land, t.at, t.nv * 4), w = t.s * 1.25, h = t.y1 - t.y0, v = new Float32Array(t.nv * 3)
-    for (let i = 0; i < t.nv; i++) { v[i * 3] = t.x - t.s / 8 + (raw[i * 4] / 65535) * w; v[i * 3 + 1] = t.y0 + (raw[i * 4 + 1] / 65535) * h; v[i * 3 + 2] = t.z - t.s / 8 + (raw[i * 4 + 2] / 65535) * w }
-    t.xyz = v; t.idx = new Uint16Array(pack.land, t.at + t.nv * 20 + t.is[1] * 2, t.is[2] - t.is[1])
-  }
-  const v = t.xyz, ix = t.idx, EPS = -1e-4
+  const { xyz: v, idx: ix } = faces(t), EPS = -1e-4
   let best = NaN
   for (let i = 0; i < ix.length; i += 3) {
     const a = ix[i] * 3, b = ix[i + 1] * 3, c = ix[i + 2] * 3, ax = v[a], az = v[a + 2], bx = v[b], bz = v[b + 2], cx = v[c], cz = v[c + 2]
@@ -709,6 +714,9 @@ if (q.get('paths') === '1') showPaths()
 if (q.get('tiles') === '1') showTiles()
 if (q.has('layer')) openLayer(q.get('layer'))
 
+// Flown among the tiles as they are drawn, each pack's as far as it is drawn.
+const flight = makeFlight({ tiles: function* () { for (const [t] of settled) yield t }, mesh: faces, owns: (t, x, z) => !all || [[0, 0], [OVER, 0], [-OVER, 0], [0, OVER], [0, -OVER]].some(([a, b]) => { const s = ownerAt(x + a, z + b); return s === 255 || s === t.pack.index.sectors[0] }) })
+
 // Camera: position and target from the URL (cam), or standing on the ground (eye), else a view of the start from the sea.
 const st = pack.index.start, STEP = 1, TALL = 1.7
 let yaw = 0, pitch = 0, walk = false, settle = false, feet = 0, fall = 0, tall = TALL, calm = 0
@@ -717,7 +725,7 @@ function setCam(c) {
   if (c.length !== 6 || !c.every(Number.isFinite)) throw new Error(`cam wants six numbers (x,y,z of the eye, then of what it looks at), got "${q.get('cam')}"`)
   camera.position.set(c[0], c[1], c[2])
   yaw = Math.atan2(c[3] - c[0], c[5] - c[2]); pitch = Math.atan2(c[4] - c[1], Math.hypot(c[3] - c[0], c[5] - c[2]))
-  walk = false; calm = 0; window.__shot = false; aim()
+  walk = false; calm = 0; window.__shot = false; flight.place(); aim()
 }
 // eye=x,z,heading,pitch,height: heading in degrees clockwise from north.
 function setEye(x, z, head = 0, tilt = 0, height = TALL) {
@@ -730,13 +738,11 @@ else setCam((q.get('cam') ?? `${st[0]},${st[1] + 70},${st[2] + 190},${st[0]},${s
 window.__cam = (...c) => setCam(c)
 window.__eye = setEye
 
-// Flying as in v2-v3 (src/player.js LOCOMOTION): speed runs from LOW m/s at 2 m above the ground to HIGH at 500 m, and the camera keeps CLEAR m off the ground.
-const keys = new Set(), canvas = renderer.domElement, LOW = 10, HIGH = 1000, CLEAR = 2, DOUBLE_TAP_MS = 320
+const keys = new Set(), canvas = renderer.domElement, DOUBLE_TAP_MS = 320
 let tap = 0
 // Walking starts on the ground under the camera.
 function toggleWalk() {
-  let g = groundAt(camera.position.x, camera.position.y, camera.position.z)
-  if (Number.isNaN(g)) g = groundAt(camera.position.x, 900, camera.position.z)
+  const g = groundAt(camera.position.x, camera.position.y, camera.position.z)
   walk = !walk && !Number.isNaN(g)
   feet = g; fall = 0; tall = TALL; tap = 0
 }
@@ -792,12 +798,8 @@ function frame(now) {
     }
     p.y = feet + tall
   } else if (f || s || u) {
-    // The ground is looked for from just over the camera, then from the sky (the camera is under an overhang or in the rock), else it is the sea.
-    const under = () => { let g = groundAt(p.x, p.y + CLEAR, p.z); if (Number.isNaN(g)) g = groundAt(p.x, 900, p.z); return Number.isNaN(g) ? 0 : Math.max(g, 0) }
-    const speed = (LOW + (HIGH - LOW) * Math.max(0, Math.min(1, (p.y - under() - 2) / 498))) * dt
-    p.x += (Math.sin(yaw) * Math.cos(pitch) * f - Math.cos(yaw) * s) * speed
-    p.z += (Math.cos(yaw) * Math.cos(pitch) * f + Math.sin(yaw) * s) * speed
-    p.y = Math.max(p.y + (Math.sin(pitch) * f + u) * speed, under() + CLEAR)
+    const step = flight.speed(p) * dt
+    flight.move(p, (Math.sin(yaw) * Math.cos(pitch) * f - Math.cos(yaw) * s) * step, (Math.sin(pitch) * f + u) * step, (Math.cos(yaw) * Math.cos(pitch) * f + Math.sin(yaw) * s) * step)
   }
   aim()
   const made = lod(dt)

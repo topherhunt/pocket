@@ -1,10 +1,28 @@
 # Far creatures that move
 
-**Every being that moves, creature or person of any people, is to be a marionette past its mesh, all the way out to where it vanishes, with no still card** (Topher, 2026-12-22). The trial has ten creatures and all nine people; its headset test is built and waits for its phase, and nothing is in the game. Today a creature is its own animated mesh up close and one still side-view card past that ([renderer.md](renderer.md) "Drawing"); a person is a mesh to 70 m and then nothing at all (`SHOW_M`, `src/game/world/people.js`), and is to be a mesh only to about 20 m, then a marionette (Topher, 2026-12-22). Topher's complaint: you are often in the wilds with creatures all round you, most of them cards, and a deer that glides over the ground with still legs, or never shows its face when it turns to you, breaks the sense that it is real. Objects and plants keep their cards, which are convincing.
+**Every being that moves, creature or person of any people, is to be a marionette past its mesh, all the way out to where it vanishes, with no still card** (Topher, 2026-12-22). The trial has ten creatures and all nine people; its headset test is built and waits for its phase, and nothing is in the game. Today a creature is its own animated mesh up close and one still side-view card past that ([renderer.md](renderer.md) "Drawing"); a person is a mesh to 70 m and then nothing at all (`SHOW_M`, `src/game/world/people.js`). Topher's complaint: you are often in the wilds with creatures all round you, most of them cards, and a deer that glides over the ground with still legs, or never shows its face when it turns to you, breaks the sense that it is real. Objects and plants keep their cards, which are convincing.
 
 ## Where it shows
 
-A 1.1 m creature (the roster's median) is a mesh to about 20 m and a card to about 79 m. By estimate it stands about 50 pixels tall on the Quest 2 at the swap and 13 where it vanishes, so moving legs matter most in the near half of that band.
+**The rule, for creatures and people alike** (Topher, 2026-12-23): a being is its mesh to 8 m + 12 x its size, at most 60 m, then a marionette to three times that distance, then nothing. Size is the longest dimension as drawn, with level growth and any other scale in it. The trial pages use it (`swapM`, `goneM` in `stage.js`); the game keeps its own distances until the marionettes go in. Pixel heights are estimates for the Quest 2:
+
+| Size | Swaps at | Vanishes at | Creature vanishes today |
+|---|---|---|---|
+| 0.3 m | 12 m, 22 px | 35 m, 7 px | 22 m |
+| 1.1 m, the roster's median | 21 m, 45 px | 64 m, 15 px | 79 m |
+| 1.8 m, a person | 30 m, 52 px | 89 m, 17 px | 130 m (a person, 70 m) |
+| 4.2 m, the largest at level 1 | 58 m, 62 px | 175 m, 21 px | 210 m |
+| 10.4 m, the largest at level 100 in an uncleared zone | 60 m, 149 px | 180 m, 50 px | 210 m |
+
+**Every change dithers over 0.35 s** (Topher, 2026-12-23), as in Aurora (`aurora-game/src/v2/render/puppet.js`): the timer starts when the line is crossed and runs whether or not anyone moves on. Mesh and marionette keep opposite pixels of one screen-space noise, so together they cover each pixel once; appearing and vanishing are one half alone. Turning back mid-way runs the same dissolve backwards. Coming nearer, a being changes at 0.9 of the distance, so one standing on a line does not flicker. Meshes mid-dissolve draw from a second pool, because a shader that discards is slower and settled meshes should not pay for it: one more draw per species while it lasts. In the game, a teleport should cut rather than dissolve, as Aurora's does.
+
+**Every creature drawn is a live one**, to where it vanishes. Most can snooze: play their clip and follow their path, deciding something only now and then. Until a trace shows it costs too much, choose the fuller field (Topher, 2026-12-23). Three things in the game stand in the way of that:
+
+- `WildWorld` (`src/pocket/wild-world.js`) steps every creature it holds every frame; nothing snoozes.
+- It holds groups to 170 m (`WILD.radius`), short of the 175 to 180 m where the largest vanish.
+- At most 160 creatures are drawn (`DRAW.max`), nearest first.
+
+The cull distance alone does not fill a field. Creatures of about 1 to 4 m vanish nearer than their cards do today, so how full the distance looks rests on the spawn density ([spawn.md](spawn.md) "Open questions").
 
 The card is a `heading` picture: a side view that turns toward the eye but never past 45 degrees. It does not vanish head-on; it shows a slanted side view instead, so a creature walking straight at you seems to walk past you.
 

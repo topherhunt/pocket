@@ -34,14 +34,14 @@ function pxPerDeg() {
   const w = renderer.xr.isPresenting ? eye.viewport.z : renderer.domElement.width
   return ((w / 2) * eye.projectionMatrix.elements[0] * Math.PI) / 180
 }
-const swapPx = () => ((2 * Math.atan(MEDIAN_M / 2 / swapM({ sizeM: MEDIAN_M })) * 180) / Math.PI) * pxPerDeg()
+const swapPx = () => ((2 * Math.atan(MEDIAN_M / 2 / swapM(MEDIAN_M)) * 180) / Math.PI) * pxPerDeg()
 
 // ---- what is drawn ---------------------------------------------------------------------------------
 
 /** The creatures or the peoples in pairs in an arc round the origin, each at `S.reach` times its own swap distance, mesh left and stand-in right. */
 function lineup(ids, t) {
   ids.forEach((id, k) => {
-    const body = bodies[id], d = swapM(body) * S.reach, gap = (body.sizeM * 0.8) / d
+    const body = bodies[id], d = swapM(body.sizeM) * S.reach, gap = (body.sizeM * 0.8) / d
     for (const side of [-1, 1]) {
       const a = (k - (ids.length - 1) / 2) * 0.22 + side * gap
       put(IDS.indexOf(id), side < 0 ? 'mesh' : FARS[S.far][0], Math.sin(a) * d, 0, -Math.cos(a) * d, t * 0.4, clipAt(body, CLIPS[S.clip], t))
@@ -54,7 +54,7 @@ function crowd(how, n, at, t) {
   for (let i = 0; i < n; i++) {
     const kind = i % IDS.length, body = bodies[IDS[kind]]
     const u = (i * 0.7549) % 1, v = (i * 0.5698) % 1
-    const d = swapM(body) * Math.sqrt(1 + 15 * u), a = at.yaw + (v - 0.5) * 1.3
+    const d = swapM(body.sizeM) * Math.sqrt(1 + 8 * u), a = at.yaw + (v - 0.5) * 1.3
     put(kind, how, at.x + Math.sin(a) * d, 0, at.z - Math.cos(a) * d, t * 0.4 + i, clipAt(body, 'move', t + i * 0.37), Math.floor(i / IDS.length) % looks[kind].length)
   }
 }
@@ -136,9 +136,10 @@ let last = performance.now(), clock = 0
 renderer.setAnimationLoop(() => {
   const now = performance.now(), ms = now - last
   last = now
-  clock += Math.min(0.1, ms / 1000)
   if (!renderer.xr.isPresenting) camera.position.set(0, EYE_M, 0)
-  controls(Math.min(0.1, ms / 1000))
+  const dt = Math.min(0.1, ms / 1000)
+  controls(dt)
+  clock += dt
   const step = battery?.step
   if (battery) hud.show(`HOLD STILL  ${battery.at + 1} of ${battery.steps.length}`, '#ffd48f')
   else if (note && now < note.until) hud.show(note.text, note.color)
@@ -147,7 +148,7 @@ renderer.setAnimationLoop(() => {
   begin()
   if (step) crowd(step.how, step.n, startAt, clock)
   else if (S.view !== 'meadow') lineup(S.view === 'people' ? PEOPLE_IDS : CREATURE_IDS, clock)
-  else meadow(clock, head(), FARS[S.far][0], S.all)
+  else meadow(clock, head(), FARS[S.far][0], S.all, dt)
   end()
   const t1 = performance.now()
   renderer.render(scene, camera)

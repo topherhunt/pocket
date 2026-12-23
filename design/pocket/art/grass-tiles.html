@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Pocket -- grass tiles</title>
+    <!-- Candidate ground grass (tools/concept/grass-tiles.json), cut to repeat by tools/quilt.mjs. Opens straight from disk. -->
+    <style>
+      body { margin: 0; background: #10141b; color: #dde7f3; font: 14px/1.45 system-ui, sans-serif; }
+      .bar { position: sticky; top: 0; padding: 10px 16px; background: #10141b; border-bottom: 1px solid #2c3a4c; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 14px; padding: 14px 16px; }
+      .tile { height: 560px; margin-top: 6px; border-radius: 4px; background-size: var(--size); }
+    </style>
+  </head>
+  <body style="--size: 256px">
+    <div class="bar"><label>Size of one repeat <input type="range" min="96" max="512" value="256" oninput="document.body.style.setProperty('--size', this.value + 'px')" /></label></div>
+    <div class="grid">
+      <div><b>Forest 1</b>: short woodland grass<div class="tile" style="background-image: url(grass-tiles/forest-1-tile.webp)"></div></div>
+      <div><b>Forest 2</b>: moss and clover<div class="tile" style="background-image: url(grass-tiles/forest-2-tile.webp)"></div></div>
+      <div><b>Jungle 1</b>: leafy plants over grass<div class="tile" style="background-image: url(grass-tiles/jungle-1-tile.webp)"></div></div>
+      <div><b>Jungle 2</b>: thick swirling tufts<div class="tile" style="background-image: url(grass-tiles/jungle-2-tile.webp)"></div></div>
+    </div>
+  </body>
+</html>

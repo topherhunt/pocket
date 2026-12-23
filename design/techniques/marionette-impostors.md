@@ -76,7 +76,7 @@ One row per (species, quad), 8 RGBA float texels wide:
 | 3 to 6 | up to four rectangles, `(along0, along1, across0, across1)` | |
 | 7 | first picture, bone length at rest, depth offset | body size (negative on a head, whose end and side pictures take turns) |
 
-An instance carries only its matrix, its species, the look it wears, and its clip: first texel, frame count, frame position, joint count.
+An instance carries only its matrix, its species, the look it wears, its share of a swap (step 6), and its clip: first texel, frame count, frame position, joint count.
 
 **Skins and outfits** need no new rows. Photograph each look with exactly the framing of the first, so that every look's pictures are one block in the same order, and add `look x block length` to the picture number. A look costs pictures, never a draw call.
 
@@ -133,6 +133,24 @@ The other modes are small changes to that:
   Normalize after sampling: the shortened average of a curved patch came out 10% dark. And shrink the colour pictures in linear light, since averaging sRGB bytes loses another 4%.
 - **Alpha test, not blending:** nothing to sort, and everything stays in one draw.
 
+## Step 6: the swap
+
+Dither between mesh and puppet over a set time (0.35 s here), rather than popping or fading by distance: a being that stops inside a distance band would stay half-dissolved. Give each instance a signed share: `f` for the mesh, `f - 1` for the puppet, 1 for solid. Both test the same screen-space noise from opposite ends, so each pixel comes from exactly one of them.
+
+```glsl
+if ( share < 1.0 ) {
+  float t = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
+  if ( share < 0.0 ) t = 1.0 - t;
+  if ( abs( share ) <= t ) discard;
+}
+```
+
+- **Appearing and vanishing** are one half with no partner.
+- **Keep each side's sign fixed**, mesh positive and puppet negative, whichever way the swap runs. Then turning back mid-way (`p = 1 - p`) continues the same pattern instead of flipping it.
+- **Return at a nearer line** than you left by (0.9 here), or a being on the line flickers.
+- **Sample textures before the discard**, so mip selection stays defined.
+- **Draw settled meshes with a material that has no `discard`**, which can cost a tiled mobile GPU its early depth test. The puppet already has an alpha test, so its dissolve adds almost nothing.
+
 ## Costs
 
 | | per creature | this game |
@@ -140,7 +158,7 @@ The other modes are small changes to that:
 | draw calls | none | 1 for all |
 | triangles | 64, unused quads included | 10,240 for 160 creatures |
 | texture fetches | about 13 per vertex, 128 vertices; 2 per pixel | |
-| CPU | write one matrix and six numbers | |
+| CPU | write one matrix and seven numbers | |
 | pictures | about 65 per species, over 15 parts | about 9,600 for 149 species |
 | picture memory at 32 px | about 0.35 MB per species, uncompressed with mipmaps | about 53 MB, or about 13 MB as ASTC 4x4; normals add a quarter |
 
