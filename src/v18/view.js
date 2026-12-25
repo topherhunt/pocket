@@ -406,7 +406,7 @@ function loadPack(pack) {
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pack.waterBin, w.at, w.n), 3))
     water.place(g)
-    pack.pools.add(new THREE.Mesh(g, water.of(w.kind ?? 'swamp')))
+    pack.pools.add(new THREE.Mesh(g, water.of('swamp')))
   }
   pack.group.add(pack.placed, pack.pools); scene.add(pack.group)
   dress(pack)
@@ -436,14 +436,7 @@ function boulder() {
     g.computeVertexNormals()
     return [g, 2, 0, 0, 0]
   }
-const palm = () => [[new THREE.CylinderGeometry(0.02, 0.035, 0.86, 5, 1, true).translate(0, 0.43, 0), 0, 0, 0, 0], ...Array.from({ length: 8 }, (_, i) => {
-  // A frond: a strip that rises from the crown, then droops.
-  const g = new THREE.PlaneGeometry(0.11, 0.46, 1, 3).rotateX(-Math.PI / 2).translate(0, 0, 0.23), a = g.attributes.position
-  for (let v = 0; v < a.count; v++) { const t = a.getZ(v) / 0.46; a.setXYZ(v, a.getX(v) * (1.15 - 0.9 * t), 0.85 + 0.3 * t - 0.52 * t * t - Math.abs(a.getX(v)) * 0.4, a.getZ(v)) }
-  g.rotateY((i * Math.PI) / 4 + (i % 2) * 0.2); g.computeVertexNormals()
-  return [g, 1, 0, 0.6, 0]
-})]
-const SHAPES = [treeShape([trunk(0.5), blob(0.3, 0, 0.7, 0), blob(0.2, 0.17, 0.52, 0.08), blob(0.19, -0.15, 0.56, -0.1)]), treeShape([trunk(0.3), tier(0.26, 0.2, 0.6), tier(0.2, 0.45, 0.82), tier(0.13, 0.68, 1)]), treeShape([boulder()]), treeShape(palm())]
+const SHAPES = [treeShape([trunk(0.5), blob(0.3, 0, 0.7, 0), blob(0.2, 0.17, 0.52, 0.08), blob(0.19, -0.15, 0.56, -0.1)]), treeShape([trunk(0.3), tier(0.26, 0.2, 0.6), tier(0.2, 0.45, 0.82), tier(0.13, 0.68, 1)]), treeShape([boulder()])]
 // Foliage tones by biome (world.js order).
 const STONE = [[[0.5, 0.5, 0.45], [0.66, 0.64, 0.56]], [[0.62, 0.3, 0.19], [0.8, 0.5, 0.3]], [[0.36, 0.42, 0.4], [0.52, 0.56, 0.5]], [[0.66, 0.5, 0.33], [0.82, 0.66, 0.45]], [[0.25, 0.26, 0.28], [0.34, 0.35, 0.36]], [[0.36, 0.4, 0.48], [0.52, 0.55, 0.62]]]
 const TINT = [[[0.26, 0.42, 0.16], [0.42, 0.54, 0.2]], [[0.42, 0.46, 0.24], [0.56, 0.5, 0.3]], [[0.14, 0.34, 0.17], [0.3, 0.48, 0.2]], [[0.5, 0.5, 0.26], [0.62, 0.56, 0.3]], [[0.18, 0.33, 0.2], [0.33, 0.42, 0.2]], [[0.16, 0.3, 0.26], [0.7, 0.78, 0.84]], [[0.3, 0.46, 0.16], [0.44, 0.56, 0.22]]]

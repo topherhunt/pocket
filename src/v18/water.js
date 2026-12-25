@@ -12,13 +12,10 @@ const WAVES = [
   { wavelength: 2.6, slope: 0.042, speed: 7, rotate: 152, heading: 168, offset: [72.6, 933.8], fine: true },
   { wavelength: 0.65, slope: 0.03, speed: 3.5, rotate: 206, heading: 214, offset: [-441.5, -170.2], fine: true },
 ]
-// Each water's own colour (linear), its waves' height and speed against the sea's, how much it mirrors looking straight down, what it leaves of the sky's colour, and, on water that runs downhill, how white it breaks where it is steep.
+// Each water's own colour (linear), its waves' height and speed against the sea's, how much it mirrors looking straight down, and what it leaves of the sky's colour.
 const KINDS = {
   sea: { tint: [0.009, 0.045, 0.062], wave: 1, pace: 1, mirror: 0.6, sky: [0.54, 0.66, 0.85] },
   swamp: { tint: [0.012, 0.024, 0.009], wave: 0.22, pace: 0.25, mirror: 0.35, sky: [0.32, 0.44, 0.42] },
-  river: { tint: [0.01, 0.045, 0.048], wave: 0.8, pace: 1.6, mirror: 0.45, sky: [0.5, 0.64, 0.78], foam: 0.75 },
-  fall: { tint: [0.05, 0.12, 0.13], wave: 1, pace: 2, mirror: 0.2, sky: [0.5, 0.64, 0.78], foam: 1 },
-  lake: { tint: [0.008, 0.04, 0.045], wave: 0.45, pace: 0.5, mirror: 0.6, sky: [0.5, 0.64, 0.78] },
 }
 
 /** One tile of gradient noise: d/dx, d/dy and their squared length, with exact box-averaged mips. */
@@ -156,15 +153,6 @@ const FRAGMENT = /* glsl */ `
 
     float x = 1.0 - nv, x2 = x * x;
     vec3 c = mix(uBody, refl, mix(uMirror, 1.0, x2 * x2 * x / (1.0 + 10.0 * var)));
-    #ifdef FOAM
-    {
-      float level = abs(normalize(cross(dFdx(vPos), dFdy(vPos))).y), run = uTime * 0.55, along = vPos.x * 0.21 + vPos.z * 0.17;
-      float streak = textureLod(uWave, vec2(along * 1.7, vPos.y * 0.035 + run), 0.0).r + 0.7 * textureLod(uWave, vec2(along * 4.1 + 0.3, vPos.y * 0.09 + run * 1.6), 0.0).g;
-      float fleck = textureLod(uWave, vPos.xz * 0.16 + vec2(run * 0.35, -run * 0.2), 0.0).r + textureLod(uWave, vPos.zx * 0.31 - run * 0.3, 0.0).g;
-      float white = max(smoothstep(0.9, 0.5, level) * (0.62 + 0.3 * streak), smoothstep(0.9995, 0.985, level) * smoothstep(0.35, 0.9, fleck) * 0.6);
-      c = mix(c, vec3(0.62, 0.7, 0.74), clamp(white * FOAM, 0.0, 1.0));
-    }
-    #endif
     c = haze(c, vPos, cameraPosition, uHaze);
     if (dist > MELT) c = mix(c, skyColor(-V, uSun, uZenith, uHorizon), smoothstep(MELT, MELTED, dist));
     gl_FragColor = vec4(tone(c), 1.0);
@@ -191,10 +179,9 @@ export async function makeWater({ sky, glsl, url = '/world-v18/skyline.bin' }) {
   const made = {}
   const of = (kind) => {
     if (!KINDS[kind]) throw new Error(`water.js: no water of kind ${kind}`)
-    const { tint, wave, pace, mirror, sky: left, foam } = KINDS[kind]
+    const { tint, wave, pace, mirror, sky: left } = KINDS[kind]
     return (made[kind] ??= new THREE.ShaderMaterial({
       name: `water-${kind}`,
-      defines: foam ? { FOAM: foam.toFixed(2) } : {},
       uniforms: { ...shared, uBody: { value: new THREE.Vector3(...tint) }, uSkyTint: { value: new THREE.Vector3(...left) }, uStir: { value: new THREE.Vector2(wave, pace) }, uMirror: { value: mirror } },
       vertexShader: /* glsl */ `${kind === 'sea' ? '' : 'attribute vec4 aSky;'} varying vec3 vPos; varying vec4 vSky; void main() { vPos = (modelMatrix * vec4(position, 1.0)).xyz; vSky = ${kind === 'sea' ? 'vec4(-1.0)' : 'aSky'}; gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.0); }`,
       fragmentShader: glsl + FRAGMENT,

@@ -17,7 +17,7 @@ const pre = process.argv[2] ?? 's', t0 = performance.now(), dir = 'public/world-
 const owners = readFileSync(`${dir}/sectors.bin`), on = Math.sqrt(owners.length), ownerAt = (x, z) => owners[Math.max(0, Math.min(on - 1, Math.floor(((z + HALF) / (2 * HALF)) * on))) * on + Math.max(0, Math.min(on - 1, Math.floor(((x + HALF) / (2 * HALF)) * on)))]
 
 const n = (2 * HALF) / CELL, H = new Float32Array(n * n).fill(OFF), C = new Float32Array(n * n * 3), W = new Float32Array(n * n * 4) // W: the rock of the faces in a cell, summed, and how many
-const things = [], quads = [], REACH = 64 // a river, which lies at no one level, is cut into sheets this wide (m)
+const things = [], quads = []
 /** A lossy picture's pixels, by dwebp. */
 function pixels(file) {
   const ppm = execFileSync('dwebp', ['-quiet', '-ppm', file, '-o', '-'], { maxBuffer: 2 ** 28 }), m = /^P6\s+(\d+)\s+(\d+)\s+255\s/.exec(ppm.subarray(0, 40).toString('latin1'))
@@ -61,8 +61,7 @@ for (let s = 0; s < 10; s++) {
   }
   const water = new Float32Array(new Uint8Array(readFileSync(`${at}/water.bin`)).buffer)
   // Two triangles a quad: x, z of its first corner and of its last but one's opposite, and the lowest and highest it lies.
-  const runs = index.water.filter((w) => w.kind === 'river' || w.kind === 'fall'), reach = (i, x, z) => (runs.some((w) => i * 4 >= w.at && i < w.at / 4 + w.n) ? `${s}:${Math.floor(x / REACH)}:${Math.floor(z / REACH)}` : null)
-  for (let i = 0; i < water.length; i += 18) { const X = [], Y = [], Z = []; for (let v = 0; v < 18; v += 3) { X.push(water[i + v]); Y.push(water[i + v + 1]); Z.push(water[i + v + 2]) } quads.push({ reach: reach(i, X[0], Z[0]), x0: Math.min(...X), x1: Math.max(...X), y0: Math.min(...Y), y1: Math.max(...Y), z0: Math.min(...Z), z1: Math.max(...Z) }) }
+  for (let i = 0; i < water.length; i += 18) { const X = [], Y = [], Z = []; for (let v = 0; v < 18; v += 3) { X.push(water[i + v]); Y.push(water[i + v + 1]); Z.push(water[i + v + 2]) } quads.push({ x0: Math.min(...X), x1: Math.max(...X), y0: Math.min(...Y), y1: Math.max(...Y), z0: Math.min(...Z), z1: Math.max(...Z) }) }
 }
 const read = performance.now()
 
@@ -74,10 +73,10 @@ for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
   if (H[k] > PH[o]) { PH[o] = H[k]; for (let e = 0; e < 3; e++) PC[o * 3 + e] = C[k * 3 + e] }
 }
 
-// Inland sheets: water at one level whose squares lie within JOIN m of each other, over every pack, and each reach of a river by itself.
+// Inland sheets: water at one level whose squares lie within JOIN m of each other, over every pack.
 const JOIN = 24, sheets = []
 for (const q of quads) {
-  const meet = sheets.filter((s) => (q.reach || s.reach) ? q.reach === s.reach : q.y0 <= s.y1 + 0.02 && q.y1 >= s.y0 - 0.02 && q.x0 <= s.x1 + JOIN && q.x1 >= s.x0 - JOIN && q.z0 <= s.z1 + JOIN && q.z1 >= s.z0 - JOIN), one = { ...q, quads: [q] }
+  const meet = sheets.filter((s) => q.y0 <= s.y1 + 0.02 && q.y1 >= s.y0 - 0.02 && q.x0 <= s.x1 + JOIN && q.x1 >= s.x0 - JOIN && q.z0 <= s.z1 + JOIN && q.z1 >= s.z0 - JOIN), one = { ...q, quads: [q] }
   for (const s of meet) { for (const a of ['x', 'y', 'z']) { one[`${a}0`] = Math.min(one[`${a}0`], s[`${a}0`]); one[`${a}1`] = Math.max(one[`${a}1`], s[`${a}1`]) } one.quads.push(...s.quads); sheets.splice(sheets.indexOf(s), 1) }
   sheets.push(one)
 }
