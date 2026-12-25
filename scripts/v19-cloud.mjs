@@ -40,7 +40,8 @@ const keep = (f) => renameSync(`${KEPT}/${f}`, `${DIR}/${f}`)
 
 const all = [...Array(SECTORS).keys()], stale = all.filter((s) => !fresh(`s${s}`, SOLVE, ['1']))
 if (stale.length) {
-  const { code, lost } = await there(stale.map((s) => ({ id: `s${s}`, on: 'node', files: need(['scripts/v19-solve.mjs']), out: KEPT, cmds: [['node', '--max-old-space-size=6000', '-e', `import('./scripts/v19-solve.mjs').then((m) => m.alone(1, [${s}]))`], ['cp', `${DIR}/s${s}.bin`, `${KEPT}/`]] })), (id, code, seconds, tail) => { if (!code) keep(`${id}.bin`); console.log(`${id}: ${seconds} s, ${code ? `the solve failed:\n${tail}` : 'solved'}`) })
+  // A solve comes back even where one of its AMENDS names no fault: the stitch here says so, and the list can be weeded without solving again.
+  const { code, lost } = await there(stale.map((s) => ({ id: `s${s}`, on: 'node', files: need(['scripts/v19-solve.mjs']), out: KEPT, cmds: [['sh', '-c', `node --max-old-space-size=6000 -e "import('./scripts/v19-solve.mjs').then((m) => m.alone(1, [${s}]))" || true`], ['cp', `${DIR}/s${s}.bin`, `${KEPT}/`]] })), (id, code, seconds, tail) => { if (!code) keep(`${id}.bin`); console.log(`${id}: ${seconds} s, ${code ? `the solve failed:\n${tail}` : 'solved'}`) })
   const left = stale.filter((s) => !fresh(`s${s}`, SOLVE, ['1']))
   if (code || lost.length || left.length) throw new Error(`v19-cloud: not solved: ${left.join(', ') || 'none'}; the run ended with ${code}`)
 }

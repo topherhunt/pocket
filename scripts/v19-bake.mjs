@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { deflateSync, deflateRawSync, crc32 } from 'node:zlib'
 import { clamp } from '../src/v16/noise.js'
-import { HALF } from '../src/v19/world.js'
+import { HALF, SWAMP } from '../src/v19/world.js'
 import { SUN } from '../src/v16/paint.js'
 import { solved } from './v19-solve.mjs'
 import { kept } from './v19-kept.mjs'
@@ -51,11 +51,11 @@ const maps = { floor: new Uint8Array(new SharedArrayBuffer(G.n * 3)), light: new
 lap(`dressed: ${graph.nodes.length} rooms, ${graph.ways.length} ways, ${slits.length} too narrow to promise`)
 
 const X0 = D.x0 + RIM * RES, Z0 = D.z0 + RIM * RES
-// The swamp's water: flat sheets, one per level, cut from 2 m squares where the bed lies under it.
+// The swamps' and the lakes' water: flat sheets, one per level, cut from 2 m squares where the bed lies under it. The river's own level is drawn by its ribbon alone.
 const sheets = [], q = 2 / RES, { river, lakes } = G.inland
 const nearLake = (k, l) => Math.hypot(D.x0 + (k % G.w) * RES - l.x, D.z0 + Math.floor(k / G.w) * RES - l.z) < l.half * 1.6 + 6, nearRiver = (k) => !lakes.some((l) => nearLake(k, l))
 { const cw = Math.floor(G.w / q), ch = Math.floor(G.h / q), lv = new Float32Array(cw * ch)
-  for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) { let v = 0; for (let b = 0; b <= q; b++) for (let a = 0; a <= q; a++) { const k = Math.min(G.h - 1, j * q + b) * G.w + Math.min(G.w - 1, i * q + a); if (G.room[k] >= 0 && G.wl[k] > 0 && !(river && G.stream[k] && nearRiver(k)) && G.y[k] < G.wl[k] + 0.1) v = G.wl[k] } lv[j * cw + i] = v }
+  for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) { let v = 0; for (let b = 0; b <= q; b++) for (let a = 0; a <= q; a++) { const k = Math.min(G.h - 1, j * q + b) * G.w + Math.min(G.w - 1, i * q + a); if (G.room[k] >= 0 && G.wl[k] > 0 && !(river && (G.stream[k] || G.biome[G.room[k]] !== SWAMP) && nearRiver(k)) && G.y[k] < G.wl[k] + 0.1) v = G.wl[k] } lv[j * cw + i] = v }
   for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) {
     const v = lv[j * cw + i]
     if (!v) continue
@@ -70,7 +70,7 @@ const nearLake = (k, l) => Math.hypot(D.x0 + (k % G.w) * RES - l.x, D.z0 + Math.
 const water = [], flow = []
 { const flat = sheets.splice(0), lake = (q) => lakes.some((l) => Math.abs(flat[q + 1] - l.level) < 1e-3 && Math.hypot(flat[q] - l.x, flat[q + 2] - l.z) < l.half * 1.6 + 8), run = (kind, put) => { const at = sheets.length; put(); if (sheets.length > at) water.push({ at: at * 4, n: sheets.length - at, kind }) }
   for (const kind of ['swamp', 'lake']) run(kind, () => { for (let q = 0; q < flat.length; q += 18) if (lake(q) === (kind === 'lake')) sheets.push(...flat.slice(q, q + 18)) })
-  if (river) for (const [kind, { pos, flow: f }] of Object.entries(ribbon(river.pts))) if (pos.length) { run(kind, () => { for (const v of pos) sheets.push(v) }); water.at(-1).flow = flow.length * 4; for (const v of f) flow.push(v) }
+  if (river) for (const [kind, { pos, flow: f }] of Object.entries(ribbon(river.pts, (x, z) => G.y[Math.round((z - D.z0) / RES) * G.w + Math.round((x - D.x0) / RES)]))) if (pos.length) { run(kind, () => { for (const v of pos) sheets.push(v) }); water.at(-1).flow = flow.length * 4; for (const v of f) flow.push(v) }
 }
 
 // A pack is held to the ground it draws; the rest of its margin is a neighbour's, drawn and checked in that one's pack.

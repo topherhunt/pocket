@@ -65,6 +65,7 @@ const LEVEL_TINT = [[0.2, 0.9, 0.3], [0.2, 0.85, 1.0], [1.0, 0.95, 0.2], [1.0, 0
 // Tile positions are quantised to [0, 1] per tile (the mesh matrix carries corner and size), so world position is modelMatrix * position and the normal goes through untouched.
 // Each pack has its own floor maps. Where packs are drawn side by side, each stops OVER m (pick.js) past its own sector's border (uOwn; -1: alone, drawn whole).
 const BLEND = [3, 1.5] // a floor is its biome's ground tile alone and any other face bare rock alone, but for rock this near (m) the ground at the top of its wall or at its foot, which blends from the one to the other
+const SEAM = [0.3, 0.5] // two grounds' tiles run into each other where the lesser's share of the colour (paint.js) lies in this range, about 2 m to either side of their border: all other ground reads one tile
 const BOULDER = 4 // the rock tile (m) on the finest level; each level up doubles it, so it changes only where a tile's mesh does
 // The canyon's walls (paint.js beds 1: rock where beds > 0.88): BANDS m thick on average, wobbling up to WOBBLE m over the island, and the sandstone (design/pocket/art/cliff-tiles, FLUX 3.1, made to tile) STRATA m square.
 const BANDS = 1.8, WOBBLE = 3, STRATA = 12
@@ -117,6 +118,9 @@ const landOf = () => new THREE.ShaderMaterial({
     float dither() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); }
     // The tiles modulate the baked colour: their mean is 0.5.
     vec3 tile(vec2 p, float m, float layer) { return 2.0 * textureGrad(uTiles, vec3(p / m, layer), dFdx(p) / m, dFdy(p) / m).rgb; }
+    // A soil's tile (-1: the grass) and its metres, and that tile as worn at p.
+    vec2 soilOf(float b) { return ${SOIL.map((l, b) => `b < ${b}.5 ? vec2(${l}.0, ${(l < 0 ? GRASS : layerMetres(TILES[l])).toFixed(1)}) : `).join('')}vec2(${LAYER.sand}.0, ${layerMetres('sand').toFixed(1)}); }
+    vec3 worn(vec2 p, vec2 kind) { return kind.x < 0.0 ? textureGrad(uGrass, p / kind.y, dFdx(p) / kind.y, dFdy(p) / kind.y).rgb / uGrassMean : tile(p, kind.y, kind.x); }
     // A canyon bed's colour (sRGB): cream, ochre, rust, deep red or pale pink.
     vec3 bed(float i) { float h = hash(vec3(i, 7.0, 3.0)); return h < 0.2 ? vec3(0.92, 0.8, 0.62) : h < 0.45 ? vec3(0.85, 0.58, 0.3) : h < 0.7 ? vec3(0.72, 0.36, 0.2) : h < 0.85 ? vec3(0.55, 0.22, 0.15) : vec3(0.88, 0.62, 0.55); }
     // Snow's lit and shaded ramp (as src/snow-light.js, per fragment here); color is sRGB, ao and sun 1 for open and lit.
@@ -135,12 +139,12 @@ const landOf = () => new THREE.ShaderMaterial({
       vec2 uv = ((vPos.xz - uMap.xy) / uRes + 0.5) / uMap.zw;
       vec2 lt = texture2D(uLight, uv).rg; vec3 n = normalize(vNor), face = normalize(cross(dFdx(vRel), dFdy(vRel)));
       face *= sign(dot(face, n));
-      float ao = mix(vAux.r, lt.r, fl), lit = mix(vAux.g, lt.g, fl), snow = vAux.b, bare = vCol.a;
+      float ao = mix(vAux.r, lt.r, fl), lit = mix(vAux.g, lt.g, fl), snow = vAux.b, bare = vCol.a, seam = 0.0;
       vec3 srgb = vCol.rgb, grain = vec3(1.0);
       if (uMaps > 0.5) {
         vec2 e = smoothstep(vec2(0.0), vec2(${BLEND.map((v) => v.toFixed(1)).join(', ')}), vEdge);
         bare = (1.0 - fl) * min(e.x, e.y); snow = 0.0;
-        if (bare < 1.0) { srgb = mix(texture2D(uFloor, uv).rgb, srgb, bare); snow = texture2D(uSnow, uv).r * (1.0 - bare); }
+        if (bare < 1.0) { srgb = mix(texture2D(uFloor, uv).rgb, srgb, bare); vec2 s = texture2D(uSnow, uv).rg; snow = s.r * (1.0 - bare); seam = 0.5 * smoothstep(${SEAM.map((v) => v.toFixed(2)).join(', ')}, s.g); }
       }
       {
         vec3 a = abs(face), stone = vec3(1.0), soil = vec3(1.0);
@@ -155,9 +159,10 @@ const landOf = () => new THREE.ShaderMaterial({
           if (uCanyon.x > 0.5) srgb = mix(srgb, mix(bed(floor(y)), bed(floor(y) + 1.0), smoothstep(1.0 - fw, 1.0, fract(y))), canyon * 0.6 * (1.0 - smoothstep(0.3, 0.8, fw)));
         }
         if (bare < 1.0 && uMaps > -0.5) {
-          float b = floor(texture2D(uSoil, uv).r * 255.0 + 0.5);
-          vec2 kind = ${SOIL.map((l, b) => `b < ${b}.5 ? vec2(${l}.0, ${(l < 0 ? GRASS : layerMetres(TILES[l])).toFixed(1)}) : `).join('')}vec2(${LAYER.sand}.0, ${layerMetres('sand').toFixed(1)});
-          soil = kind.x < 0.0 ? textureGrad(uGrass, p / kind.y, dFdx(p) / kind.y, dFdy(p) / kind.y).rgb / uGrassMean : tile(p, kind.y, kind.x);
+          vec2 two = floor(texture2D(uSoil, uv).rg * 255.0 + 0.5); float b = two.x;
+          vec2 kind = soilOf(b), other = seam > 0.0 ? soilOf(two.y) : kind;
+          soil = worn(p, kind);
+          if (other.x != kind.x) soil = mix(soil, worn(p, other), seam);
           // The coast is painted sand (paint.js ground: all but snow and swamp), and wears its tile.
           float beach = b == 4.0 || b == 5.0 ? 0.0 : smoothstep(1.9, 1.0, vPos.y);
           if (beach > 0.0) soil = mix(soil, tile(p, ${layerMetres('sand').toFixed(1)}, ${LAYER.sand}.0), beach);
@@ -400,9 +405,9 @@ function loadPack(pack) {
   const M = index.map
   if (pack.floor.width !== M.w || pack.floor.height !== M.h || pack.light.width !== M.w || pack.light.height !== M.h) throw new Error(`floor.webp / light.webp are ${pack.floor.width}x${pack.floor.height} / ${pack.light.width}x${pack.light.height}, index.json map says ${M.w}x${M.h}`)
   land.uniforms.uMap.value.set(M.x0, M.z0, M.w, M.h); land.uniforms.uRes.value = M.res
-  const sw = Math.ceil(M.w / 2), sh = Math.ceil(M.h / 2) // biome and snow of every other cell
-  if (pack.soil.byteLength !== 2 * sw * sh) throw new Error(`soil.bin holds ${pack.soil.byteLength} bytes, index.json map says ${M.w}x${M.h}`)
-  const half = (i) => { const t = new THREE.DataTexture(new Uint8Array(pack.soil, i * sw * sh, sw * sh), sw, sh, THREE.RedFormat); t.unpackAlignment = 1; t.needsUpdate = true; return t }
+  const sw = Math.ceil(M.w / 2), sh = Math.ceil(M.h / 2) // of every other cell: its soil and the nearest other, then its snow and that other's share
+  if (pack.soil.byteLength !== 4 * sw * sh) throw new Error(`soil.bin holds ${pack.soil.byteLength} bytes, index.json map says ${M.w}x${M.h}`)
+  const half = (i) => { const t = new THREE.DataTexture(new Uint8Array(pack.soil, i * 2 * sw * sh, 2 * sw * sh), sw, sh, THREE.RGFormat); t.unpackAlignment = 1; t.needsUpdate = true; return t }
   land.uniforms.uSoil.value = half(0); land.uniforms.uSnow.value = half(1)
   land.uniforms.uSnow.value.minFilter = land.uniforms.uSnow.value.magFilter = THREE.LinearFilter
   pack.backs = variant(pack, {}, { uMaps: { value: -1 } })

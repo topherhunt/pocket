@@ -292,8 +292,8 @@ const THIN = 0.05 // a face narrower than this (m) ends no wall, whichever way i
 export function levels(W, { x0, z0, w, h }) {
   const L = new Float32Array(new SharedArrayBuffer(w * h * 4))
   for (let q = 0; q < W.length; q += 9) {
-    const ax = W[q], az = W[q + 2], bx = W[q + 3] - ax, bz = W[q + 5] - az, cx = W[q + 6] - ax, cz = W[q + 8] - az, det = bz * cx - bx * cz
-    if (Math.abs(det) < 1e-9 || Math.max(W[q + 1], W[q + 4], W[q + 7]) - Math.min(W[q + 1], W[q + 4], W[q + 7]) > Math.max(Math.abs(bx), Math.abs(bz), Math.abs(cx), Math.abs(cz))) continue
+    const ax = W[q], az = W[q + 2], bx = W[q + 3] - ax, bz = W[q + 5] - az, cx = W[q + 6] - ax, cz = W[q + 8] - az, by = W[q + 4] - W[q + 1], cy = W[q + 7] - W[q + 1], det = bz * cx - bx * cz
+    if (Math.abs(det) < 1e-9 || Math.hypot(by * cz - bz * cy, bx * cy - by * cx) > 0.5 * Math.abs(det)) continue
     for (let j = Math.max(0, Math.ceil((az + Math.min(0, bz, cz) - z0) / RES)); j < h && z0 + j * RES <= az + Math.max(0, bz, cz); j++) for (let i = Math.max(0, Math.ceil((ax + Math.min(0, bx, cx) - x0) / RES)); i < w && x0 + i * RES <= ax + Math.max(0, bx, cx); i++) {
       const px = x0 + i * RES - ax, pz = z0 + j * RES - az, u = (pz * cx - px * cz) / det, v = (bz * px - bx * pz) / det
       if (u >= -1e-6 && v >= -1e-6 && u + v <= 1 + 1e-6) L[j * w + i] = Math.max(L[j * w + i], W[q + 1] + u * (W[q + 4] - W[q + 1]) + v * (W[q + 7] - W[q + 1]))

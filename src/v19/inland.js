@@ -8,7 +8,7 @@ const STRIP = [2.5, 6] // how wide (m) the ground lowered along a bank or shore 
 const C = 4 // the cells of the coarse net a river is routed over (2 m)
 const RIVERS = [2, 3, 5, 6, 9], OASES = [0, 1, 4, 6, 8] // the sectors that get a river, and those whose desert gets an oasis; no other desert holds water
 const LAKE = { most: 2, apart: 170, half: [11, 19], oasis: [9, 13], fall: 5, dry: 0.35, shelf: 1.6, drop: 1.3, bed: [2.3, 4.2], brim: 0.4 } // lakes: how many a sector, how far apart, half their width, an oasis's, the most the ground may differ about one (m), how far its water lies under its lowest shore, its shelf to wade, the drop past that, its bed's depth, and its shore's height over the water
-const RIVER = { long: [220, 620], half: [2.5, 4], bed: [2.2, 3.9], shelf: 0.5, drop: 1.1, head: 7, under: 0.45, bank: 1.3, sunk: 2.1, cut: 4.2, bend: 0.75, wall: 14, cleft: 9, least: 14, fall: 4.6, climb: 0.14, sway: [9, 58], clear: 30 } // rivers: how long (m), half the width, the bed's depth, the shelf and drop at its edge, the least wall it springs from, how far its water lies under its lower bank, the bank kept beside it, how deep a wall's foot stands in it, the most a bank is cut down before it is left a wall, how much the ground's noise sways its way, what a fall costs it (m of way), how far its spring is cut into the rock, the least height it springs at, the least fall, how fast the water climbs between falls (m a metre), how far and how often (m) it swings from side to side, and how far it keeps from lakes
+const RIVER = { long: [220, 620], half: [2.5, 4], bed: [2.2, 3.9], shelf: 0.5, drop: 1.1, head: 7, under: 0.45, bank: 1.3, sunk: 2.1, cut: 4.2, bend: 0.75, wall: 14, cleft: 9, least: 14, fall: 4.6, climb: 0.14, sway: [9, 58], clear: 30, grow: [0.62, 1.5], pool: 0.75, mouth: 5, tip: 1.2, gap: [17, 4.6, 7.5], rim: 4 } // rivers: how long (m), half the width, the bed's depth, the shelf and drop at its edge, the least wall it springs from, how far its water lies under its lower bank, the bank kept beside it, how deep a wall's foot stands in it, the most a bank is cut down before it is left a wall, how much the ground's noise sways its way, what a fall costs it (m of way), how far its spring is cut into the rock, the least height it springs at, the least fall, how fast the water climbs between falls (m a metre), how far and how often (m) it swings from side to side, how far it keeps from lakes, its width at its source and its end against the rest, how much wider it may lie in open ground, how much wider (m a side) it fans out in the sea, half its width where it leaves the rock, and that cleft's length, the width of the blocks it is broken into, and its height, how wide a rim of rock stands beside it where the ground falls away
 
 /** Cuts a sector's lakes and at most one river into G: y and wl, G.still on all it laid, rooms split where water parts them. core(x, z): whether a place is the sector's own. Returns { lakes: [{ x, z, level, half, oasis }], river: null or { pts: [x, z, level, half ...], falls, long } }. */
 export function inland(G, world, core, RES) {
@@ -57,9 +57,10 @@ export function inland(G, world, core, RES) {
     if (best < 0) return null
     const list = []
     for (let c = best; c >= 0; c = prev[c]) list.push([X(mid(c)), Q(mid(c))])
-    // The spring lies in a cleft: the way begins inside the highest ground beside it.
+    // The spring lies in a cleft: the way begins inside the highest ground beside it, round a bend, but never doubling back on itself.
+    const [ox, oz] = list[0], [tx, tz] = list[Math.min(8, list.length - 1)], turn = (a, b) => (a * (tx - ox) + b * (tz - oz)) / (Math.hypot(a, b) * Math.hypot(tx - ox, tz - oz))
     let hi = best
-    for (let b = -R; b <= R; b++) for (let a = -R; a <= R; a++) if (a * a + b * b <= R * R && g[best + b * cw + a] > g[hi]) hi = best + b * cw + a
+    for (let b = -R; b <= R; b++) for (let a = -R; a <= R; a++) if ((a || b) && a * a + b * b <= R * R && turn(a, b) < 0.1 && turn(a, b) > -0.8 && (hi === best || g[best + b * cw + a] > g[hi])) hi = best + b * cw + a
     const dx = X(mid(hi)) - list[0][0], dz = Q(mid(hi)) - list[0][1], l = Math.hypot(dx, dz)
     for (let t = 2; t <= l + RIVER.cleft; t += 2) list.unshift([X(mid(best)) + (dx / l) * t, Q(mid(best)) + (dz / l) * t])
     return { pts: list, base: g[best] }
@@ -78,6 +79,14 @@ export function inland(G, world, core, RES) {
     const N = line.length, at = (x, z) => Math.round((z - z0) / RES) * w + Math.round((x - x0) / RES)
     const dir = line.map((_, i) => { const a = line[Math.max(0, i - 6)], b = line[Math.min(N - 1, i + 6)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l] })
     const half = line.map(([x, z], i) => lerp(...RIVER.half, clamp(0.5 + 0.7 * noise2(i / 46, 3, S + 510) + 0.4 * noise2(i / 15, 9, S + 511), 0, 1)))
+    // Narrow at its source and wide at its end, and wider here and there, but only in the open: a gorge stays as tight as it is. In the sea it fans out.
+    const side = (i, s) => y[at(line[i][0] - dir[i][1] * s, line[i][1] + dir[i][0] * s)], open = line.map((_, i) => ([-9, -6, 6, 9].every((s) => side(i, s) - side(i, 0) < RIVER.cut) ? 1 : 0))
+    const coast = Math.max(0, line.findLastIndex((q) => y[at(...q)] > 0.3)), broad = line.map((_, i) => { let c = 0, all = 0; for (let q = Math.max(0, i - 24); q <= Math.min(N - 1, i + 24); q++) { all++; c += open[q] } return c / all })
+    for (let i = 0; i < N; i++) {
+      const u = i / coast
+      half[i] *= lerp(RIVER.grow[0], 1, smoothstep(0, 0.25, u)) * lerp(1, RIVER.grow[1], smoothstep(0.45, 1, u)) * (1 + RIVER.pool * broad[i] * clamp(0.15 + 1.5 * noise2(i / 80, 21, S + 518), 0, 1))
+      half[i] = lerp(RIVER.tip, half[i], smoothstep(0, RIVER.gap[0] / 0.5, i)) + RIVER.mouth * smoothstep(coast - 40, coast + 16, i)
+    }
     // The level: under the lower bank, and never rising on the way down.
     const L = new Float32Array(N)
     for (let i = 0; i < N; i++) { let lo = Infinity; for (let s = -half[i] - 1.5; s <= half[i] + 1.5; s += 0.5) lo = Math.min(lo, y[at(line[i][0] - dir[i][1] * s, line[i][1] + dir[i][0] * s)]); L[i] = Math.min(lo, base) - RIVER.under }
@@ -94,23 +103,32 @@ export function inland(G, world, core, RES) {
     // Every cell near takes the nearest point of the line for its own.
     const on = new Uint8Array(n), own = new Int32Array(n)
     for (let i = 0; i < end; i++) { const k = at(...line[i]); if (!on[k]) { on[k] = 1; own[k] = i } }
-    const D = distances(on, w, h), reach = 9, part = new Int32Array(end)
+    const D = distances(on, w, h), reach = Math.max(...half) + 9, part = new Int32Array(end)
     for (let i = 0, c = 0; i < end; i++) { while (c + 1 < cuts.length - 1 && i >= cuts[c + 1]) c++; part[i] = c }
     // Whether each bank is a wall, by the ground a little way up it, read over some metres of its length.
-    const steep = [-1, 1].map((side) => { const v = new Float32Array(end); for (let i = 0; i < end; i++) { const s = side * (half[i] + 2.5), k = at(line[i][0] - dir[i][1] * s, line[i][1] + dir[i][0] * s); v[i] = y[k] - L[i] } return v.map((_, i) => { let c = 0, t = 0; for (let q = Math.max(0, i - 8); q <= Math.min(end - 1, i + 8); q++) { t++; if (v[q] > RIVER.cut) c++ } return c * 2 > t ? 1 : 0 }) })
+    const steep = [-1, 1].map((side) => { const v = new Float32Array(end); for (let i = 0; i < end; i++) { const s = side * (half[i] + 2.5), k = at(line[i][0] - dir[i][1] * s, line[i][1] + dir[i][0] * s); v[i] = y[k] - L[i] } return v.map((_, i) => { let c = 0, t = 0; for (let q = Math.max(0, i - 8); q <= Math.min(end - 1, i + 8); q++) { t++; if (v[q] > RIVER.cut) c++ } return i < RIVER.gap[0] || c * 2 > t ? 1 : 0 }) })
+    const bed = (i, side) => part[i] * 4 + 2 + (i < 4 * RIVER.gap[0] ? 0 : side) // the room of a walled reach's bed: each half goes with its bank, but the cleft's is too narrow to part
+    const before = y.slice(), edged = (k, lv) => { for (let t = 2; t <= RIVER.rim / RES; t += 2) for (const o of [t, -t, t * w, -t * w, t + t * w, t - t * w, -t + t * w, -t - t * w]) if (before[k + o] < lv - 1.5) return true; return false }
     for (let k = 0; k < n; k++) {
-      if (!(D.d[k] * RES * RES < (RIVER.half[1] + reach) ** 2) || room[k] === -2) continue
-      const i = own[D.near[k]], x = X(k), z = Q(k), d = Math.sqrt(D.d[k]) * RES, side = (x - line[i][0]) * -dir[i][1] + (z - line[i][1]) * dir[i][0] > 0 ? 1 : 0, hw = half[i] + 0.35 * noise2(x / 3.1, z / 3.1, S + 512), inn = hw - d, lv = L[i]
-      if (i === 0 && inn < 0.5 && d > hw) continue
+      if (!(D.d[k] * RES * RES < reach ** 2) || room[k] === -2) continue
+      const i = own[D.near[k]], x = X(k), z = Q(k), d = Math.sqrt(D.d[k]) * RES, side = (x - line[i][0]) * -dir[i][1] + (z - line[i][1]) * dir[i][0] > 0 ? 1 : 0, hw = half[i] + 0.35 * noise2(x / 3.1, z / 3.1, S + 512), inn = hw - d, lv = L[i], sea = lv < 0.07, near = smoothstep(coast - 30, coast, i) // near the sea its bed slopes, and nothing is raised that lies under it
       if (inn > 0) {
         // The bed: broken rock, deep but for a narrow shelf.
         const c = cell2(x / 2.3, z / 2.3, S + 513), deep = clamp(lerp(...RIVER.bed, clamp(0.5 + 0.8 * noise2(i / 30, 5, S + 514), 0, 1)) + 1.1 * (((c[2] >>> 8) & 255) / 255 - 0.5), RIVER.bed[0], 4.4)
-        if (y[k] < lv - deep) { wl[k] = lv > 0.07 ? lv : 0; laid[k] = 1; continue }
-        y[k] = lv - (steep[side][i] ? Math.max(RIVER.sunk, deep * smoothstep(0, RIVER.drop, inn)) : lerp(0.25, deep, smoothstep(RIVER.shelf, RIVER.shelf + RIVER.drop, inn))); wl[k] = lv; laid[k] = inn > RIVER.shelf + RIVER.drop * 0.45 ? 2 : 1
-        if (steep[side][i]) seg[k] = part[i] * 4 + 2 + side; else under[k] = 1
+        if (y[k] < lv - deep) { wl[k] = sea ? 0 : lv; laid[k] = 1; continue }
+        const floor = lv - (steep[side][i] && !near ? Math.max(RIVER.sunk, deep * smoothstep(0, RIVER.drop, inn)) : lerp(0.25, deep, smoothstep(RIVER.shelf, RIVER.shelf + lerp(RIVER.drop, 0.6 * hw, near), inn))), under0 = sea && y[k] < 0
+        y[k] = under0 ? Math.min(y[k], floor) : floor; wl[k] = under0 ? 0 : lv; laid[k] = inn > RIVER.shelf + RIVER.drop * 0.45 ? 2 : 1
+        if (steep[side][i]) seg[k] = bed(i, side); else under[k] = 1
       } else {
         const up = -inn, low = lv + 0.3 + 0.1 * noise2(x / 4, z / 4, S + 515) + 0.32 * up
-        if (up <= RIVER.bank) { if (steep[side][i]) { if (up <= 0.6) { y[k] = lv - RIVER.sunk; wl[k] = lv; laid[k] = 1; seg[k] = part[i] * 4 + 2 + side } } else { if (y[k] > low || y[k] < lv - 0.3) cut[k] = 1 + part[i]; y[k] = clamp(y[k], lv + 0.25, low); laid[k] = 1 } }
+        if (sea && y[k] < low) continue
+        if (i < 4 * RIVER.gap[0] && up > 0.6) { // the cleft: blocks of rock stand round it, each with one level top, lower the further down
+          const c = cell2(x / RIVER.gap[1], z / RIVER.gap[1], S + 519), o = D.near[at(c[4] * RIVER.gap[1], c[5] * RIVER.gap[1])], q = own[o], t = 1 - q / (2 * RIVER.gap[0]), far = Math.hypot(X(o) - c[4] * RIVER.gap[1], Q(o) - c[5] * RIVER.gap[1]) - half[q], top = L[q] + RIVER.gap[2] * Math.min(1, 1.6 * t) * (0.6 + (0.6 * ((c[2] >>> 8) & 255)) / 255)
+          if (t > 0 && far < RIVER.gap[1] && y[k] < top && top > lv + 1.5) { y[k] = top; seg[k] = 1e5 + (c[2] & 0xffff); laid[k] = 1; continue }
+        }
+        if (up <= RIVER.bank + 0.6 * steep[side][i]) { if (steep[side][i]) { if (up > 0.6) { if (y[k] < lv + 0.3) { y[k] = low; laid[k] = 1; cut[k] = 1 + part[i] } } else { y[k] = lv - RIVER.sunk; wl[k] = lv; laid[k] = 1; seg[k] = bed(i, side) } } else { if (y[k] > low || y[k] < lv - 0.3) cut[k] = 1 + part[i]; y[k] = clamp(y[k], lv + 0.25, low); laid[k] = 1 } }
+        else if (up <= RIVER.rim && y[k] < lv - 0.3) { y[k] = low; laid[k] = 1; cut[k] = 1 + part[i] }
+        else if (up <= RIVER.rim + 2 && !cut[k] && edged(k, lv)) cut[k] = 1 + part[i] // a ledge left between it and a drop is its bank's: alone it is too narrow a room to keep
         else if (!steep[side][i] && up < wide(k) && y[k] > low && y[k] - lv < RIVER.cut + 2) { y[k] = low; cut[k] = 1 + part[i] }
       }
     }
@@ -118,7 +136,7 @@ export function inland(G, world, core, RES) {
     const drawn = new Map()
     for (let i = 0; i < end; i += 4) drawn.set(i, L[i])
     for (const f of falls) { drawn.set(f.i, f.top); if (f.i + 1 < end) drawn.set(f.i + 1, L[f.i + 1]) }
-    made.river = { pts: [...drawn].sort((a, b) => a[0] - b[0]).flatMap(([i, v]) => [...line[i], v, half[i]]), falls: falls.map(({ x, z, top, foot }) => ({ x, z, top, foot })), long: end / 2, head: L[0] }
+    made.river = { pts: [...drawn].sort((a, b) => a[0] - b[0]).flatMap(([i, v]) => [...line[i], v - 0.3 * smoothstep(end - 24, end, i), half[i]]) /* sinking under the sea at its end */, falls: falls.map(({ x, z, top, foot }) => ({ x, z, top, foot })), long: end / 2, head: L[0] }
   }
 
   function lakes() {

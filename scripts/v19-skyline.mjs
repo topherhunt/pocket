@@ -61,7 +61,7 @@ for (let s = 0; s < 10; s++) {
   }
   const water = new Float32Array(new Uint8Array(readFileSync(`${at}/water.bin`)).buffer)
   // Two triangles a quad: x, z of its first corner and of its last but one's opposite, and the lowest and highest it lies.
-  const runs = index.water.filter((w) => w.kind === 'river' || w.kind === 'fall'), reach = (i, x, z) => (runs.some((w) => i * 4 >= w.at && i < w.at / 4 + w.n) ? `${s}:${Math.floor(x / REACH)}:${Math.floor(z / REACH)}` : null)
+  const runs = index.water.filter((w) => ['river', 'lip', 'fall'].includes(w.kind)), reach = (i, x, z) => (runs.some((w) => i * 4 >= w.at && i < w.at / 4 + w.n) ? `${s}:${Math.floor(x / REACH)}:${Math.floor(z / REACH)}` : null)
   for (let i = 0; i < water.length; i += 18) { const X = [], Y = [], Z = []; for (let v = 0; v < 18; v += 3) { X.push(water[i + v]); Y.push(water[i + v + 1]); Z.push(water[i + v + 2]) } quads.push({ reach: reach(i, X[0], Z[0]), x0: Math.min(...X), x1: Math.max(...X), y0: Math.min(...Y), y1: Math.max(...Y), z0: Math.min(...Z), z1: Math.max(...Z) }) }
 }
 const read = performance.now()
