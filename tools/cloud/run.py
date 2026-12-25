@@ -89,8 +89,8 @@ def blender(job):
     return work(job)
 
 
-# Four physical cores: a terrain bake runs four workers.
-@app.function(image=node_image, cpu=4, memory=(4096, 8192), timeout=NODE_TIMEOUT_S, max_containers=MAX_AT_ONCE)
+# A terrain bake runs four workers for its cutting and painting, but is on one thread for most of its time, and a solve for all of it.
+@app.function(image=node_image, cpu=(1, 4), memory=(4096, 8192), timeout=NODE_TIMEOUT_S, max_containers=MAX_AT_ONCE)
 def node(job):
     return work(job)
 

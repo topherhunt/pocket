@@ -3,7 +3,7 @@ import { noise2, hash2, cell2, clamp, lerp, smoothstep } from '../v16/noise.js'
 import { makeColumn } from '../v16/column.js'
 import { distances, pieces } from './grid.js'
 import { swamp } from './swamp.js'
-import { inland } from './inland.js'
+import { inland, hold } from './inland.js'
 
 export const RES = 0.5
 export const OUT = -2 // the label of ground past the planned part
@@ -78,7 +78,9 @@ export function rasterize(plan, { within, box, core }) {
   G.swamp = swamp(G, RES)
   if (G.swamp.islands) clean(G, other.fill(-1), otherY)
   G.inland = inland(G, world, core, RES)
+  const was = y.slice()
   clean(G, other.fill(-1), otherY)
+  hold(G, was, RES)
   G.scree = new Uint8Array(n) // the floor a cliff's planned contour stands on (profiles.js)
   return G
 }
@@ -349,13 +351,14 @@ function landings(G, E) {
   return o
 }
 
-/** The banks that hold the swamp's water in: [cell, the least height (m) it has], for every cell of a wet room near ground that lies lower than its water. */
+/** The banks that hold water in: [cell, the least height (m) it has], for every cell of a swamp's wet room near ground that lies lower than its water, and G.brim (inland.js). */
 function banks(G, E, firm) {
   const { w, y, wl, room, S } = G, out = new Map(), R = Math.ceil(BANK[0] / RES)
   for (let e = 0; e < E.n; e++) for (const [k, l] of [[E.a[e], E.b[e]], [E.b[e], E.a[e]]]) {
     if (wl[k] <= wl[l] + BANK[1] || y[l] > wl[k] + BANK[1]) continue
     for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const c = k + j * w + i; if (i * i + j * j <= R * R && room[c] >= 0 && wl[c] === wl[k] && !firm[c] && !(G.slide && G.slide[c])) out.set(c, wl[k] + BANK[1] + BANK[2] * (0.5 + 0.5 * noise2((G.x0 + (c % w) * RES) / 3, (G.z0 + Math.floor(c / w) * RES) / 3, S + 89))) }
   }
+  G.brim.at.forEach((c, q) => { if (room[c] >= 0 && !firm[c] && !(G.slide && G.slide[c])) out.set(c, Math.max(G.brim.least[q], out.get(c) ?? -Infinity)) })
   return [...out]
 }
 

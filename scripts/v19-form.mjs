@@ -13,6 +13,7 @@ const CHUNK = 64 // metres a side the mesh is made in
 const SCRAP = 25 // the smallest loose piece of the mesh kept (m2)
 const PLAIN = { near: 1.5, far: 4.5, keep: 0.4, rough: 4, rounds: 7 } // a wall with a shelf keeps this share of its roughness within `near` metres of it, and all past `far`, over again until the shelf is gone; after `rough` rounds its planned contour is pressed too
 const MENDS = 20 // how many times the mesh may be mended
+const STOOD = { most: 14, near: 4, late: /^steep slope/ } // a fault met this many times in a row within `near` metres is the plan's, and no mend will cure it, but for those of the kind `late`, which have gone as late as after 16
 const FADE = 5 // metres round rock that is meshed again over which the walls beside it come back to their full push: one standing out next to a bare one is a shelf
 const HARM = 4, FLOOR = 0.6 // a crack this near (m) a place that had to be meshed again is not made there again; and a point of the mesh this near the plan's height is on its floor
 const SHAPE = /^(trap|thin sheet|steep slope|waist|straight wall)/ // the faults that are the rock's shape, and not its quarrel with the graph
@@ -62,7 +63,7 @@ export async function form(J, D, { past, kind, walk, corners, of, start, sheets 
   /** Whether the plan has a floor at (x, y, z), or a tunnel. */
   const floor = (x, y, z) => { if (tight(x, y, z)) return true; const i = Math.floor((x - D.x0) / RES), j = Math.floor((z - D.z0) / RES); for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) if (Math.abs(G.y[(j + b) * G.w + i + a] - y) < FLOOR) return true; return false }
   const closed = (m) => { const torn = holes({ P: m.pos, I: m.idx }, held); if (torn.length) throw new Error(`left: ${torn.length} open edges, the first at ${torn[0].at.map((v) => v.toFixed(0))}`) }
-  let M, near
+  let M, near, stood = [] // where each fault of the last mend was, and how many times in a row
   for (let i = 1; ; i++) {
     const all = (what) => settle(weld(raw.filter(Boolean).map((m) => m[what])), SCRAP)
     M = all('M'); near = all('near')
@@ -86,7 +87,8 @@ export async function form(J, D, { past, kind, walk, corners, of, start, sheets 
       bad = rock.map((t) => t.at); at = [...soft, ...done.left]
       near = press(near, soft, PRESS[c], floor)
     }
-    if (i > MENDS || !odd.length) { if (odd.length) throw new Error(`left: ${odd.map((t) => `${t.what} at ${t.at.slice(0, 3).map((v) => v.toFixed(0))}`).join('; ')}`); closed(near); break }
+    stood = odd.filter((t) => !STOOD.late.test(t.what)).map(({ at: [x, , z] }) => [x, z, 1 + Math.max(0, ...stood.filter((o) => Math.hypot(o[0] - x, o[1] - z) < STOOD.near).map((o) => o[2]))])
+    if (i > MENDS || !odd.length || stood.some((o) => o[2] >= STOOD.most)) { if (odd.length) throw new Error(`left: ${odd.map((t) => `${t.what} at ${t.at.slice(0, 3).map((v) => v.toFixed(0))}`).join('; ')}`); closed(near); break }
     lap(`mending: ${odd.map((t) => `${t.what} at ${t.at.slice(0, 3).map((v) => v.toFixed(0))}`).join('; ')}`)
     const bare = new Uint8Array(G.n), sore = new Uint8Array(G.n), redo = new Set(), done = new Set(), touch = (l) => chunks.forEach(([, ci, cj], c) => { const u = (l % G.w) - ci, v = Math.floor(l / G.w) - cj; if (u >= -2 && v >= -2 && u <= N + 2 && v <= N + 2) redo.add(c) })
     for (const { what, at, cells } of odd) {

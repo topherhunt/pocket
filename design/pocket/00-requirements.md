@@ -625,4 +625,5 @@ Remedies held back until a measured problem calls for them; unlike the wish list
 
 - **A middle distance for houses** (2026-12-16; only if the far card at 60 m proves too little): a simplified stand-in, a cube with a triangular roof, in one InstancedMesh pool for every house in the world, with each building's side view painted on.
 - **Fewer triangles in the farthest terrain** (2026-12-20; only if the terrain's triangles prove too many): re-bake the coarsest levels with fewer triangles. L5 alone is about 44k of a 97k median view, and the far levels are finer for their distance than the near ones.
+- **Recheck only what changed in a terrain bake** (2026-12-25; only if cloud costs prove hard to contain): each mending round checks the whole sector again, though few of its chunks changed. Check only the parts remade, and the whole once at the end.
 - **Texture memory** (2026-12-18; only if memory runs short): GPU-compressed textures (KTX2, ASTC on the Quest) to cut what every texture holds in memory; failing that, free a town's building textures when far from it and load them again on the way back.

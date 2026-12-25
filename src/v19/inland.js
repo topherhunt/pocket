@@ -8,7 +8,7 @@ const STRIP = [2.5, 6] // how wide (m) the ground lowered along a bank or shore 
 const C = 4 // the cells of the coarse net a river is routed over (2 m)
 const RIVERS = [2, 3, 5, 6, 9], OASES = [0, 1, 4, 6, 8] // the sectors that get a river, and those whose desert gets an oasis; no other desert holds water
 const LAKE = { most: 2, apart: 170, half: [11, 19], oasis: [9, 13], fall: 5, dry: 0.35, shelf: 1.6, drop: 1.3, bed: [2.3, 4.2], brim: 0.4 } // lakes: how many a sector, how far apart, half their width, an oasis's, the most the ground may differ about one (m), how far its water lies under its lowest shore, its shelf to wade, the drop past that, its bed's depth, and its shore's height over the water
-const RIVER = { long: [220, 620], half: [2.5, 4], bed: [2.2, 3.9], shelf: 0.5, drop: 1.1, head: 7, under: 0.45, bank: 1.3, sunk: 2.1, cut: 4.2, bend: 0.75, wall: 14, cleft: 9, least: 14, fall: 4.6, climb: 0.14, sway: [9, 58], clear: 30, grow: [0.62, 1.5], pool: 0.75, mouth: 5, tip: 1.2, gap: [17, 4.6, 7.5], rim: 4 } // rivers: how long (m), half the width, the bed's depth, the shelf and drop at its edge, the least wall it springs from, how far its water lies under its lower bank, the bank kept beside it, how deep a wall's foot stands in it, the most a bank is cut down before it is left a wall, how much the ground's noise sways its way, what a fall costs it (m of way), how far its spring is cut into the rock, the least height it springs at, the least fall, how fast the water climbs between falls (m a metre), how far and how often (m) it swings from side to side, how far it keeps from lakes, its width at its source and its end against the rest, how much wider it may lie in open ground, how much wider (m a side) it fans out in the sea, half its width where it leaves the rock, and that cleft's length, the width of the blocks it is broken into, and its height, how wide a rim of rock stands beside it where the ground falls away
+const RIVER = { long: [220, 620], half: [2.5, 4], bed: [2.2, 3.9], shelf: 0.5, drop: 1.1, head: 7, under: 0.45, bank: 1.3, sunk: 2.1, cut: 4.2, bend: 0.75, wall: 14, cleft: 9, least: 14, fall: 4.6, climb: 0.14, sway: [9, 58], clear: 30, grow: [0.62, 1.5], pool: 0.75, mouth: 5, tip: 1.2, gap: [17, 4.6, 7.5], rim: 4, brim: [4, 0.2] } // rivers: how long (m), half the width, the bed's depth, the shelf and drop at its edge, the least wall it springs from, how far its water lies under its lower bank, the bank kept beside it, how deep a wall's foot stands in it, the most a bank is cut down before it is left a wall, how much the ground's noise sways its way, what a fall costs it (m of way), how far its spring is cut into the rock, the least height it springs at, the least fall, how fast the water climbs between falls (m a metre), how far and how often (m) it swings from side to side, how far it keeps from lakes, its width at its source and its end against the rest, how much wider it may lie in open ground, how much wider (m a side) it fans out in the sea, half its width where it leaves the rock, and that cleft's length, the width of the blocks it is broken into, and its height, how wide a rim of rock stands beside it where the ground falls away, and within how far (m) ground that stood over its water stays how far over it
 
 /** Cuts a sector's lakes and at most one river into G: y and wl, G.still on all it laid, rooms split where water parts them. core(x, z): whether a place is the sector's own. Returns { lakes: [{ x, z, level, half, oasis }], river: null or { pts: [x, z, level, half ...], falls, long } }. */
 export function inland(G, world, core, RES) {
@@ -205,6 +205,29 @@ export function inland(G, world, core, RES) {
     for (let k = 0; k < n; k++) if (laid[k]) G.still[k] = 1
     G.biome = Uint8Array.from([...G.biome, ...bio]); G.count += bio.length
   }
+}
+
+/** After rooms have changed hands (relief.js, clean): the ground that sank with a bed since `was`, the heights before it, takes its water, and what lies beside the water stands over it and is told how low it may settle: G.brim = { at: cells, least: heights (m) }. */
+export function hold(G, was, RES) {
+  const { w, h, n, room, y, wl, stream } = G, R = RIVER.brim[0] / RES, at = [], least = []
+  for (let k = 0; k < n; k++) if (stream[k] && y[k] >= wl[k]) stream[k] = 0
+  let ring = []
+  for (let k = 0; k < n; k++) if (stream[k]) ring.push(k)
+  for (let i = 0; i < R && ring.length; i++) {
+    const next = []
+    for (const k of ring) for (const l of [k - 1, k + 1, k - w, k + w]) if (room[l] === room[k] && !stream[l] && y[l] < was[l] && y[l] < wl[k] - 0.1 && y[l] > wl[k] - RIVER.sunk - 0.6) { stream[l] = 1; G.still[l] = 1; wl[l] = wl[k]; next.push(l) }
+    ring = next
+  }
+  const D = distances(stream, w, h)
+  for (let k = 0; k < n; k++) {
+    if (!D.d[k] || D.d[k] > R * R || room[k] < 0) continue
+    // Beside a fall the ground need only stand over the foot's water.
+    let lv = Infinity
+    if (y[k] < wl[D.near[k]] + RIVER.brim[1]) { for (let b = -R; b <= R; b++) for (let a = -R; a <= R; a++) if (stream[k + b * w + a]) lv = Math.min(lv, wl[k + b * w + a]) } else lv = wl[D.near[k]]
+    if (lv < 0.07) continue // the sea's own shore
+    at.push(k); least.push(lv + RIVER.brim[1]); y[k] = Math.max(y[k], lv + RIVER.brim[1])
+  }
+  G.brim = { at: Int32Array.from(at), least: Float32Array.from(least) }
 }
 
 /** A min-heap of [key, value]. */
