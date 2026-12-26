@@ -1,6 +1,5 @@
 // The walk gate of a baked v19 sector, on the triangles it ships: node scripts/check-v19-walk.mjs [name=s0] [--list]. Fails on a trap, on ground that disagrees with the pathability graph, and on a crossing to a dead end of one room. What it holds and how: design/pocket/23-terrain-v17.md, The gates.
 import { writeFileSync } from 'node:fs'
-import { makeWorld } from '../src/v19/world.js'
 import { makeGround, traps, disputes, strays, RES, BROAD, PATCH } from './v19-mesh.mjs'
 
 const name = process.argv[2]?.startsWith('-') ? 's0' : process.argv[2] ?? 's0', all = process.argv.includes('--list')
@@ -23,13 +22,13 @@ for (const [what, n] of [['drop', drops.length], ['slide', slides.length]]) {
   if (what === 'slide') say(!T.slide.spilt.length, 'no slide ends at a drop that could kill, nor spills over one', told(T.slide.spilt))
 }
 
-// A crossing's two sides, with it taken away: each holds two rooms or more. One wholly on a neighbour's ground is that one's to check.
-const dead = [], world = makeWorld(G.index.seed), mine = (x, z) => G.index.sectors.includes(world.sectorAt(x, z))
-built.forEach(([a, b], i) => {
-  if (!mine(links[i].ax, links[i].az) && !mine(links[i].bx, links[i].bz)) return
-  if (a < 0 || b < 0) { dead.push(`${links[i].kind} ${i} ends in no room: ${url([links[i].ax, links[i].ay, links[i].az])}`); return }
-  for (const s of [a, b]) if (![...ways, ...built.filter((_, j) => j !== i)].some(([p, q]) => (p === s) !== (q === s))) dead.push(`${links[i].kind} ${i} to room ${s}: ${url(nodes[s])}`)
-})
+// A crossing's two sides, with it taken away: each holds two rooms or more. A side is checked by the sector whose ground that end stands on once stitched, since a neighbour sees its rooms cut off at the plan's edge.
+const dead = []
+built.forEach((ends, i) => ends.forEach((s, e) => {
+  if (!links[i].own[e]) return
+  if (s < 0) { dead.push(`${links[i].kind} ${i} ends in no room: ${url(e ? [links[i].bx, links[i].by, links[i].bz] : [links[i].ax, links[i].ay, links[i].az])}`); return }
+  if (![...ways, ...built.filter((_, j) => j !== i)].some(([p, q]) => (p === s) !== (q === s))) dead.push(`${links[i].kind} ${i} to room ${s}: ${url(nodes[s])}`)
+}))
 say(!dead.length, `no crossing leads to a dead end of one room (${built.length})`, dead)
 
 // Traps: ground a fall perhaps survived leads to, that no climb, crossing or sure drop leads back from.

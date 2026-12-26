@@ -6,7 +6,7 @@
 
 1. **Your order is right, and villages do come before trees.** I would add one step at the front, a survey of the land, and four in the middle that your list leaves out: the coast and water, corruption, gates with their keys, and the places quests need.
 2. **Bake whatever other things depend on; compute whatever nothing depends on.** Towns, roads, places, trees and large rocks are baked by a script. Shrubs, grass, pebbles, creatures and travellers are worked out live from a seed. So yes, I agree about the small plants.
-3. **Judge placement in a terrain viewer page, not at `/`.** Start on v18 now and rerun on v19 when it is locked.
+3. **Judge placement in a terrain viewer page, not at `/`.** That page is `content-planning.html`, on v19's provisional bake, and is rerun when v19 is locked.
 4. **One step at a time, each seen and approved before the next is built on it.** That is the main guard against another hands-off build.
 5. **Of v5's placement code I would keep one algorithm whole, the town fitter, if it wins you over by eye, and four small rules.** The rest goes.
 
@@ -16,7 +16,7 @@ Each step reads only the steps above it and writes one file of its own. Rerunnin
 
 | # | Step | What it decides | Why it sits here |
 |---|---|---|---|
-| 1 | **Terrain and paths** | Ground, water, the walk graph | v18 is locked, v19 is baking |
+| 1 | **Terrain and paths** | Ground, water, the walk graph | v19 is built, pending small fixes |
 | 2 | **Survey of the land** (new) | For every spot: walking distance from the start, district, biome, distance to water and coast, dead end or through way, chokepoint, shelter, view, room for a building | Every later step asks these questions, and should get one answer |
 | 3 | **The fixed points** | The opening cove, wreck and hut; the Vault | They have the fewest possible sites, so they choose first |
 | 4 | **Towns and settlements** | Site, houses, doors, yards, safe ground | The largest footprints after the Vault |
@@ -66,13 +66,15 @@ The test: **does anything else need to know where it is?**
 
 ## Where to look at it
 
-**A viewer page.** Your v18 page shows real terrain and paths already. A page of its own would draw the same terrain and add one switch per step: towns, roads, levels as colour, gates, trees. It needs two views: from above, to judge the spread, and at eye height, to judge the feel.
+**The content planning page**, `content-planning.html` (`src/content/`), is the v19 viewer with the game's own content on its ground, over whichever v19 bake is on disk: after a rebake, reload it. It takes everything the v19 page's URL takes, opens on the whole island, and `trees=0` leaves the trees out. Each step to come adds a switch: towns, roads, levels as colour, gates.
+
+**Its trees** stand on v19's stand-in spots, each spot choosing its kind, size, turn and moss from its own position, so a spot that survives a rebake keeps its tree (`src/content/placed-trees.js`). Palm spots, which are only at oases, take the plantain. Boulders are still stand-ins. Two faults come with the spots, which were spaced for thin trunks: about half the jungle's trees run into a neighbour's trunk (under 5% elsewhere), and some trees on river banks overhang or float. The trees wear the viewer's light, haze and tone, not the game's. All 8,320 are planted at once, which takes 20,000 places in the shared card pool against the game's 12,288, so the game must plant only what is near the player or hold a larger pool.
 
 **Why not `/` yet.** The game at `/` runs on the 42-room island, and no game code reads v17, v18 or v19. Moving it over means new ground loading, collision and water, and everything that asks "which room am I in": levels, guardians, medals, wild creatures, saves. That work is needed, but it would show you terrain with nothing on it. The natural moment is after steps 3 to 5, when there is a cove, a hut, a town and a road to walk between them.
 
 **The cost of the viewer.** It does not run in VR today, and size and distance are judged best in a headset. So I would plan a headset look at the first town before building the rest.
 
-**v18 or v19.** Rivers and lakes change v19's paths, so v18's town sites will not all survive. The scripts will. Work done on v18 is only wasted if it is done by hand.
+**Before v19 is final.** Its bugfixes can still move paths, so town sites may not all survive. The scripts will. Work is only wasted if it is done by hand.
 
 **A small trial for the trees, if you want one while v19 bakes.** The viewer already stands a cone or blob at each of those 9,805 spots. Swapping in your picked trees at the same spots would show their size, spacing and distance on real ground, with no placement rules and nothing to keep. It says nothing about where trees belong, only how they look there.
 
@@ -90,7 +92,7 @@ Most are in [maybe-ideas.md](maybe-ideas.md) "Room fillers", the wish list and t
 
 | What it gives you | Things |
 |---|---|
-| **A fight** | A flock of one family that all join in (*new*; how many is conflict C116) · a nest guarded by its parents · a creature blocking a road · a trainer who challenges you · a roaming apex to flee from · a sleeping giant to creep past · a nest robbed, its parents on the warpath |
+| **A fight** | A flock of one family that all join in (*new*; up to six at once, the rest stepping in as flockmates fall) · a nest guarded by its parents · a creature blocking a road · a trainer who challenges you · a roaming apex to flee from · a sleeping giant to creep past · a nest robbed, its parents on the warpath |
 | **Someone to meet** | A friendly wanderer · a trainer who needs help · a trainer cornered by a wild creature · a lost child or a stray tame · a pedlar's camp that moves · a hermit · a farm family · a fisher who trades · a toll-keeper at a bridge · a trainer's camp with a sparring ring |
 | **Something to take** | A treasure chest · a builder relic · a dead traveller's pack under a ledge · a crate on the tideline · a satchel snagged in a tree · herbs, mushrooms, berries and honeycomb for brewing · a Pocket lost in the grass of an old battlefield · an egg |
 | **Somewhere to rest** | A lean-to with one healing bed · a hot spring that heals creatures · a cold campsite with a page of someone's journal |
@@ -166,7 +168,6 @@ In the order they block work:
 2. **How many human towns?** The ruling is 2 or 3 settlements per people, but the roadmap has human towns in all six biomes, and their buildings are made. Is that one per biome, or 2 or 3 per biome? It sets the shape of the road network.
 3. **How firm is the encouraged route?** A main road you can leave at will, or a line whose gates mostly hold you to it?
 4. **How often should you meet something?** On 5.6 km² of floor, one small find per 100 m square is about 560; per 50 m square, about 2,200.
-5. **How large is a flock?** Six is the most that fight on a side today (C116).
-6. **Which scattered ideas do you want?** Strike or star the table above.
+5. **Which scattered ideas do you want?** Strike or star the table above.
 
-The first thing I would build, once you agree, is the survey (step 2) as colours on the v18 terrain. It places nothing, everything needs it, and you can check it at a glance.
+The first thing I would build, once you agree, is the survey (step 2) as colours on the content planning page. It places nothing, everything needs it, and you can check it at a glance.

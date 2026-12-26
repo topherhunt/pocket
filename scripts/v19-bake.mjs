@@ -1,5 +1,5 @@
 // Bake one sector of the v19 island at full detail, the rest as its bare coarse land: node scripts/v19-bake.mjs [--sector 0] [--seed 1] [--name s0]. Writes public/world-v19/<name>/ in the format of design/pocket/23-terrain-v17.md.
-import { ribbon } from './v19-ribbon.mjs'
+import { ribbon, dammed, drowned } from './v19-ribbon.mjs'
 import { mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { deflateSync, deflateRawSync, crc32 } from 'node:zlib'
@@ -71,6 +71,10 @@ const water = [], flow = []
 { const flat = sheets.splice(0), lake = (q) => lakes.some((l) => Math.abs(flat[q + 1] - l.level) < 1e-3 && Math.hypot(flat[q] - l.x, flat[q + 2] - l.z) < l.half * 1.6 + 8), run = (kind, put) => { const at = sheets.length; put(); if (sheets.length > at) water.push({ at: at * 4, n: sheets.length - at, kind }) }
   for (const kind of ['swamp', 'lake']) run(kind, () => { for (let q = 0; q < flat.length; q += 18) if (lake(q) === (kind === 'lake')) sheets.push(...flat.slice(q, q + 18)) })
   if (river) for (const [kind, { pos, flow: f }] of Object.entries(ribbon(river.pts, (x, z) => G.y[Math.round((z - D.z0) / RES) * G.w + Math.round((x - D.x0) / RES)]))) if (pos.length) { run(kind, () => { for (const v of pos) sheets.push(v) }); water.at(-1).flow = flow.length * 4; for (const v of f) flow.push(v) }
+  const under = drowned(G, water.filter(({ kind }) => kind !== 'swamp' && kind !== 'lake').flatMap(({ at, n }) => sheets.slice(at / 4, at / 4 + n)))
+  const told = (list, how) => list.map((o) => `${o.m2.toFixed(0)} m2, up to ${o.deep.toFixed(1)} m ${how}, at ${[o.x, o.y, o.z].map((v) => v.toFixed(0))}`).join('; '), dams = dammed(G)
+  if (under.length) throw new Error(`the river stands over dry ground: ${told(under, 'deep')}`)
+  if (dams.length) throw new Error(`the river's bed dams it: ${told(dams, 'high')}`)
 }
 
 // A pack is held to the ground it draws; the rest of its margin is a neighbour's, drawn and checked in that one's pack.
@@ -135,7 +139,7 @@ writeFileSync(`${dir}/walk.bin`, deflateRawSync(Buffer.concat([Buffer.from(Int16
 writeFileSync(`${dir}/soil.bin`, deflateRawSync(soilMap(D, V, (k) => maps.light[k * 3 + 2])))
 for (let k = 0; k < G.n; k++) maps.light[k * 3 + 2] = maps.light[k * 3 + 1]
 for (const m of ['floor', 'light']) webp(`${dir}/${m}`, G.w, G.h, maps[m], m === 'floor' ? 88 : 80)
-const r1 = (v) => +v.toFixed(2), built = J.links.map((l) => ({ kind: l.kind, ax: r1(l.ax), ay: r1(l.ay), az: r1(l.az), bx: r1(l.bx), by: r1(l.by), bz: r1(l.bz), w: l.w, sag: l.sag, low: l.low, water: l.water }))
+const r1 = (v) => +v.toFixed(2), owned = (k) => (!J.stitched || J.own[k] ? 1 : 0), built = J.links.map((l) => ({ own: [owned(l.ka), owned(l.kb)], kind: l.kind, ax: r1(l.ax), ay: r1(l.ay), az: r1(l.az), bx: r1(l.bx), by: r1(l.by), bz: r1(l.bz), w: l.w, sag: l.sag, low: l.low, water: l.water }))
 writeFileSync(`${dir}/index.json`, JSON.stringify({ seed, sectors, sun: SUN, start: [s.x, s.y, s.z].map(r1), map: { x0: D.x0, z0: D.z0, w: G.w, h: G.h, res: RES }, levels: LEVELS, tiles: tiles.map((t) => t.head), far: backs.map((t) => t.head), water, built, stats: J.line }))
 ;(await import('./v19-finish.mjs')).finish(dir.split('/').pop()) // its ladders and the drawn map of paths, off the finished ground
 lap(`packed ${dir}: ${(at / 1e6).toFixed(1)} MB of tiles, ${trees.length / 5} trees and boulders`)

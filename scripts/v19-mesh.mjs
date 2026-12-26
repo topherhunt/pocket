@@ -288,12 +288,13 @@ export function strays({ FLAG, FIRST, COL, H, N, M, kind, pos }, { A, holds }, o
 export const BROAD = 5 // how far (m) off its drawn line a way may run
 export const ALONG = { run: 12, off: 0.2, every: 2 }, UP = { run: 6, rms: 0.15, every: 4 } // a wall is straight along if a level cut of it keeps within `off` of a line for `run`, and straight up if an upright cut does
 const THIN = 0.05 // a face narrower than this (m) ends no wall, whichever way it looks
-/** The water's level by cell as the sheets W are drawn: the sea, or an inland sheet. A fall is no standing water, and counts for none. The plan's own level runs on into the banks, where none is. Shared, for workers. */
+const FALLS = 0.87 // the least a face of a waterfall drops (m)
+/** The water's level by cell as the sheets W are drawn: the sea, or an inland sheet. A fall is no standing water, and counts for none; a river's sliver on the inside of a bend may be as steep, but never drops FALLS. The plan's own level runs on into the banks, where none is. Shared, for workers. */
 export function levels(W, { x0, z0, w, h }) {
   const L = new Float32Array(new SharedArrayBuffer(w * h * 4))
   for (let q = 0; q < W.length; q += 9) {
     const ax = W[q], az = W[q + 2], bx = W[q + 3] - ax, bz = W[q + 5] - az, cx = W[q + 6] - ax, cz = W[q + 8] - az, by = W[q + 4] - W[q + 1], cy = W[q + 7] - W[q + 1], det = bz * cx - bx * cz
-    if (Math.abs(det) < 1e-9 || Math.hypot(by * cz - bz * cy, bx * cy - by * cx) > 0.5 * Math.abs(det)) continue
+    if (Math.abs(det) < 1e-9 || Math.hypot(by * cz - bz * cy, bx * cy - by * cx) > 0.5 * Math.abs(det) && Math.max(0, by, cy) - Math.min(0, by, cy) > FALLS) continue
     for (let j = Math.max(0, Math.ceil((az + Math.min(0, bz, cz) - z0) / RES)); j < h && z0 + j * RES <= az + Math.max(0, bz, cz); j++) for (let i = Math.max(0, Math.ceil((ax + Math.min(0, bx, cx) - x0) / RES)); i < w && x0 + i * RES <= ax + Math.max(0, bx, cx); i++) {
       const px = x0 + i * RES - ax, pz = z0 + j * RES - az, u = (pz * cx - px * cz) / det, v = (bz * px - bx * pz) / det
       if (u >= -1e-6 && v >= -1e-6 && u + v <= 1 + 1e-6) L[j * w + i] = Math.max(L[j * w + i], W[q + 1] + u * (W[q + 4] - W[q + 1]) + v * (W[q + 7] - W[q + 1]))

@@ -1,4 +1,6 @@
 // A river's surface as the pack holds it: a ribbon down its line, and its falls, each a sheet bowed out downstream with its sides turned back into the rock (design/pocket/26-terrain-v19.md, "Rivers").
+import { pieces } from '../src/v19/grid.js'
+import { levels, RES } from './v19-mesh.mjs'
 const ACROSS = [-1, -0.66, -0.25, 0.25, 0.66, 1], EDGES = [-1, 1] // the columns, in half widths: of a fall and its lip, and of the river elsewhere
 const FIT = { step: 0.25, look: 7, into: 2.5, over: 0.25, open: 1.2 } // each bank is looked for every `step` metres, up to `look` past the half width; the ribbon runs up to `into` metres into it, while the ground stands `over` its water, and `open` metres past the half width where there is none
 const STEEP = 2 // a step down the line taller than this (m) is a fall
@@ -78,4 +80,20 @@ export function ribbon(pts, ground) {
     for (let q = 0; q + 1 < lines.length; q++) sew(q ? out.fall : out.lip, lines[q], lines[q + 1])
   }
   return out
+}
+
+const DROWNED = { under: 0.3, most: 6 } // ground this far (m) under the river's drawn water that the plan calls dry, and the most of it (m2) one place may have: a few metres lie behind any fall
+const DAMMED = { over: 0.5, most: 1.5 } // riverbed this far (m) over its own water, and the most of it (m2) one place may have
+/** Where a riverbed stands over the water it is to hold, as a dam at a fall's lip: [{ m2, deep, x, y, z }], the worst first. */
+export const dammed = ({ w, h, n, x0, z0, y, wl, stream }) => clumps({ w, h, n, x0, z0, y }, (k) => stream[k] && y[k] > wl[k] + DAMMED.over, (k) => y[k] - wl[k], DAMMED.most)
+/** The ground where on(k) holds, by the piece: how much of it, and where by(k) is most. */
+function clumps({ w, h, n, x0, z0, y }, on, by, most) {
+  const P = pieces(w, h, on, () => true), out = P.size.map((size) => ({ m2: size * RES * RES, deep: 0, x: 0, y: 0, z: 0 }))
+  for (let k = 0; k < n; k++) { const o = out[P.of[k]]; if (o && by(k) > o.deep) Object.assign(o, { deep: by(k), x: x0 + (k % w) * RES, y: y[k], z: z0 + Math.floor(k / w) * RES }) }
+  return out.filter((o) => o.m2 > most).sort((a, b) => b.m2 - a.m2)
+}
+/** Where the river as drawn, its triangles `pos`, stands over ground the plan calls dry: [{ m2, deep, x, y, z }], the worst first. No mend of the mesh cures it. */
+export function drowned(G, pos, most = DROWNED.most) {
+  const { w, h, x0, z0, room, y, wl } = G, level = levels(pos, { x0, z0, w, h })
+  return clumps(G, (k) => room[k] >= 0 && level[k] > 0.1 && y[k] < level[k] - DROWNED.under && !(y[k] < wl[k]), (k) => level[k] - y[k], most)
 }

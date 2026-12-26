@@ -92,7 +92,7 @@ Soon after the terrain is locked (00-requirements.md "Leafy and needly trees are
 - [x] **Topher picks the trees of each biome** (00-requirements.md "The trees of each biome"; `BIOME_TREES` in `src/props/nature.js`).
 - [x] **Give each pick its far card**, and forest and snow their clump cards ([flora/ragged-trees.md](flora/ragged-trees.md) "What the game draws").
 - [ ] **Look at the test wood in the headset** (`tools/trees/wood/headset.html`, ready to run): the sizes, the swap, and whether 128 px pictures are sharp enough. Its speed test is under Performance testing.
-- [ ] **Plant them in the real terrain** once Topher says it is ready (v19) and its towns and roads are placed, which trees must keep clear of ([27-placing-content.md](27-placing-content.md)), in place of the stand-ins, with the approved plants: the plantain palm on shores, the cactuses and the Joshua tree in the desert and canyon. The older client at `/` still plants the discarded species (`src/game/world/foliage-art.js`).
+- [ ] **Plant them in the real terrain** once Topher says it is ready (v19) and its towns and roads are placed, which trees must keep clear of ([27-placing-content.md](27-placing-content.md)), in place of the stand-ins. They already stand on the stand-ins' own spots in `content-planning.html`; what is left is spots fit for their real widths, on ground that holds them, and coast palms: the plantain palm on shores, the cactuses and the Joshua tree in the desert and canyon. The older client at `/` still plants the discarded species (`src/game/world/foliage-art.js`).
 - [ ] **Fill the jobs the discarded plants had**, or drop them: see "Verdicts" in [flora/species.md](flora/species.md).
 
 ## The game content placer

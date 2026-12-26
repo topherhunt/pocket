@@ -12,6 +12,7 @@ import { loadGroundArray } from '../game/world/terrain.js'
 import { LAYER, LAYERS as TILES, layerMetres } from '../world/ground-layers.js'
 import { makeWater } from './water.js'
 import { makeBed, MURK } from './bed.js'
+import { guests } from './guests.js'
 
 const q = new URLSearchParams(location.search), first = q.get('w') ?? 's0'
 const hud = document.querySelector('#hud'), hudText = hud.querySelector('.qa-hud-text'), copyCam = hud.querySelector('.qa-copy-cam'), spinner = hud.querySelector('.qa-loading')
@@ -476,7 +477,7 @@ if (q.get('trees') !== '0') {
   const t = new Float32Array(L.trees), n = t.length / 5, rnd = (i, s) => { const v = Math.sin(i * 12.9898 + s * 78.233) * 43758.5453; return v - Math.floor(v) }
   const blocks = new Map()
   for (let i = 0; i < n; i++) {
-    if (!own(t[i * 5], t[i * 5 + 2])) continue
+    if (!own(t[i * 5], t[i * 5 + 2]) || (guests.trees && t[i * 5 + 4] < 8)) continue
     const b = t[i * 5 + 4], shape = b >= 8 ? 2 : b === 6 ? 3 : b === 5 || ((b === 4 || b === 2) && rnd(i, 1) < 0.35) ? 1 : 0, key = `${shape},${Math.floor(t[i * 5] / 256)},${Math.floor(t[i * 5 + 2] / 256)}`
     if (!blocks.has(key)) blocks.set(key, [])
     blocks.get(key).push(i)
@@ -819,6 +820,7 @@ function frame(now) {
   const made = lod(dt)
   sky.position.copy(p); sea.position.set(p.x, 0, p.z); water.uTime.value = now / 1000
   shared.uUnder.value = bed.update(p) ? 1 : 0
+  guests.frame?.({ renderer, scene, camera, packs, owns: (k, x, z) => !all || ownerAt(x, z) === k.index.sectors[0], sky: shared, glsl: NOISE, finished: layer === 'finished', loading })
   renderer.render(scene, camera)
   calm = !settle && made ? calm + 1 : 0
   window.__shot = calm >= 3 && spinner.hidden

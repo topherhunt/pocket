@@ -66,28 +66,31 @@ export function reread(G, E) {
 }
 
 /**
- * Shifts every shelf and pit the start cannot reach, yet that lies under ground it does, level with whichever such neighbour is nearest in height: however a player gets down there, they walk off it. One with a sure drop off it is left.
+ * Shifts every shelf and pit the start cannot reach, yet that lies under ground it does, level with whichever such neighbour is nearest in height: however a player gets down there, they walk off it. One with a sure drop off it is left, and none sinks under the river it is a bank of (G.brim). Riverbed at its edge does not rise with it, which would dam the river, but sinks too deep to stand on.
  * Returns the ledges to go on with and how many were shifted.
  */
 export function fill(G, E, Z, F, R, firm) {
-  const { w, n, y, room } = G, near = new Map(), wide = new Set()
+  const { w, n, y, wl, room } = G, sinks = (k, s) => G.stream[k] && y[k] + s.d > wl[k], near = new Map(), wide = new Set(), least = new Map()
+  G.brim.at.forEach((k, i) => { const p = Z.of[k]; if (p >= 0) least.set(p, Math.max(least.get(p) ?? -Infinity, G.brim.least[i] - y[k])) })
   for (let e = 0; e < E.n; e++) for (const [a, b] of [[E.a[e], E.b[e]], [E.b[e], E.a[e]]]) {
     const p = Z.of[a], q = Z.of[b]
     if (p < 0 || q < 0 || p === q || R.kept[p] || !R.kept[q]) continue
     const d = y[b] - y[a], s = near.get(p) ?? { up: false, d: Infinity, a, b }
     if (d > 0) s.up = true
-    if (Math.abs(d) < Math.abs(s.d)) { s.d = d; s.a = a; s.b = b }
+    if (Math.abs(d) < Math.abs(s.d) && !(d < Math.min(0, least.get(p)))) { s.d = d; s.a = a; s.b = b }
     near.set(p, s)
   }
+  for (const [p, s] of near) if (s.d === Infinity) near.delete(p)
   for (const [p, s] of near) if (!s.up || [...F.sure[p]].some((q) => R.kept[q])) near.delete(p)
   if (!near.size) return { E, shifted: 0 }
   // A shelf that is part of a wider room becomes a room of its own.
   const of = new Map()
-  for (let k = 0; k < n; k++) if (room[k] >= 0) { const s = near.get(Z.of[k]); if (!s) wide.add(room[k]) }
+  for (let k = 0; k < n; k++) if (room[k] >= 0) { const s = near.get(Z.of[k]); if (!s || sinks(k, s)) wide.add(room[k]) }
   const bio = []
   for (let k = 0; k < n; k++) {
     const p = Z.of[k], s = p < 0 ? undefined : near.get(p)
     if (!s) continue
+    if (sinks(k, s)) { y[k] = Math.min(y[k], wl[k] - WADE - 0.5); continue }
     y[k] += s.d
     if (!wide.has(room[k])) continue
     const id = `${p}:${room[k]}`

@@ -217,11 +217,11 @@ function spread(G, own) {
     ring = left
   }
 }
-/** Gives the cells of `left` to rooms p and q, ring by ring, each to the one most beside it, its floor run on from there. */
-export function deal({ w, room, y }, left, p, q) {
+/** Gives the cells of `left` to rooms p and q, ring by ring, each to the one most beside it, its floor run on from there; no riverbed is lifted out of its water, which would dam a fall at its lip. */
+export function deal({ w, room, y, wl, stream }, left, p, q) {
   while (left.length) {
     const take = []
-    for (const k of left) { let np = 0, nq = 0, sp = 0, sq = 0; for (const l of [k - 1, k + 1, k - w, k + w]) if (room[l] === p) { np++; sp += y[l] } else if (room[l] === q) { nq++; sq += y[l] } if (np + nq) take.push([k, np >= nq ? p : q, np >= nq ? sp / np : sq / nq]) }
+    for (const k of left) { let np = 0, nq = 0, sp = 0, sq = 0; for (const l of [k - 1, k + 1, k - w, k + w]) if (room[l] === p) { np++; sp += y[l] } else if (room[l] === q) { nq++; sq += y[l] } const v = np >= nq ? sp / np : sq / nq; if (np + nq && !(stream[k] && v > wl[k])) take.push([k, np >= nq ? p : q, v]) }
     if (!take.length) break
     for (const [k, to, v] of take) { room[k] = to; y[k] = v }
     left = left.filter((k) => room[k] !== p && room[k] !== q)
