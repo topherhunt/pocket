@@ -6,12 +6,12 @@
 
 Ideas Topher wants in the game, waiting to be worked into the bible and the briefs. Each says where it would land.
 
+- Revisit the terrain & path generator. Would pathing be easier to reason about, and biomes be easier to carve without creating traps, if we reason about the world as nested voronoi cells? Inspiration [here](https://www.media.mit.edu/projects/non-overlapping-floral-patterns/overview/).
 - **Message boxes.** Every human town has a message box, at the inn or at a trading post. People you've met elsewhere write to you there, and every box shows the same mail, so it doesn't matter which town you check from. You find out only by going to a box and looking, so checking every day or so becomes a habit. You can't write back. It's a human system: the nonhuman peoples have their own buildings and ways, and none of them join it. Uses:
   - An egg's human caretaker writes now and then, and tells you when it hatches. Today `systems/eggs.md` has you find out only when you come back to the keeper.
   - Quests built on correspondence: someone goes off to do their part and promises to write when they're ready to meet. Their message is how the quest advances and tells you where to go next.
 
   Lands in: quests (a correspondence block in `quests/blocks.md`), combat-taming (`systems/eggs.md`), trust-languages (who knows you well enough to write), architecture and props (the box and the building it's in). Open: is the trading post its own building or part of the inn. Source: Topher, 2026-10-20 and 2026-10-21.
-
 - **Sniffing out nests.** Some way to sense the direction of the nearest nest, so a player who wants an egg can go looking instead of only stumbling on one. Lands in: combat-taming (`systems/eggs.md`), wildlife (nest placement). Open: whether it's a creature's skill, an item or a sense you learn. Source: Topher, 2026-10-21.
 
 - **Nests per family.** Today one nest mesh per creature category ([wildlife/nests.md](wildlife/nests.md)). Later, nests with lore and realism per family: Stumpowl's hollow-tree ledge, Sapweaver's sap-sealed knot opened into a cup, Morrowmaw's warm pool rim, sized and dressed to their makers. Lands in: wildlife (nests.md, the meshes), creatures (the roster's Egg column). Source: Topher, 2026-10-21.

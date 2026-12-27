@@ -6,7 +6,7 @@ import { RES } from './relief.js'
 import { distances } from './grid.js'
 import { F as STRIDE } from './field.js'
 
-// sRGB, in world.js biome order, and last the sand of a lake's bed (BED). grass: the two floor tones. dirt: a worn way. rock: the base tone of a face, and beds: how strongly its strata show.
+// sRGB, in world.js biome order, and last the sand of a lake's bed (BED) and the mud of a swamp's (MIRE). grass: the two floor tones. dirt: a worn way. rock: the base tone of a face, and beds: how strongly its strata show.
 const PAL = [
   { grass: [[0.36, 0.52, 0.2], [0.5, 0.6, 0.25]], dirt: [0.66, 0.56, 0.38], rock: [[0.72, 0.7, 0.62], [0.6, 0.6, 0.56]], beds: 0.3 },
   { grass: [[0.86, 0.66, 0.43], [0.78, 0.54, 0.35]], dirt: [0.9, 0.75, 0.55], rock: [[0.76, 0.37, 0.22], [0.84, 0.5, 0.31]], beds: 1 },
@@ -15,10 +15,12 @@ const PAL = [
   { grass: [[0.33, 0.45, 0.24], [0.46, 0.52, 0.24]], dirt: [0.36, 0.32, 0.23], rock: [[0.25, 0.26, 0.29], [0.33, 0.34, 0.36]], beds: 0.1 },
   { grass: [[0.94, 0.96, 0.99], [0.86, 0.9, 0.97]], dirt: [0.78, 0.82, 0.9], rock: [[0.42, 0.46, 0.55], [0.33, 0.36, 0.45]], beds: 0.3 },
   { grass: [[0.86, 0.78, 0.56], [0.78, 0.7, 0.5]], dirt: [0.8, 0.72, 0.52], rock: [[0.6, 0.6, 0.56], [0.5, 0.5, 0.48]], beds: 0 },
+  { grass: [[0.29, 0.225, 0.155], [0.185, 0.145, 0.105]], dirt: [0.24, 0.185, 0.13], rock: [[0.25, 0.26, 0.29], [0.33, 0.34, 0.36]], beds: 0.1 },
 ]
-// SLIP: a slide's bare ground per biome: leaf litter, scree, wet mud, sand, mud, packed snow.
-const SAND = [0.9, 0.83, 0.62], SLIP = [[0.5, 0.42, 0.25], [0.95, 0.76, 0.56], [0.36, 0.31, 0.2], [0.98, 0.88, 0.63], [0.36, 0.31, 0.2], [0.78, 0.88, 0.97]], LEE = [0.74, 0.55, 0.34], WHITE = [0.95, 0.97, 1], MUD = [0.27, 0.25, 0.17], DEEP = [0.03, 0.09, 0.11]
+// SLIP: a slide's bare ground per biome: leaf litter, scree, wet mud, sand, mud, packed snow; and a lake's and a swamp's bed.
+const SAND = [0.9, 0.83, 0.62], SLIP = [[0.5, 0.42, 0.25], [0.95, 0.76, 0.56], [0.36, 0.31, 0.2], [0.98, 0.88, 0.63], [0.36, 0.31, 0.2], [0.78, 0.88, 0.97], [0.9, 0.83, 0.62], [0.24, 0.185, 0.13]], LEE = [0.74, 0.55, 0.34], WHITE = [0.95, 0.97, 1], MUD = [0.27, 0.25, 0.17], SILT = [0.4, 0.32, 0.225]
 const BED = 6, BEDDED = 0.6 // a lake's floor is sand from this deep (m) on; its steeper faces are rock like any other
+const MIRE = 7, RIM = 0.12, LAP = 1.25 // a swamp's bed is mud from this far (m) over its water down, and runs this far (m) into the grass
 const LOW = [0.3, 0.95] // a step under this (m) is the soil's own colour, and over that bare rock
 const AO_STEP = [1.2, 3.5, 9], AO_W = [0.35, 0.35, 0.3]
 const SHADE = { res: 4, reach: 560, near: 40 } // the coarse heights shadows are cast over, how far (m) past the box, and how far from a point the grid itself is read
@@ -30,11 +32,12 @@ const shared = (T, n) => new T(new SharedArrayBuffer(n * T.BYTES_PER_ELEMENT))
 /** What the paint needs beside the field's own arrays, on shared memory: { soil, next, part, worn, shade, wind }. ways: lines (x, y, z ...) worn into the ground. */
 export function survey(D, solved, ways) {
   const { w, h, x0, z0, y, kind, bio } = D, { world, plan } = solved, n = w * h
-  // soil: the biome under each cell, BED on a lake's floor, 255 for the seabed. next, part: the nearest other biome within FADE m, and its share of the colour; under the sea, next is the biome of the shore.
+  // soil: the biome under each cell, BED on a lake's floor, MIRE on a swamp's, 255 for the seabed. next, part: the nearest other biome within FADE m, and its share of the colour; under the sea, next is the biome of the shore.
   const soil = shared(Uint8Array, n), next = shared(Uint8Array, n), part = shared(Uint8Array, n), worn = shared(Uint8Array, n)
   for (let k = 0; k < n; k++) soil[k] = kind[k] === 3 ? (y[k] < 0.3 ? 255 : world.biomeAt(x0 + (k % w) * RES, z0 + Math.floor(k / w) * RES)) : bio[k]
   { const { wl, inland } = solved.G; for (const l of inland.lakes) { const R = Math.ceil((l.half * 1.6 + 6) / RES), i = Math.round((l.x - x0) / RES), j = Math.round((l.z - z0) / RES); for (let b = -R; b <= R; b++) for (let a = -R; a <= R; a++) { const k = (j + b) * w + i + a; if (a * a + b * b < R * R && bio[k] !== 255 && Math.abs(wl[k] - l.level) < 1e-3 && y[k] < l.level - BEDDED) soil[k] = BED } } }
   for (let k = 0; k < n; k++) if (soil[k] === 255) next[k] = world.biomeAt(x0 + (k % w) * RES, z0 + Math.floor(k / w) * RES)
+  { const { wl, stream } = solved.G; for (let k = 0; k < n; k++) if (soil[k] === SWAMP && wl[k] > 0.07 && !stream[k] && y[k] < wl[k] + RIM) soil[k] = MIRE }
   // How near each cell lies to a river's or a lake's water (255 beside it, 0 from BANKS m on), and whether that water is an oasis's.
   const shore = shared(Uint8Array, n), green = shared(Uint8Array, n), { stream, inland } = solved.G, wet = distances(stream, w, h).d
   for (let k = 0; k < n; k++) { const d = Math.sqrt(wet[k]) * RES; if (!(d < BANKS)) continue; const x = x0 + (k % w) * RES, z = z0 + Math.floor(k / w) * RES; green[k] = inland.lakes.some((l) => l.oasis && Math.hypot(x - l.x, z - l.z) < l.half * 1.5 + 9) ? 1 : 0; shore[k] = 255 * smoothstep(green[k] ? BANKS : 3, 0, d + 1.2 * noise2(x / 2.6, z / 2.6, D.S + 320)) }
@@ -44,7 +47,7 @@ export function survey(D, solved, ways) {
     for (let k = 0; k < n; k++) { on[k] = soil[k] === b ? 1 : 0; if (on[k]) any = true }
     if (!any) continue
     const { d } = distances(on, w, h)
-    for (let k = 0; k < n; k++) if (soil[k] !== b && soil[k] !== 255 && d[k] < (FADE / RES) ** 2) { const s = 0.5 * smoothstep(FADE, 0, Math.sqrt(d[k]) * RES) * 255; if (s > part[k]) { part[k] = s; next[k] = b } }
+    for (let k = 0; k < n; k++) if (soil[k] !== b && soil[k] !== 255 && d[k] < ((b === MIRE || soil[k] === MIRE ? LAP : FADE) / RES) ** 2) { const s = 0.5 * smoothstep(b === MIRE || soil[k] === MIRE ? LAP : FADE, 0, Math.sqrt(d[k]) * RES) * 255; if (s > part[k]) { part[k] = s; next[k] = b } }
   }
   for (const p of ways) for (let i = 0; i + 5 < p.length; i += 3) {
     const len = Math.hypot(p[i + 3] - p[i], p[i + 5] - p[i + 2]), m = Math.max(1, Math.ceil(len / 0.4))
@@ -79,11 +82,12 @@ export function makePaint(F, V) {
   function ground(b, k, x, y, z, rock, dirt, out) {
     const P = PAL[b], g = smoothstep(-0.35, 0.35, noise2(x / 47, z / 47, S + 302) + 0.4 * noise2(x / 13, z / 13, S + 303))
     for (let q = 0; q < 3; q++) out[q] = lerp(lerp(P.grass[0][q], P.grass[1][q], g), P.dirt[q], dirt)
-    // Under the swamp's water the bed darkens with depth, so the water over it reads shallow or deep.
-    if (b === SWAMP) { const l = wl[k], m = smoothstep(l + 0.7, l - 0.2, y), d = smoothstep(l - 0.4, l - 4.4, y); for (let q = 0; q < 3; q++) out[q] = lerp(lerp(out[q], MUD[q], m), DEEP[q], d) }
+    if (b === SWAMP) { const m = smoothstep(wl[k] + 0.7, wl[k] - 0.2, y); for (let q = 0; q < 3; q++) out[q] = lerp(out[q], MUD[q], m) }
+    // A swamp's bed is blotched in browns, and darkens with depth, so the water over it reads shallow or deep.
+    if (b === MIRE) { const m = smoothstep(-0.12, 0.12, noise2(x / 3.1, z / 3.1, S + 331) + 0.5 * noise2(x / 1.2, z / 1.2, S + 332)), s = 0.75 * smoothstep(0.12, 0.34, noise2(x / 5.3, z / 5.3, S + 333) + 0.4 * noise2(x / 1.7, z / 1.7, S + 334)), d = 1 - 0.25 * smoothstep(wl[k] - 0.6, wl[k] - 4.4, y); for (let q = 0; q < 3; q++) out[q] = lerp(lerp(P.grass[0][q], P.grass[1][q], m), SILT[q], s) * d }
     // A river runs between banks of wet stone, and an oasis in a ring of grass.
     if (shore[k] && b !== BED) { const s = shore[k] / 255, stone = noise2(x / 1.1, z / 1.1, S + 321) * 0.12; for (let q = 0; q < 3; q++) out[q] = green[k] ? lerp(out[q], PAL[0].grass[1][q] * 0.92, 0.9 * s) : lerp(out[q], P.rock[1][q] * (0.62 + stone), 0.85 * s) }
-    if (b !== SNOW) { const s = smoothstep(1.9, 1.0, y); for (let q = 0; q < 3; q++) out[q] = lerp(out[q], SAND[q], s) }
+    if (b !== SNOW && b !== MIRE) { const s = smoothstep(1.9, 1.0, y); for (let q = 0; q < 3; q++) out[q] = lerp(out[q], SAND[q], s) }
     if (rock <= 0) return
     const t = smoothstep(-0.3, 0.3, noise3(x / 23, y / 13, z / 23, S + 305)), v = 0.9 + 0.2 * noise3(x / 37, y / 21, z / 37, S + 306)
     for (let q = 0; q < 3; q++) out[q] = lerp(out[q], lerp(P.rock[0][q], P.rock[1][q], t) * v, rock)

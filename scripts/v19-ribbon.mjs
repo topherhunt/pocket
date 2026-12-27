@@ -5,8 +5,8 @@ const ACROSS = [-1, -0.66, -0.25, 0.25, 0.66, 1], EDGES = [-1, 1] // the columns
 const FIT = { step: 0.25, look: 7, into: 2.5, over: 0.25, open: 1.2 } // each bank is looked for every `step` metres, up to `look` past the half width; the ribbon runs up to `into` metres into it, while the ground stands `over` its water, and `open` metres past the half width where there is none
 const STEEP = 2 // a step down the line taller than this (m) is a fall
 const BOW = { out: 1.1, in: 1.2, by: 2.2 } // a fall's lip: how far (m) its middle stands out and its edges back, and how round the curve is
-const LIP = { most: 0.9, share: 0.35 } // the water first goes over at 45 degrees, for this many metres down, or this share of a low fall
-const drop = (tall) => { const d = Math.min(LIP.most, LIP.share * tall); return [[0, 0], [d / tall, d], [0.5, d + 0.25], [1, d + 0.5]] } // a fall's rows: the share of its height fallen, and how far (m) out it has come
+const LIP = { long: 0.85, share: 0.35 } // the water goes over at 30 degrees and then at 60, for this many metres each, or down this share of a low fall
+const drop = (tall) => { const [c, s] = [Math.cos(Math.PI / 6), 0.5], l = Math.min(LIP.long, (LIP.share * tall) / (s + c)), o = l * (c + s); return [[0, 0], [(l * s) / tall, l * c], [o / tall, o], [0.5, o + 0.12], [1, o + 0.25]] } // a fall's rows: the share of its height fallen, and how far (m) out it has come
 const CLEAR = 1.7 // no other row of the ribbon lies this near (m) a fall's lip or foot
 const THIN = { long: 12, off: 0.15, up: 0.03, turn: 0.2 } // rows are left out while those kept are within `long` metres of each other, and the ribbon's edges within `off` metres to the side and `up` in height of where they were, and its way within `turn` radians
 

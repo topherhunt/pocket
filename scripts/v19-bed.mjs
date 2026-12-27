@@ -1,5 +1,5 @@
-// Bakes the sea's bed for the viewer, which draws it only while the camera is under water: node scripts/v19-bed.mjs. Writes public/world-v19/bed.bin: the length of its head (Uint32), the head (JSON: the tiles), then the tiles as in a pack's land.bin.
-import { writeFileSync } from 'node:fs'
+// Bakes the sea's bed for the viewer, which draws it only while the camera is under water, off the ten packs as they ship: node scripts/v19-bed.mjs [prefix, default s] [name, default bed]. Run it after any pack is baked again. Writes public/world-v19/<name>.bin: the length of its head (Uint32), the head (JSON: the tiles), then the tiles as in a pack's land.bin.
+import { readFileSync, writeFileSync } from 'node:fs'
 import { smoothstep } from '../src/v16/noise.js'
 import { HALF, makeWorld } from '../src/v19/world.js'
 import { ready, decimate } from '../src/v19/simplify.js'
@@ -7,17 +7,46 @@ import { shade, cut, pack } from '../src/v19/tiles.js'
 
 const CELL = 2.875, SIZE = 128, ERR = 0.6
 const TOP = -1 // the bed is drawn from this height (m) down
-const LAP = [-14, -18, 0.6] // down to the first of these heights (m) the sectors draw it themselves, and this one lies the third under theirs; by the second it is at its own
+const LAP = { cells: 2, under: 1.5, beside: 0.6 } // how far the bed runs on under the sectors' own ground, and how deep (m) it lies there; and how much it is sunk one cell short of it
 const SAND = [0.9, 0.83, 0.62], ROCK = [0.5, 0.47, 0.43], STEEP = [0.93, 0.8] // sand where the ground's normal is steeper upright than the first, and bare rock by the second
 await ready
+const [prefix = 's', name = 'bed'] = process.argv.slice(2), dir = 'public/world-v19'
 const world = makeWorld(1), n = (2 * HALF) / CELL, pos = new Float32Array((n + 1) ** 2 * 3), idx = [], t0 = Date.now()
 world.grain(3)
 for (let j = 0, k = 0; j <= n; j++) for (let i = 0; i <= n; i++, k += 3) {
   const x = -HALF + i * CELL, z = -HALF + j * CELL, y = world.T(x, z, 'coast') + world.jitter(x, z, 1.5, 3)
-  pos[k] = x; pos[k + 1] = y - LAP[2] * smoothstep(LAP[1], LAP[0], y); pos[k + 2] = z
+  pos[k] = x; pos[k + 1] = y; pos[k + 2] = z
+}
+/** Calls each(v, y) for every point v of the grid that a triangle of the tiles lies over. */
+function over(tiles, buf, each) {
+  for (const t of tiles) {
+    const q = new Uint16Array(buf, t.at, t.nv * 4), ix = new Uint16Array(buf, t.at + t.nv * 20, t.ni), wide = t.s * 1.25
+    const P = Array.from({ length: t.nv }, (_, v) => [(t.x - t.s / 8 + (q[v * 4] / 65535) * wide + HALF) / CELL, t.y0 + (q[v * 4 + 1] / 65535) * (t.y1 - t.y0), (t.z - t.s / 8 + (q[v * 4 + 2] / 65535) * wide + HALF) / CELL])
+    for (let i = t.is[1]; i < t.is[2]; i += 3) {
+      const [a, b, c] = [P[ix[i]], P[ix[i + 1]], P[ix[i + 2]]], area = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2])
+      if (Math.abs(area) < 1e-9) continue
+      for (let z = Math.max(0, Math.ceil(Math.min(a[2], b[2], c[2]))); z <= Math.min(n, Math.max(a[2], b[2], c[2])); z++) for (let x = Math.max(0, Math.ceil(Math.min(a[0], b[0], c[0]))); x <= Math.min(n, Math.max(a[0], b[0], c[0])); x++) {
+        const u = ((x - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (z - a[2])) / area, v = ((b[0] - a[0]) * (z - a[2]) - (x - a[0]) * (b[2] - a[2])) / area
+        if (u >= 0 && v >= 0 && u + v <= 1) each(z * (n + 1) + x, a[1] + u * (b[1] - a[1]) + v * (c[1] - a[1]))
+      }
+    }
+  }
+}
+// The sectors' own ground, which a river's mouth cuts below the bare coast: the bed keeps under it, and ends there.
+const own = new Float32Array(pos.length / 3).fill(Infinity)
+for (let s = 0; s < 10; s++) {
+  const b = readFileSync(`${dir}/${prefix}${s}/land.bin`)
+  over(JSON.parse(readFileSync(`${dir}/${prefix}${s}/index.json`)).tiles.filter((t) => t.l === 0), b.buffer.slice(b.byteOffset, b.byteOffset + b.length), (v, y) => { own[v] = Math.min(own[v], y) })
+}
+const round = (v, r, f) => { const i = v % (n + 1), j = (v - i) / (n + 1); for (let b = Math.max(0, j - r); b <= Math.min(n, j + r); b++) for (let a = Math.max(0, i - r); a <= Math.min(n, i + r); a++) f(own[b * (n + 1) + a]) }
+const within = new Uint8Array(own.length)
+for (let v = 0; v < own.length; v++) {
+  let least = Infinity, all = 1
+  round(v, 1, (y) => { least = Math.min(least, y) })
+  if (own[v] < Infinity) { round(v, LAP.cells, (y) => { if (y === Infinity) all = 0 }); within[v] = all; pos[v * 3 + 1] = Math.min(pos[v * 3 + 1], least - LAP.under) } else if (least < Infinity) pos[v * 3 + 1] -= LAP.beside
 }
 const y = (v) => pos[v * 3 + 1]
-for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + 1, c = a + n + 1, d = c + 1; if (Math.min(y(a), y(b), y(c), y(d)) < TOP) idx.push(a, c, b, b, c, d) }
+for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + 1, c = a + n + 1, d = c + 1; if (Math.min(y(a), y(b), y(c), y(d)) < TOP && !(within[a] && within[b] && within[c] && within[d])) idx.push(a, c, b, b, c, d) }
 const paint = (x, y, z, ax, ay, az, out) => {
   const rock = smoothstep(STEEP[0], STEEP[1], ay)
   for (let q = 0; q < 3; q++) out[q] = SAND[q] + (ROCK[q] - SAND[q]) * rock
@@ -33,7 +62,10 @@ for (let v = 0; v < mesh.geo.length; v++) {
 const tiles = cut(mesh, SIZE, -HALF, -HALF).map((t) => pack(t, { l: 0, s: SIZE }, paint))
 let at = 0
 for (const t of tiles) { t.head.at = at; at += t.data.byteLength }
+let through = 0
+for (const t of tiles) over([{ ...t.head, at: 0 }], t.data, (v, y) => { if (y > own[v] + 0.05) through++ })
+if (through) throw new Error(`v19 bed: it stands through the sectors' ground at ${through} points`)
 const head = Buffer.from(JSON.stringify(tiles.map((t) => t.head))), pad = Buffer.alloc((4 - (head.length % 4)) % 4, 32), size = Buffer.alloc(4)
 size.writeUInt32LE(head.length + pad.length)
-writeFileSync('public/world-v19/bed.bin', Buffer.concat([size, head, pad, ...tiles.map((t) => Buffer.from(t.data))]))
-console.log(`bed.bin: ${tiles.length} tiles, ${(tiles.reduce((s, t) => s + t.head.ni / 3, 0) / 1000).toFixed(0)}k triangles, ${(at / 1e6).toFixed(1)} MB in ${((Date.now() - t0) / 1000).toFixed(0)} s`)
+writeFileSync(`${dir}/${name}.bin`, Buffer.concat([size, head, pad, ...tiles.map((t) => Buffer.from(t.data))]))
+console.log(`${name}.bin: ${tiles.length} tiles, ${(tiles.reduce((s, t) => s + t.head.ni / 3, 0) / 1000).toFixed(0)}k triangles, ${(at / 1e6).toFixed(1)} MB in ${((Date.now() - t0) / 1000).toFixed(0)} s`)

@@ -95,7 +95,7 @@ for (const [a, b, pts] of shape.met) {
   if (graph.nodes[a].home !== graph.nodes[b].home) { const zone = graph.nodes[graph.nodes[a].home ? b : a].zone; graph.nodes.forEach((d, i) => { if (d.zone === zone) d.home = walk.nodes[i][3] = 1 }) }
 }
 // Imported here, as everything above the mesh is part of what it is known by.
-if (sectors.length === 1) ({ near, M } = await (await import('./v19-border.mjs')).border({ near, M }, { s: sectors[0], seed, world, J, D, kind, walk, of: graph.of, start: [s.x, s.y, s.z], sheets }, lap))
+if (sectors.length === 1) ({ near, M } = await (await import('./v19-border.mjs')).border({ near, M }, { s: sectors[0], seed, world, J, D, kind, walk, of: graph.of, start: [s.x, s.y, s.z], sheets, still: water.filter(({ kind }) => kind !== 'lip' && kind !== 'fall').flatMap(({ at, n }) => sheets.slice(at / 4, at / 4 + n)) }, lap))
 const cuts = LEVELS.map(({ size, err, cap = Infinity }, l) => { if (l) M = lighten(decimate(M, err, false), size, cap, CAPS.map((c) => c * err)); return cut(shade(l ? M : near, err, D), size, X0, Z0) })
 hang(cuts, LEVELS.map((L) => L.size), SIDES)
 const jobs = cuts.flatMap((list, l) => list.map((t) => ['tile', t, { l, s: LEVELS[l].size }]))

@@ -24,22 +24,22 @@ export function faults(m, { map, kind, walk, links, of, start, sheets, free, hel
 }
 
 /** meshes: { near, M } the finest mesh and the one the coarser levels are made from; both come back drawn onto every neighbour of a lower number whose skin is finished, and near is kept as this one's own skin. */
-export async function border({ near, M }, { s, seed, world, J, D, kind, walk, of, start, sheets }, lap) {
+export async function border({ near, M }, { s, seed, world, J, D, kind, walk, of, start, sheets, still }, lap) {
   const { G } = J, map = { x0: D.x0, z0: D.z0, w: G.w, h: G.h }, beside = new Set()
   for (let k = 0; k < G.n; k += 4) if (G.room[k] !== OUT) { const t = world.sectorAt(D.x0 + (k % G.w) * RES, D.z0 + Math.floor(k / G.w) * RES); if (t >= 0 && t < s) beside.add(t) }
   const old = [...beside].filter((t) => when(`s${t}-skin`) < when(`s${t}-mesh`) || when(`s${t}-skin`) < 0), ready = [...beside].filter((t) => !old.includes(t)).sort((a, b) => a - b)
   if (old.length) console.log(`        not drawn onto its neighbours ${old.join(', ')}, which have no finished skin: bake them, then this one again`)
   if (ready.length) {
     const built = makeBuilt(D, D.links)
-    ;({ near, M } = draw({ near, M }, { s, world, others: ready.map((t) => [t, last(`s${t}-skin`)]), map, kind, walk, links: J.links, of, start, sheets, tight: (x, y, z) => built !== null && built.under(x, y, z) > 0 }, lap))
+    ;({ near, M } = draw({ near, M }, { s, world, others: ready.map((t) => [t, last(`s${t}-skin`)]), map, kind, walk, links: J.links, of, start, sheets, still, tight: (x, y, z) => built !== null && built.under(x, y, z) > 0 }, lap))
   }
   keep(`s${s}-skin`, [new URL(import.meta.url).href], [String(seed)], near)
   return { near, M }
 }
 
-/** The drawing itself. A place at fault keeps its own shape, further round it each time, until nothing is wrong. */
+/** The drawing itself. still: the sheets of standing water and river alone; a fall's top drops too little for levels() to tell it from them, and would let off the wall under it. A place at fault keeps its own shape, further round it each time, until nothing is wrong. */
 export function draw(was, { s, world, others, tight, ...on }, lap) {
-  const { map, kind, sheets } = on, { free, held } = unheld({ kind, N: map.w, NZ: map.h, n: map.w * map.h, x0: map.x0, z0: map.z0, WL: levels(sheets, map) }), all = { ...on, free, held }, spare = []
+  const { map, kind, still } = on, { free, held } = unheld({ kind, N: map.w, NZ: map.h, n: map.w * map.h, x0: map.x0, z0: map.z0, WL: levels(still, map) }), all = { ...on, free, held }, spare = []
   for (let i = 0; ; i++) {
     const copy = ({ pos, idx }) => ({ pos: pos.slice(), idx }), M = copy(was.M), first = copy(was.near), z = zip([first, M], s, others, world, spare)
     // A wall drawn onto another's large faces may come out straight.

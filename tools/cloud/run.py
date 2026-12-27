@@ -1,5 +1,8 @@
 # Runs jobs on Modal, each in its own container, all at once. Only the files a job names are uploaded; it has no access to the repo.
 #   modal run tools/cloud/run.py --jobs <jobs.json>
+# That needs this Mac awake and online throughout. To send jobs and go, then fetch what is done, as often as need be, within 7 days:
+#   modal run --detach tools/cloud/run.py --jobs <jobs.json> --send <sent.json>
+#   modal run tools/cloud/run.py --fetch <sent.json>
 # jobs.json lists {"id", "on", "files", "cmds", "out"}: `on` is a function below, `files` are repo-relative paths placed under /repo,
 # `cmds` are argument lists run there in turn, and every file they leave in the folder `out` comes back to the same path here.
 # Each line a job prints that starts with "pilot: " is passed on as "<id> ...". A finished job prints one "cloud: {json}" line once its
@@ -98,28 +101,46 @@ def node(job):
 ON = {'blender': blender, 'node': node}
 
 
-@app.local_entrypoint()
-def main(jobs: str):
-    with open(jobs) as f:
-        todo = json.load(f)
+def place(r):
+    for name, body in r.pop('made').items():
+        os.makedirs(os.path.dirname(name), exist_ok=True)
+        with open(name + '.part', 'wb') as f:
+            f.write(body)
+        os.replace(name + '.part', name)
+    print('cloud:', json.dumps(r), flush=True)
 
-    def send(j):
+
+@app.local_entrypoint()
+def main(jobs: str = '', send: str = '', fetch: str = ''):
+    def load(j):
         data = {}
         for name in j['files']:
             with open(name, 'rb') as f:
                 data[name] = f.read()
-        return ON[j['on']].remote({**j, 'data': data})
+        return {**j, 'data': data}
+
+    if fetch:
+        with open(fetch) as f:
+            sent = json.load(f)
+        run = {i: lambda c=c: modal.FunctionCall.from_id(c).get(timeout=0) for i, c in sent.items()}
+    else:
+        with open(jobs) as f:
+            todo = json.load(f)
+        if send:
+            with ThreadPoolExecutor(MAX_AT_ONCE) as pool:
+                calls = list(pool.map(lambda j: ON[j['on']].spawn(load(j)).object_id, todo))
+            with open(send, 'w') as f:
+                json.dump({j['id']: c for j, c in zip(todo, calls)}, f)
+            return
+        run = {j['id']: lambda j=j: ON[j['on']].remote(load(j)) for j in todo}
 
     with ThreadPoolExecutor(MAX_AT_ONCE) as pool:
-        sent = {pool.submit(send, j): j['id'] for j in todo}
-        for done in as_completed(sent):
-            if e := done.exception():
-                print('cloud:', json.dumps({'id': sent[done], 'code': -1, 'tail': f'{type(e).__name__}: {e}', 'seconds': None}), flush=True)
-                continue
-            r = done.result()
-            for name, body in r.pop('made').items():
-                os.makedirs(os.path.dirname(name), exist_ok=True)
-                with open(name + '.part', 'wb') as f:
-                    f.write(body)
-                os.replace(name + '.part', name)
-            print('cloud:', json.dumps(r), flush=True)
+        out = {pool.submit(go): i for i, go in run.items()}
+        for done in as_completed(out):
+            e = done.exception()
+            if fetch and isinstance(e, TimeoutError):
+                print('cloud-running:', out[done], flush=True)
+            elif e:
+                print('cloud:', json.dumps({'id': out[done], 'code': -1, 'tail': f'{type(e).__name__}: {e}', 'seconds': None}), flush=True)
+            else:
+                place(done.result())

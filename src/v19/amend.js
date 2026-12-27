@@ -3,6 +3,7 @@ import { smoothstep } from '../v16/noise.js'
 import { distances } from './grid.js'
 import { RES, WADE, classify, relax } from './relief.js'
 import { zones, falls, reach, reread } from './walk.js'
+import { mouth } from './mouth.js'
 
 /** By sector, for seed 1: [what, x, z], 'slide' one to give up (its middle), 'crossing' the same (either end), 'bank' a floor to lay flatter, 'lean' a tall wall's foot whose contour shuts a pocket there, to lean less, 'shoal' a lake's deep water that leaves no way along the foot of a wall, to be waded, 'part' two rooms that meet level there and are held too far apart in height elsewhere, to meet at a wall, 'cede' the end of a room that water beside it holds far over the rest, to go to the room next to it, 'raise' a room's floor over a drop the seam leaves too low, a body climbing back up it. A place that names no fault throws, so the list is weeded whenever the solve changes. */
 export const AMENDS = {
@@ -101,6 +102,7 @@ export function amend(J, list) {
       banks.push([c, x, z]); about([c], ROUND)
     }
   }
+  const bed = mouth(G, RES)
   for (let k = 0; k < n; k++) if (G.stream[k] || G.y[k] < G.wl[k] - WADE) free[k] = 0 // water is drawn on its bed as it lies
   const held = new Uint8Array(n); for (const l of links) held[l.ka] = held[l.kb] = 1
   const { d } = distances(held, w, h), firm = Uint8Array.from(free, (v, k) => (v && d[k] > (HOLD / RES) ** 2 && !G.slide[k] ? 0 : 1)), E = reread(G, J.E)
@@ -121,7 +123,11 @@ export function amend(J, list) {
     relax(G, E, firm, { sweeps: 400 })
   }
   for (const [c, x, z] of banks) if (banked(G, c) > RAMP.left) throw new Error(`v19 amend: ${banked(G, c)} m2 of the bank at ${x},${z} is still steep`)
-  const Z = zones(G), R = reach(G, Z, falls(G, Z), roots, links)
+  let Z = zones(G), R = reach(G, Z, falls(G, Z), roots, links)
+  // A sliver of the shallows that the river's mouth cut off from the shore sinks with the rest.
+  let sunk = 0
+  if (bed) for (let k = 0; k < n; k++) if (Z.of[k] >= 0 && R.trap[Z.of[k]] && G.y[k] < 0.1 && G.wl[k] < 0.07) { G.y[k] = G.wl[k] - WADE - 0.5; sunk++ }
+  if (sunk) { classify(G, E); relax(G, E, firm, { sweeps: 400 }); Z = zones(G); R = reach(G, Z, falls(G, Z), roots, links) }
   return { ...J, links, E, Z, R }
 }
 

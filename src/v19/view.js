@@ -86,7 +86,7 @@ async function meanTile(file) {
 const [[uStrata, uStrataMean], [uGrass, uGrassMean]] = await Promise.all(['strata.webp', 'woodland-grass.webp'].map(meanTile))
 const canyonWalls = { uStrata, uStrataMean, uCanyon: { value: new THREE.Vector2(1, 1) } }
 const GRASS = 4 // the metres of one repeat of the short woodland grass (design/pocket/art/grass-tiles.html, Forest 1), the ground of forest, jungle and swamp
-const SOIL = ['grass', 'sand', 'grass', 'sand', 'grass', 'snow'].map((n) => (n === 'grass' ? -1 : LAYER[n])) // the ground tile of each biome, in world.js order (-1: the grass); a beach is sand, and so is the canyon's floor
+const SOIL = ['grass', 'sand', 'grass', 'sand', 'grass', 'snow', 'sand', 'swamp'].map((n) => (n === 'grass' ? -1 : LAYER[n])) // the ground tile of each biome, in world.js order (-1: the grass); a beach is sand, and so is the canyon's floor), then of a lake's bed, and of a swamp's, whose browns are painted under the plain mottle
 const sectorMap = { uOwners: { value: null } }, tiles = { uTiles: { value: await loadGroundArray() } }
 // uMaps: 1 where the floor maps hold the ground's colour, 0 where the vertices do (a layer under the finished ground, where color.a is how bare the rock is), -1 on the rest of the island, which has no biome map either: only its rock is tiled; -2 on the sea's bed (bed.js), rock and sand. SWAP: half of a dithered change between two meshes, uSwap the share of pixels drawn, or if negative the share left out.
 const landOf = () => new THREE.ShaderMaterial({
@@ -165,7 +165,7 @@ const landOf = () => new THREE.ShaderMaterial({
           soil = worn(p, kind);
           if (other.x != kind.x) soil = mix(soil, worn(p, other), seam);
           // The coast is painted sand (paint.js ground: all but snow and swamp), and wears its tile.
-          float beach = b == 4.0 || b == 5.0 ? 0.0 : smoothstep(1.9, 1.0, vPos.y);
+          float beach = b == 4.0 || b == 5.0 || b == 7.0 ? 0.0 : smoothstep(1.9, 1.0, vPos.y);
           if (beach > 0.0) soil = mix(soil, tile(p, ${layerMetres('sand').toFixed(1)}, ${LAYER.sand}.0), beach);
         }
         if (uMaps < -1.5) soil = tile(p, ${layerMetres('sand').toFixed(1)}, ${LAYER.sand}.0);
