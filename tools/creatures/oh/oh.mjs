@@ -4,7 +4,7 @@
  *
  *   node tools/creatures/oh/oh.mjs build <id...>             solve every slot, print faults, write work/<id>/oh.glb
  *   node tools/creatures/oh/oh.mjs sheet <id> [slot,slot]    contact sheet of the clips, one row each, frames left to right
- *        [--view quarter|side|front|back|top] [--frames 10] [--size 200] [--from s --to s] [--out file.jpg]
+ *        [--view quarter|side|left|front|back|top] [--frames 10] [--size 200] [--from s --to s] [--out file.jpg]
  *   node tools/creatures/oh/oh.mjs show <id>                 the rig, in the words a spec uses
  *
  * creatures/<id>.json: { clips: { oh_idle: "<plan>/<clip>" }, tweaks: { oh_idle: {shallow overrides} },

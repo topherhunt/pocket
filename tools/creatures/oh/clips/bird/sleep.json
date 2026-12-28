@@ -2,6 +2,7 @@
   "kind": "pose",
   "note": "Asleep, looping: settled on folded legs, the neck turned right round over the right shoulder and the beak tucked between the wing and the back, slow breathing.",
   "samples": 36,
+  "fit": {"lies":"belly"},
   "limits": {"hipLimit":1.6,"fold":2.9,"give":false},
   "keys": [
     {"t":0,"pose":{"root":{"lift":-0.27,"pitch":0.3},"spine":{"pitch":0.02},"head":{"yaw":-3.85,"pitch":-0.05},"tail":{"pitch":-0.35},"legs":{"all":{"under":1,"lift":0.09}}}},

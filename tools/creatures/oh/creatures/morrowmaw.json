@@ -5,7 +5,8 @@
   "oh_attack": "quadruped/low-attack-snap",
   "oh_flinch": "quadruped/low-flinch",
   "oh_sleep": "quadruped/low-sleep",
-  "oh_knockdown2": "quadruped/low-knockdown-slam"
+  "oh_knockdown2": "quadruped/low-knockdown-slam",
+  "oh_alert": "quadruped/lookout"
  },
  "tweaks": {
   "oh_walk": {

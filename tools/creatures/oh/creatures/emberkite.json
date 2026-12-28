@@ -7,7 +7,8 @@
   "oh_sleep": "quadruped/sleep",
   "oh_fly": "quadruped/fly",
   "oh_idle": "quadruped/idle",
-  "oh_walk": "quadruped/walk"
+  "oh_walk": "quadruped/walk",
+  "oh_alert": "quadruped/lookout"
  },
  "tweaks": {
   "oh_attack": {

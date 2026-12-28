@@ -290,6 +290,7 @@ function stateClips(id, plan, have, { clips: slots, ships, extraClips }) {
     out[name] = list
   }
   if (plan === 'bird' && out.fly) out.run = out.fly
+  else if (out.run[0] === 'walk') out.run = out.walk // no run of its own: its walk sped up, whichever walk it plays
   return out
 }
 

@@ -3,6 +3,7 @@
   "note": "Grazing on the spot: the head sits low through a run of chews, lifts to tug a mouthful free, drops again and chews on. Starts and ends on the same graze hold.",
   "samples": 44,
   "duration": 3.6,
+  "fit": {"eats": true},
   "limits": {
     "fold": 2.6
   },

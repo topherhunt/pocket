@@ -6,7 +6,8 @@
   "oh_knockdown": "quadruped/low-knockdown-roll",
   "oh_sleep": "quadruped/low-sleep",
   "oh_knockdown2": "quadruped/low-knockdown-slam",
-  "oh_attack": "quadruped/low-attack-tail-club"
+  "oh_attack": "quadruped/low-attack-tail-club",
+  "oh_alert": "quadruped/lookout"
  },
  "tweaks": {
   "oh_walk": {

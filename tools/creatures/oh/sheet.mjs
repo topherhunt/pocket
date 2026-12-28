@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process'
 import { readAccessor, readGlb } from './glb.ts'
 import { readSkin, skinned, worldsAt } from './solver/body-check.ts'
 
-const VIEWS = { side: [90, 6], quarter: [50, 18], front: [0, 10], back: [180, 15], top: [90, 80] }
+const VIEWS = { side: [90, 6], left: [-90, 6], quarter: [50, 18], front: [0, 10], back: [180, 15], top: [90, 80] }
 const LIGHT = [0.35, 0.8, 0.48]
 const norm = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l) }
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]

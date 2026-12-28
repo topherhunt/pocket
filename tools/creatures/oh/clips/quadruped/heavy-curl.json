@@ -2,6 +2,7 @@
  "kind": "pose",
  "note": "Asleep curled up, looping: the back bent round so the nose comes to the flank and the tail wraps in to meet it, the side rising and falling slowly.",
  "samples": 44,
+ "fit": {"lies": "chin"},
  "limits": {
   "hipLimit": 1.6,
   "fold": 2.9,

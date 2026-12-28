@@ -2,7 +2,8 @@
  "clips": {
   "oh_idle": "bird/fly",
   "oh_walk": "bird/fly",
-  "oh_fly": "bird/fly"
+  "oh_fly": "bird/fly",
+  "oh_sleep": "bird/doze"
  },
  "tweaks": {
   "oh_idle": {

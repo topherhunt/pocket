@@ -1,5 +1,6 @@
 [
-  "bird/idle", "bird/walk", "bird/run", "bird/eat", "bird/bird-attack-pounce", "bird/bird-attack-buffet", "bird/bird-attack-dive", "bird/bird-attack-rear", "bird/bird-flinch-recoil", "bird/bird-flinch-skid",
-  "quadruped/heavy-idle", "quadruped/heavy-walk", "quadruped/heavy-flinch",
+  "bird/idle", "bird/walk", "bird/run", "bird/eat", "bird/bird-attack-pounce", "bird/bird-attack-buffet", "bird/bird-attack-dive", "bird/bird-attack-rear", "bird/bird-flinch-recoil", "bird/bird-flinch-skid", "bird/bird-alert",
+  "quadruped/heavy-idle", "quadruped/heavy-walk", "quadruped/heavy-flinch", "quadruped/heavy-bound",
+  "quadruped/idle", "quadruped/flinch", "quadruped/hoof-flinch-recoil", "quadruped/eat", "quadruped/attack-maul", "quadruped/attack-rear-slam", "quadruped/hoof-attack-tusk-slam",
   "spider/move", "spider/spider-run"
 ]

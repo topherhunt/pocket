@@ -6,6 +6,8 @@
   "oh_knockdown": "quadruped/odd-air-knockdown",
   "oh_fly": "quadruped/fly",
   "oh_attack": "quadruped/odd-air-sting",
-  "oh_attack2": "quadruped/odd-air-attack"
+  "oh_attack2": "quadruped/odd-air-attack",
+  "oh_sleep": "quadruped/sleep",
+  "oh_alert": "quadruped/lookout"
  }
 }

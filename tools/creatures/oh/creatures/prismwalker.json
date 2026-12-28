@@ -17,12 +17,6 @@
   "oh_idle": {
    "crouch": 0.03
   },
-  "oh_sleep": {
-   "scale": {
-    "root": 0.8,
-    "legs": 0.6
-   }
-  },
   "oh_alert": {
    "crouch": 0.01
   }

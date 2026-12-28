@@ -6,7 +6,8 @@
   "oh_knockdown": "quadruped/low-knockdown-slam",
   "oh_sleep": "quadruped/low-sleep",
   "oh_run": "quadruped/low-run-scuttle",
-  "oh_attack2": "openheroes/basilisk-attack-side-snap"
+  "oh_attack2": "openheroes/basilisk-attack-side-snap",
+  "oh_alert": "quadruped/lookout"
  },
  "tweaks": {
   "oh_walk": {

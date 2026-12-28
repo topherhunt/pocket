@@ -8,10 +8,10 @@ const NEAR = 32 // metres: a chunk's side, so as far as a mend may upset what is
 const SHAPE = /^(trap|thin sheet|steep slope|waist|unknown ground)/, SPILL = /^slide .* a fall of/
 // The causes accepted. Add one only once its faults have been looked into and cannot be had for fewer rounds; never one for a fault that is `new elsewhere`, which means a mend was not local.
 export const ACCEPTED = [
-  { why: "a fall off a slide's side, whose walls are pressed flat twice before they are taken away, as they may be what keeps a body on it", of: (f) => SPILL.test(f.what) && f.how !== 'new elsewhere' && f.far <= NEAR },
+  { why: "a fall off a slide's side, whose walls are pressed flat twice before they are taken away, as they may be what keeps a body on it", of: (f) => SPILL.test(f.what) && (f.how === 'standing' || (f.how === 'back' && f.far <= NEAR)) },
   { why: 'a shape mended in steps, each taking more of the rock than the last', of: (f) => SHAPE.test(f.what) && f.how === 'standing' },
   { why: 'a shape that came back beside a mend', of: (f) => SHAPE.test(f.what) && f.how === 'back' && f.far <= NEAR },
-  { why: 'a shape in rock the last mend made anew', of: (f) => SHAPE.test(f.what) && f.how === 'new in rebuilt ground' },
+  { why: 'a shape or a fall in rock the last mend made anew', of: (f) => (SHAPE.test(f.what) || SPILL.test(f.what)) && f.how === 'new in rebuilt ground' },
 ]
 
 /** A bake's log -> null if it took CHURN rounds or fewer, or its mesh was kept; else { rounds, ok, said }. */

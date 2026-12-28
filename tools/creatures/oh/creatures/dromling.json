@@ -4,13 +4,15 @@
   "oh_walk": "quadruped/walk",
   "oh_flinch": "quadruped/flinch",
   "oh_attack": "quadruped/hoof-attack-hop-butt",
-  "oh_knockdown": "quadruped/hoof-knockdown-splay"
+  "oh_knockdown": "quadruped/hoof-knockdown-splay",
+  "oh_sleep": "quadruped/sleep",
+  "oh_alert": "quadruped/lookout"
  },
  "tweaks": {
   "oh_walk": {
    "stride": 0.35,
    "crouch": 0.06,
-   "duration": 1.0
+   "duration": 1
   }
  }
 }

@@ -4,7 +4,8 @@
   "oh_walk": "wyvern/air-walk",
   "oh_flinch": "wyvern/air-flinch",
   "oh_attack2": "wyvern/air-attack-flail",
-  "oh_knockdown": "wyvern/air-knockdown-rollback"
+  "oh_knockdown": "wyvern/air-knockdown-rollback",
+  "oh_sleep": "wyvern/sleep"
  },
  "tweaks": {
   "oh_walk": {
@@ -19,6 +20,80 @@
     "root": 0.5,
     "arms": 0.3
    }
+  },
+  "oh_sleep": {
+   "fit": {},
+   "keys": [
+    {
+     "t": 0,
+     "pose": {
+      "root": {
+       "lift": 0.025,
+       "pitch": 0
+      },
+      "spine": {
+       "pitch": 0.2,
+       "yaw": 0.12
+      },
+      "head": {
+       "pitch": 0.6,
+       "yaw": 0.35
+      },
+      "arms": {
+       "both": {
+        "raise": -0.5,
+        "elbow": 0.3
+       }
+      }
+     }
+    },
+    {
+     "t": 1.8,
+     "pose": {
+      "root": {
+       "lift": 0.035,
+       "pitch": 0
+      },
+      "spine": {
+       "pitch": 0.14,
+       "yaw": 0.12
+      },
+      "head": {
+       "pitch": 0.6,
+       "yaw": 0.35
+      },
+      "arms": {
+       "both": {
+        "raise": -0.5,
+        "elbow": 0.3
+       }
+      }
+     }
+    },
+    {
+     "t": 4,
+     "pose": {
+      "root": {
+       "lift": 0.025,
+       "pitch": 0
+      },
+      "spine": {
+       "pitch": 0.2,
+       "yaw": 0.12
+      },
+      "head": {
+       "pitch": 0.6,
+       "yaw": 0.35
+      },
+      "arms": {
+       "both": {
+        "raise": -0.5,
+        "elbow": 0.3
+       }
+      }
+     }
+    }
+   ]
   }
  },
  "own": {
@@ -59,7 +134,7 @@
        "both": {
         "raise": 0.9,
         "elbow": 0.6,
-        "spread": 1.0
+        "spread": 1
        }
       },
       "legs": {
@@ -110,7 +185,7 @@
       },
       "arms": {
        "both": {
-        "raise": 2.0,
+        "raise": 2,
         "elbow": 0.1,
         "spread": 0.9
        }
@@ -150,7 +225,7 @@
        "both": {
         "raise": 0.9,
         "elbow": 0.1,
-        "spread": 0.0
+        "spread": 0
        }
       },
       "legs": {

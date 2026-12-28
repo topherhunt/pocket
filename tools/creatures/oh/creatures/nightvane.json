@@ -6,7 +6,8 @@
   "oh_attack": "insect/insect-fly-attack-stoop",
   "oh_attack2": "insect/insect-fly-attack-gust",
   "oh_flinch": "insect/insect-fly-flinch",
-  "oh_knockdown": "insect/insect-fly-knockdown"
+  "oh_knockdown": "insect/insect-fly-knockdown",
+  "oh_sleep": "insect/sleep"
  },
  "tweaks": {},
  "own": {}

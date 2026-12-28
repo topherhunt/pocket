@@ -4,8 +4,10 @@
   "oh_walk": "quadruped/walk",
   "oh_flinch": "quadruped/hoof-flinch-recoil",
   "oh_attack": "quadruped/hoof-attack-tusk-slam",
-  "oh_attack2": "openheroes/hall-mammoth-attack",
-  "oh_knockdown": "quadruped/hoof-knockdown-kneel"
+  "oh_knockdown": "quadruped/odd-knockdown-side",
+  "oh_sleep": "quadruped/sleep",
+  "oh_eat": "quadruped/eat",
+  "oh_alert": "quadruped/lookout"
  },
  "tweaks": {
   "oh_walk": {
@@ -18,11 +20,12 @@
    "headBob": 0.1,
    "tailSway": 0.4,
    "headYaw": 0.18
-  },
-  "oh_knockdown": {
-   "fit": {
-    "returns": true
-   }
   }
+ },
+ "ships": {
+  "attack": [
+   "attack",
+   "oh_attack"
+  ]
  }
 }

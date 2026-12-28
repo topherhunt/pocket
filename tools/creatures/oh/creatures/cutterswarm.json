@@ -5,7 +5,8 @@
   "oh_run": "insect/insect-run",
   "oh_attack2": "insect/insect-attack-lunge",
   "oh_knockdown": "insect/insect-knockdown-buckle",
-  "oh_knockdown2": "insect/insect-knockdown-broadside"
+  "oh_knockdown2": "insect/insect-knockdown-broadside",
+  "oh_sleep": "insect/sleep"
  },
  "tweaks": {
   "oh_walk": {

@@ -7,7 +7,9 @@
   "oh_attack": "quadruped/attack-pounce",
   "oh_attack2": "quadruped/attack-claw",
   "oh_knockdown": "quadruped/knockdown-broadside",
-  "oh_knockdown2": "quadruped/hoof-knockdown-splay"
+  "oh_knockdown2": "quadruped/hoof-knockdown-splay",
+  "oh_sleep": "quadruped/sleep",
+  "oh_alert": "quadruped/lookout"
  },
  "tweaks": {
   "oh_walk": {

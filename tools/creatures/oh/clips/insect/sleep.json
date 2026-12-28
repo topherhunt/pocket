@@ -1,0 +1,91 @@
+{
+ "kind": "pose",
+ "note": "Asleep, looping: sunk between its own folded legs until the belly rests on the ground, the head down, the back rising and falling slowly.",
+ "samples": 36,
+ "limits": {
+  "hipLimit": 1.6,
+  "fold": 2.9,
+  "give": false
+ },
+ "fit": {
+  "lies": "chin",
+  "shut": true
+ },
+ "keys": [
+  {
+   "t": 0,
+   "pose": {
+    "root": {
+     "lift": -0.3
+    },
+    "spine": {
+     "pitch": 0.04,
+     "yaw": 0.12
+    },
+    "head": {
+     "pitch": 0.2,
+     "yaw": 0.25
+    },
+    "tail": {
+     "pitch": 0.1,
+     "yaw": -0.3
+    },
+    "legs": {
+     "all": {
+      "under": 0.25
+     }
+    }
+   }
+  },
+  {
+   "t": 1.8,
+   "pose": {
+    "root": {
+     "lift": -0.288
+    },
+    "spine": {
+     "pitch": -0.010000000000000002,
+     "yaw": 0.12
+    },
+    "head": {
+     "pitch": 0.17,
+     "yaw": 0.25
+    },
+    "tail": {
+     "pitch": 0.08,
+     "yaw": -0.3
+    },
+    "legs": {
+     "all": {
+      "under": 0.25
+     }
+    }
+   }
+  },
+  {
+   "t": 4,
+   "pose": {
+    "root": {
+     "lift": -0.3
+    },
+    "spine": {
+     "pitch": 0.04,
+     "yaw": 0.12
+    },
+    "head": {
+     "pitch": 0.2,
+     "yaw": 0.25
+    },
+    "tail": {
+     "pitch": 0.1,
+     "yaw": -0.3
+    },
+    "legs": {
+     "all": {
+      "under": 0.25
+     }
+    }
+   }
+  }
+ ]
+}

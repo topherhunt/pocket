@@ -2,7 +2,8 @@
  "clips": {
   "oh_idle": "insect/insect-idle",
   "oh_walk": "insect/insect-crawl-wave",
-  "oh_knockdown2": "insect/insect-knockdown-splat"
+  "oh_knockdown2": "insect/insect-knockdown-splat",
+  "oh_sleep": "insect/sleep"
  },
  "tweaks": {
   "oh_walk": {

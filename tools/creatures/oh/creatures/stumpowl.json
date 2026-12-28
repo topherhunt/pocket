@@ -11,7 +11,8 @@
   "oh_fly": "bird/fly",
   "oh_alert": "bird/bird-alert",
   "oh_attack3": "bird/bird-attack-rear",
-  "oh_flinch2": "bird/bird-flinch-skid"
+  "oh_flinch2": "bird/bird-flinch-skid",
+  "oh_sleep": "bird/doze"
  },
  "tweaks": {
   "oh_walk": {

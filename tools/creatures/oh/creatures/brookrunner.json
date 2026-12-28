@@ -6,7 +6,8 @@
   "oh_flinch": "quadruped/low-flinch",
   "oh_knockdown": "quadruped/low-knockdown-roll",
   "oh_sleep": "quadruped/sleep",
-  "oh_attack": "quadruped/low-attack-tail-club"
+  "oh_attack": "quadruped/low-attack-tail-club",
+  "oh_alert": "quadruped/lookout"
  },
  "tweaks": {
   "oh_idle": {

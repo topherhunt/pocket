@@ -4,19 +4,22 @@
   "samples": 44,
   "duration": 3.2,
   "crouch": 0.02,
+  "fit": {
+    "eats": true
+  },
   "limits": {
     "fold": 2.6
   },
   "keys": [
-    {"t": 0, "pose": {"root": {"pitch": 0.3, "lift": -0.04}, "spine": {"pitch": 0.31}, "head": {"pitch": 0.85}, "tail": {"pitch": 0.1}}},
+    {"t": 0, "pose": {"root": {"pitch": 0.25, "lift": -0.03}, "spine": {"pitch": 0.2}, "head": {"pitch": 0.45}, "tail": {"pitch": 0.1}}},
     {"t": 0.3, "pose": {"root": {"pitch": 0.3, "lift": -0.04}, "spine": {"pitch": 0.38}, "head": {"pitch": 1.25}, "tail": {"pitch": 0.15}}},
-    {"t": 0.55, "pose": {"root": {"pitch": 0.3, "lift": -0.04}, "spine": {"pitch": 0.31}, "head": {"pitch": 0.65}, "tail": {"pitch": 0.1}}},
+    {"t": 0.55, "pose": {"root": {"pitch": 0.2, "lift": -0.02}, "spine": {"pitch": 0.12}, "head": {"pitch": 0.15}, "tail": {"pitch": 0.1}}},
     {"t": 0.85, "pose": {"root": {"pitch": 0.3, "lift": -0.04}, "spine": {"pitch": 0.38}, "head": {"pitch": 1.25}, "tail": {"pitch": 0.15}}},
-    {"t": 1.1, "pose": {"root": {"pitch": 0.3, "lift": -0.04}, "spine": {"pitch": 0.31}, "head": {"pitch": 0.65}, "tail": {"pitch": 0.1}}},
+    {"t": 1.1, "pose": {"root": {"pitch": 0.2, "lift": -0.02}, "spine": {"pitch": 0.12}, "head": {"pitch": 0.15}, "tail": {"pitch": 0.1}}},
     {"t": 1.4, "pose": {"root": {"pitch": 0.3, "lift": -0.04}, "spine": {"pitch": 0.38}, "head": {"pitch": 1.25}, "tail": {"pitch": 0.15}}},
     {"t": 1.75, "pose": {"root": {}, "spine": {"pitch": -0.05}, "head": {"pitch": -0.35, "yaw": 0.1}, "tail": {}}},
     {"t": 2.2, "pose": {"root": {}, "spine": {"pitch": -0.05}, "head": {"pitch": -0.2, "yaw": -0.1}, "tail": {}}},
-    {"t": 2.6, "pose": {"root": {"pitch": 0.3, "lift": -0.04}, "spine": {"pitch": 0.31}, "head": {"pitch": 0.85}, "tail": {"pitch": 0.1}}},
-    {"t": 3.2, "pose": {"root": {"pitch": 0.3, "lift": -0.04}, "spine": {"pitch": 0.31}, "head": {"pitch": 0.85}, "tail": {"pitch": 0.1}}}
+    {"t": 2.6, "pose": {"root": {"pitch": 0.25, "lift": -0.03}, "spine": {"pitch": 0.2}, "head": {"pitch": 0.45}, "tail": {"pitch": 0.1}}},
+    {"t": 3.2, "pose": {"root": {"pitch": 0.25, "lift": -0.03}, "spine": {"pitch": 0.2}, "head": {"pitch": 0.45}, "tail": {"pitch": 0.1}}}
   ]
 }

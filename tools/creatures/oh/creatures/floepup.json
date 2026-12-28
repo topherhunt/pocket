@@ -4,7 +4,9 @@
   "oh_attack": "quadruped/odd-attack-bellyslam",
   "oh_flinch": "quadruped/flinch",
   "oh_knockdown": "quadruped/odd-knockdown-flop",
-  "oh_idle": "quadruped/idle"
+  "oh_idle": "quadruped/idle",
+  "oh_sleep": "quadruped/sleep",
+  "oh_alert": "quadruped/lookout"
  },
  "tweaks": {
   "oh_flinch": {

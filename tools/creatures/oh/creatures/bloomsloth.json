@@ -7,7 +7,9 @@
   "oh_sleep": "quadruped/sleep",
   "oh_eat": "quadruped/eat",
   "oh_idle": "quadruped/idle",
-  "oh_walk": "quadruped/walk"
+  "oh_walk": "quadruped/walk",
+  "oh_run": "quadruped/heavy-bound",
+  "oh_alert": "quadruped/lookout"
  },
  "tweaks": {
   "oh_attack": {
@@ -32,6 +34,14 @@
     "root": 0.7,
     "legs": 0.6
    }
+  },
+  "oh_eat": {
+   "fit": false
   }
+ },
+ "ships": {
+  "walk": [
+   "walk"
+  ]
  }
 }

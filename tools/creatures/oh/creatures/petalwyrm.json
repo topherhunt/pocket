@@ -8,7 +8,8 @@
   "oh_eat": "quadruped/eat",
   "oh_fly": "quadruped/fly",
   "oh_idle": "quadruped/idle",
-  "oh_walk": "quadruped/walk"
+  "oh_walk": "quadruped/walk",
+  "oh_alert": "quadruped/lookout"
  },
  "tweaks": {
   "oh_attack2": {
@@ -24,11 +25,6 @@
   "oh_idle": {
    "wingBeat": 0.09,
    "wingFreq": 1
-  },
-  "oh_sleep": {
-   "scale": {
-    "root": 0.6
-   }
   },
   "oh_attack": {
    "fit": {}

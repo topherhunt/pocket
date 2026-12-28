@@ -9,7 +9,8 @@
   "oh_knockdown2": "quadruped/knockdown-buckle",
   "oh_sleep": "quadruped/sleep",
   "oh_eat": "quadruped/eat",
-  "oh_run": "quadruped/run"
+  "oh_run": "quadruped/run",
+  "oh_alert": "quadruped/lookout"
  },
  "tweaks": {
   "oh_walk": {
@@ -31,141 +32,6 @@
     "fold": 2.9,
     "hipLimit": 1.6
    }
-  },
-  "oh_sleep": {
-   "crouch": 0.02,
-   "limits": {
-    "fold": 2.9,
-    "hipLimit": 1.6
-   },
-   "keys": [
-    {
-     "t": 0,
-     "pose": {
-      "root": {
-       "lift": -0.42
-      },
-      "spine": {
-       "pitch": 0.05
-      },
-      "head": {
-       "pitch": 0.8,
-       "yaw": 0.45,
-       "roll": 0.15
-      },
-      "tail": {
-       "pitch": 1.5,
-       "yaw": 0.7
-      },
-      "legs": {
-       "frontLeft": {
-        "under": 1,
-        "fore": -0.18,
-        "lift": 0.01
-       },
-       "frontRight": {
-        "under": 1,
-        "fore": -0.18,
-        "lift": 0.01
-       },
-       "hindLeft": {
-        "fore": 0.3,
-        "lat": 0.12,
-        "ground": 1
-       },
-       "hindRight": {
-        "fore": 0.3,
-        "lat": -0.12,
-        "ground": 1
-       }
-      }
-     }
-    },
-    {
-     "t": 1.8,
-     "pose": {
-      "root": {
-       "lift": -0.385
-      },
-      "spine": {
-       "pitch": -0.06
-      },
-      "head": {
-       "pitch": 0.72,
-       "yaw": 0.45,
-       "roll": 0.15
-      },
-      "tail": {
-       "pitch": 1.5,
-       "yaw": 0.7
-      },
-      "legs": {
-       "frontLeft": {
-        "under": 1,
-        "fore": -0.18,
-        "lift": 0.01
-       },
-       "frontRight": {
-        "under": 1,
-        "fore": -0.18,
-        "lift": 0.01
-       },
-       "hindLeft": {
-        "fore": 0.3,
-        "lat": 0.12,
-        "ground": 1
-       },
-       "hindRight": {
-        "fore": 0.3,
-        "lat": -0.12,
-        "ground": 1
-       }
-      }
-     }
-    },
-    {
-     "t": 3.6,
-     "pose": {
-      "root": {
-       "lift": -0.42
-      },
-      "spine": {
-       "pitch": 0.05
-      },
-      "head": {
-       "pitch": 0.8,
-       "yaw": 0.45,
-       "roll": 0.15
-      },
-      "tail": {
-       "pitch": 1.5,
-       "yaw": 0.7
-      },
-      "legs": {
-       "frontLeft": {
-        "under": 1,
-        "fore": -0.18,
-        "lift": 0.01
-       },
-       "frontRight": {
-        "under": 1,
-        "fore": -0.18,
-        "lift": 0.01
-       },
-       "hindLeft": {
-        "fore": 0.3,
-        "lat": 0.12,
-        "ground": 1
-       },
-       "hindRight": {
-        "fore": 0.3,
-        "lat": -0.12,
-        "ground": 1
-       }
-      }
-     }
-    }
-   ]
   }
  }
 }

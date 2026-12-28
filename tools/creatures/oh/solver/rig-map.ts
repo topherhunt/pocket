@@ -276,8 +276,18 @@ export interface ClipSpec extends Partial<GaitParams> {
    * Laid onto each creature's own bulk, arms and held weapon, see fit.ts; `limp` is when the arms
    * lose their strength and the trunk settles on the ground (a third and fourth time are when it
    * gathers itself again, for a body that gets back up), and `returns` keeps a clip played once ending in the pose it started from.
+   * `lies` is a sleep: hips and chest lie on the ground from the first frame to the last, and with "chin" the head too, and `shut` folds its wings against its flanks.
+   * `eats` is a meal: the jaw comes down to the ground where the clip has it lowest.
    */
-  fit?: false | { limp?: [number, number] | [number, number, number, number]; returns?: boolean };
+  fit?:
+    | false
+    | {
+        limp?: [number, number] | [number, number, number, number];
+        returns?: boolean;
+        lies?: "belly" | "chin";
+        shut?: boolean;
+        eats?: boolean;
+      };
 }
 
 /** A spec as written: also `{ "reverses": "<clip>" }` or `{ "as": "<clip>" }`, see build.ts. */

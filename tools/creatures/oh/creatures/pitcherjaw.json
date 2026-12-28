@@ -4,7 +4,8 @@
   "oh_walk": "insect/insect-walk",
   "oh_attack": "insect/insect-attack-pitcher-gulp",
   "oh_flinch": "insect/insect-flinch-stem",
-  "oh_knockdown": "insect/insect-knockdown-wilt"
+  "oh_knockdown": "insect/insect-knockdown-wilt",
+  "oh_sleep": "insect/sleep"
  },
  "tweaks": {
   "oh_idle": {
@@ -38,6 +39,62 @@
     "head": 0.6,
     "root": 0.4
    }
+  },
+  "oh_sleep": {
+   "fit": {},
+   "keys": [
+    {
+     "t": 0,
+     "pose": {
+      "root": {
+       "lift": -0.03,
+       "pitch": 0.08
+      },
+      "spine": {
+       "pitch": 0.35,
+       "yaw": 0.12
+      },
+      "head": {
+       "pitch": 0.5,
+       "yaw": 0.25
+      }
+     }
+    },
+    {
+     "t": 1.8,
+     "pose": {
+      "root": {
+       "lift": -0.018,
+       "pitch": 0.08
+      },
+      "spine": {
+       "pitch": 0.3,
+       "yaw": 0.12
+      },
+      "head": {
+       "pitch": 0.5,
+       "yaw": 0.25
+      }
+     }
+    },
+    {
+     "t": 4,
+     "pose": {
+      "root": {
+       "lift": -0.03,
+       "pitch": 0.08
+      },
+      "spine": {
+       "pitch": 0.35,
+       "yaw": 0.12
+      },
+      "head": {
+       "pitch": 0.5,
+       "yaw": 0.25
+      }
+     }
+    }
+   ]
   }
  },
  "own": {}

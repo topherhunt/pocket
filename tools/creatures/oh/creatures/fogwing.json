@@ -5,7 +5,8 @@
   "oh_fly": "flyer/air-moth-fly",
   "oh_attack": "flyer/air-moth-attack-eyes",
   "oh_attack2": "flyer/air-moth-attack-buffet",
-  "oh_flinch": "flyer/air-moth-flinch"
+  "oh_flinch": "flyer/air-moth-flinch",
+  "oh_sleep": "insect/sleep"
  },
  "tweaks": {},
  "own": {

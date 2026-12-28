@@ -21,6 +21,8 @@
  *                             rides on the rig's `rider` joints
  *          tip                radians, the whole rider rolled rigidly at the seat:
  *                             same sign as roll, for one sliding out of the saddle
+ *          bow, cheek         the head only, after those: about where the muzzle now points,
+ *                             down, and over onto its right cheek
  *   tail   pitch, yaw, curl   radians, spread along the tail
  *          swing              radians, the whole tail turned rigidly at its root,
  *                             same sign as pitch: a scorpion's strike throws the
@@ -46,6 +48,7 @@
  *                             its spread bind; it stands folded at 0
  *          left, right        the same four for one wing, added to the pair's
  *   arms   pitch, spread      radians, mirrored across the pair
+ *          left, right        the same two for one plain arm, added to the pair's
  *          left, right, both  per-arm handles for a jointed arm, see arm.ts;
  *                             `both` is added to each side
  *   legs   <legId>: { fore, lat, lift, pitch }  foot target offset, paw tilt
@@ -200,6 +203,8 @@ function tracksOf(keys: readonly Key[], flow: boolean) {
   };
 }
 
+export type Hitch = Record<"spread" | "sweep" | "tuck", number>;
+
 /** Corrections fit.ts lays over the spec, one entry per frame: heights in world units, arm handles in radians. */
 export interface Nudge {
   lift: number[];
@@ -207,8 +212,13 @@ export interface Nudge {
   arms: Record<string, Partial<Record<ArmHandle, number>>[]>;
   /** Radians the whole body leans from where the spec laid it, about forward and then sideways. */
   tilt: [number, number][];
-  /** A wing going limp: `amount` of the way shut along its own fold, or along `fold` when it has none; its handles fade as it shuts. */
-  wings: Record<string, { fold: Pair["fold"]; amount: number[] }>;
+  /** Radians added to the head's pitch, the spine's, the head's `bow`, the skull's levelling on that bowed neck and the
+   *  tail's pitch, with the share of the head's `cheek` it turns. */
+  chin: { nod: number; slump: number; bow: number; level: number; turned: number; tail: number };
+  /** How much of `chin.nod` each frame takes. */
+  share: number[];
+  /** A wing going limp: `amount` of the way shut along its own fold, or along `fold` when it has none; its handles fade as it shuts, and `hitch` (radians of them) holds a sleeper's wing clear of the ground. */
+  wings: Record<string, { fold: Pair["fold"]; amount: number[]; hitch?: Hitch }>;
 }
 
 /** One arm's handles as the spec keys them, at each of `times`. */
@@ -408,13 +418,24 @@ export function poseClip(rigFile: string, map: RigMap, rawSpec: ClipSpec, nudge?
     }
     pose.setOffset(offset);
 
-    bend(pose, spine, lat, at(t, "spine", "pitch"));
+    bend(pose, spine, lat, at(t, "spine", "pitch") + (nudge?.chin.slump ?? 0));
     bend(pose, spine, up, at(t, "spine", "yaw"));
     bend(pose, spine, fwd, at(t, "spine", "roll"));
     faceForward(pose, heads, up);
-    bendHeads(pose, heads, lat, at(t, "head", "pitch"));
+    bendHeads(pose, heads, lat, at(t, "head", "pitch") + (nudge ? nudge.chin.nod * nudge.share[i]! : 0));
     bendHeads(pose, heads, up, at(t, "head", "yaw"));
     bendHeads(pose, heads, fwd, at(t, "head", "roll"));
+    const bow = at(t, "head", "bow") + (nudge?.chin.bow ?? 0);
+    const cheek = at(t, "head", "cheek") * (nudge?.chin.turned ?? 1);
+    for (const h of heads) {
+      const j = h.chain.at(-1)!;
+      const bound = decompose(skel.world(j)).rotation;
+      const muzzle = () => qRotate(qMul(pose.rotation(j), qConj(bound)), qRotate(qAxisAngle(up, -h.yaw), fwd));
+      if (bow) bend(pose, h.chain, norm(cross(up, muzzle())), bow);
+      const level = nudge?.chin.level ?? 0;
+      if (level) bend(pose, [j], norm(cross(up, muzzle())), -level);
+      if (cheek) bend(pose, h.chain, muzzle(), cheek);
+    }
     if (rider.length) {
       bend(pose, rider.slice(0, 1), fwd, at(t, "rider", "tip"));
       bend(pose, rider, lat, at(t, "rider", "pitch"));
@@ -433,7 +454,7 @@ export function poseClip(rigFile: string, map: RigMap, rawSpec: ClipSpec, nudge?
     for (const c of tails) {
       const swing = at(t, "tail", "swing");
       if (swing) pose.rotateWorld(c[0]!, qAxisAngle(lat, swing));
-      bend(pose, c, lat, at(t, "tail", "pitch") + at(t, "tail", "curl") + perch.tail);
+      bend(pose, c, lat, at(t, "tail", "pitch") + (nudge?.chin.tail ?? 0) + at(t, "tail", "curl") + perch.tail);
       bend(pose, c, up, at(t, "tail", "yaw"));
     }
     if (spec.trail) {
@@ -454,14 +475,18 @@ export function poseClip(rigFile: string, map: RigMap, rawSpec: ClipSpec, nudge?
       if (limp && !w.fold.length) foldWing(pose, skel, { ...w, fold: limp.fold }, u);
       else foldWing(pose, skel, w, shut + (1 - shut) * u);
       const wing = (f: "spread" | "sweep" | "tuck") =>
-        (wingAt(t, w.side, f) + (map.wingRest?.[f] ?? 0) * shut) * w.side * (1 - u);
+        ((wingAt(t, w.side, f) + (map.wingRest?.[f] ?? 0) * shut) * (1 - u) + (limp?.hitch?.[f] ?? 0)) * w.side;
       bend(pose, w.chain, fwd, wing("spread"));
       bend(pose, w.chain, up, wing("sweep"));
       bend(pose, w.chain, fwd, wing("tuck"));
     }
     for (const a of arms.plain) {
-      bend(pose, a.chain, lat, at(t, "arms", "pitch"));
-      bend(pose, a.chain, fwd, at(t, "arms", "spread") * a.side);
+      const which = a.side > 0 ? "left" : "right";
+      const own = (f: "pitch" | "spread") =>
+        at(t, "arms", f) +
+        sample(t, `arms.${which}.${f}`, (p) => p.arms?.[which]?.[f]) * (scaleOf.arms ?? 1);
+      bend(pose, a.chain, lat, own("pitch"));
+      bend(pose, a.chain, fwd, own("spread") * a.side);
     }
     for (const a of arms.jointed) {
       const which = a.side > 0 ? "left" : "right";

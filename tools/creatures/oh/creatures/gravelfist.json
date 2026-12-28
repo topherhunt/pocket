@@ -6,7 +6,8 @@
   "oh_run": "wyvern/air-run",
   "oh_attack": "wyvern/air-attack-pound",
   "oh_attack2": "wyvern/air-attack-haymaker",
-  "oh_knockdown": "wyvern/air-knockdown-topple"
+  "oh_knockdown": "wyvern/air-knockdown-topple",
+  "oh_sleep": "wyvern/sleep"
  },
  "tweaks": {
   "oh_run": {

@@ -1,15 +1,18 @@
 {
   "kind": "pose",
-  "note": "Asleep, looping: slow breathing lifts the chest and arches the back once per cycle.",
+  "note": "Asleep on its belly, looping: the back bent round, one hip rolled under, the head laid on its cheek beside the forepaws and the tail wrapped in to meet it; the back rises and falls slowly.",
   "samples": 36,
   "limits": {
     "hipLimit": 1.6,
     "fold": 2.9,
     "give": false
   },
+  "fit": {
+    "lies": "chin"
+  },
   "keys": [
-    {"t": 0, "pose": {"root": {"lift": -0.42}, "spine": {"pitch": 0.05}, "head": {"pitch": 0.2}, "tail": {"pitch": 1.5, "yaw": 0.7}, "legs": {"frontLeft": {"under": 1, "fore": -0.18, "lift": 0.01}, "frontRight": {"under": 1, "fore": -0.18, "lift": 0.01}, "hindLeft": {"fore": 0.3, "lat": 0.12, "ground": 1}, "hindRight": {"fore": 0.3, "lat": -0.12, "ground": 1}}}},
-    {"t": 1.8, "pose": {"root": {"lift": -0.385}, "spine": {"pitch": -0.06}, "head": {"pitch": 0.3}, "tail": {"pitch": 1.5, "yaw": 0.7}, "legs": {"frontLeft": {"under": 1, "fore": -0.18, "lift": 0.01}, "frontRight": {"under": 1, "fore": -0.18, "lift": 0.01}, "hindLeft": {"fore": 0.3, "lat": 0.12, "ground": 1}, "hindRight": {"fore": 0.3, "lat": -0.12, "ground": 1}}}},
-    {"t": 3.6, "pose": {"root": {"lift": -0.42}, "spine": {"pitch": 0.05}, "head": {"pitch": 0.2}, "tail": {"pitch": 1.5, "yaw": 0.7}, "legs": {"frontLeft": {"under": 1, "fore": -0.18, "lift": 0.01}, "frontRight": {"under": 1, "fore": -0.18, "lift": 0.01}, "hindLeft": {"fore": 0.3, "lat": 0.12, "ground": 1}, "hindRight": {"fore": 0.3, "lat": -0.12, "ground": 1}}}}
+    {"t": 0, "pose": {"root": {"lift": -0.42}, "spine": {"pitch": 0.1, "yaw": 0.95}, "head": {"pitch": 0.3, "yaw": 1.2, "cheek": 0.9}, "tail": {"pitch": 0.35, "yaw": -1.5}, "legs": {"frontLeft": {"fore": 0.12, "lat": 0.12, "ground": 1, "under": 0.8}, "frontRight": {"fore": 0.16, "lat": 0, "ground": 1, "under": 0.8}, "hindLeft": {"fore": 0.3, "lat": 0.2, "ground": 1}, "hindRight": {"fore": 0.34, "lat": -0.1, "ground": 1}}}},
+    {"t": 1.8, "pose": {"root": {"lift": -0.408}, "spine": {"pitch": 0.05, "yaw": 0.95}, "head": {"pitch": 0.27999999999999997, "yaw": 1.2, "cheek": 0.9}, "tail": {"pitch": 0.35, "yaw": -1.5}, "legs": {"frontLeft": {"fore": 0.12, "lat": 0.12, "ground": 1, "under": 0.8}, "frontRight": {"fore": 0.16, "lat": 0, "ground": 1, "under": 0.8}, "hindLeft": {"fore": 0.3, "lat": 0.2, "ground": 1}, "hindRight": {"fore": 0.34, "lat": -0.1, "ground": 1}}}},
+    {"t": 4, "pose": {"root": {"lift": -0.42}, "spine": {"pitch": 0.1, "yaw": 0.95}, "head": {"pitch": 0.3, "yaw": 1.2, "cheek": 0.9}, "tail": {"pitch": 0.35, "yaw": -1.5}, "legs": {"frontLeft": {"fore": 0.12, "lat": 0.12, "ground": 1, "under": 0.8}, "frontRight": {"fore": 0.16, "lat": 0, "ground": 1, "under": 0.8}, "hindLeft": {"fore": 0.3, "lat": 0.2, "ground": 1}, "hindRight": {"fore": 0.34, "lat": -0.1, "ground": 1}}}}
   ]
 }
