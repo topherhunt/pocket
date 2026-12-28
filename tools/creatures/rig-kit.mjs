@@ -76,14 +76,22 @@ const rotY = (deg) => {
   return (x, z) => [x * c + z * s, -x * s + z * c]
 }
 
-/** Raw tier positions -> canonical: turn by yaw about +Y, then shift so the bbox centres on x, the mirror plane is z=0 and the lowest vertex is y=0. */
-function toCanonical(P, frame) {
-  const turn = rotY(frame.yaw)
-  const out = new Float32Array(P.length)
-  for (let i = 0; i < P.length; i += 3) {
-    const [x, z] = turn(P[i], P[i + 2])
-    out[i] = x + frame.shift[0]; out[i + 1] = P[i + 1] + frame.shift[1]; out[i + 2] = z + frame.shift[2]
+/** A frame's turn: yaw about +Y, then, for a mesh modelled standing on a slope, pitch (+ raises the nose) and roll (+ raises the left side). Degrees. */
+function frameTurn({ yaw, pitch = 0, roll = 0 }) {
+  const turn = rotY(yaw), rad = Math.PI / 180
+  const cp = Math.cos(pitch * rad), sp = Math.sin(pitch * rad), cr = Math.cos(roll * rad), sr = Math.sin(roll * rad)
+  return (x0, y0, z0) => {
+    const [x1, z1] = turn(x0, z0)
+    const x = x1 * cp - y0 * sp, y = x1 * sp + y0 * cp
+    return [x, y * cr - z1 * sr, y * sr + z1 * cr]
   }
+}
+
+/** Raw tier positions -> canonical: the frame's turn, then its shift, so the bbox centres on x, the mirror plane is z=0 and the lowest vertex is y=0. */
+function toCanonical(P, frame) {
+  const turn = frameTurn(frame)
+  const out = new Float32Array(P.length)
+  for (let i = 0; i < P.length; i += 3) turn(P[i], P[i + 1], P[i + 2]).forEach((v, k) => { out[i + k] = v + frame.shift[k] })
   return out
 }
 
@@ -390,7 +398,7 @@ const SHEET_PY = path.join(HERE, 'anim', 'sheet.py')
 function canonicalTiers(id, rig) {
   const dir = path.join(WORK, id, 'rigkit')
   fs.mkdirSync(dir, { recursive: true })
-  const turn = rotY(rig.frame.yaw)
+  const turn = frameTurn(rig.frame)
   return tierFiles(id).map(({ tris, file }) => {
     const { json, bin } = readGlb(file)
     for (const prim of json.meshes.flatMap((m) => m.primitives)) {
@@ -401,7 +409,7 @@ function canonicalTiers(id, rig) {
       acc.max = [0, 1, 2].map((k) => Math.max(...P.filter((_, i) => i % 3 === k)))
       if (prim.attributes.NORMAL !== undefined) {
         const N = readAccessor(json, bin, prim.attributes.NORMAL)
-        for (let i = 0; i < N.length; i += 3) [N[i], N[i + 2]] = turn(N[i], N[i + 2])
+        for (let i = 0; i < N.length; i += 3) N.set(turn(N[i], N[i + 1], N[i + 2]), i)
         writeAccessor(json, bin, prim.attributes.NORMAL, N)
       }
     }

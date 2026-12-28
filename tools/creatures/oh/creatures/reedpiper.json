@@ -9,7 +9,6 @@
   "oh_knockdown2": "bird/bird-knockdown-breast",
   "oh_sleep": "bird/sleep",
   "oh_eat": "bird/eat",
-  "oh_run": "bird/run",
   "oh_fly": "bird/fly",
   "oh_alert": "bird/bird-alert"
  },
@@ -17,13 +16,6 @@
   "oh_walk": {
    "stride": 0.3,
    "crouch": 0.06,
-   "wingSpread": -0.6,
-   "wingSweep": -0.5,
-   "wingTuck": -1.9
-  },
-  "oh_run": {
-   "stride": 0.5,
-   "crouch": 0.1,
    "wingSpread": -0.6,
    "wingSweep": -0.5,
    "wingTuck": -1.9
@@ -950,6 +942,85 @@
   },
   "oh_alert": {
    "crouch": 0.02
+  },
+  "oh_sleep": {
+   "keys": [
+    {
+     "t": 0,
+     "pose": {
+      "root": {
+       "lift": -0.33,
+       "pitch": 0.05
+      },
+      "spine": {
+       "pitch": 0.02
+      },
+      "head": {
+       "yaw": -3.4,
+       "pitch": 0.8
+      },
+      "tail": {
+       "pitch": -0.35
+      },
+      "legs": {
+       "all": {
+        "under": 1,
+        "lift": 0.09
+       }
+      }
+     }
+    },
+    {
+     "t": 1.9,
+     "pose": {
+      "root": {
+       "lift": -0.31,
+       "pitch": 0.05
+      },
+      "spine": {
+       "pitch": -0.03
+      },
+      "head": {
+       "yaw": -3.4,
+       "pitch": 0.74
+      },
+      "tail": {
+       "pitch": -0.35
+      },
+      "legs": {
+       "all": {
+        "under": 1,
+        "lift": 0.09
+       }
+      }
+     }
+    },
+    {
+     "t": 3.8,
+     "pose": {
+      "root": {
+       "lift": -0.33,
+       "pitch": 0.05
+      },
+      "spine": {
+       "pitch": 0.02
+      },
+      "head": {
+       "yaw": -3.4,
+       "pitch": 0.8
+      },
+      "tail": {
+       "pitch": -0.35
+      },
+      "legs": {
+       "all": {
+        "under": 1,
+        "lift": 0.09
+       }
+      }
+     }
+    }
+   ]
   }
  }
 }

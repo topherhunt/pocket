@@ -243,8 +243,8 @@ async function clipsOf(a) {
   if (a.view.code === 'egg') return EGGS.map((e) => `${eggLabel(e)} ${e.seed}`)
   if (a.view.vat) {
     const { clips } = (await rosterKit()).roster.forms[a.view.vat], names = Object.keys(clips)
-    if (a.oh) return names.filter((c) => !clips[c].src.startsWith('oh_')) // its candidate slot shows it
-    return names.filter((c) => !names.some((o) => o !== c && !(o === 'run' || o === 'sleep') && (c === 'run' || c === 'sleep') && clips[o].src === clips[c].src && clips[o].rate === clips[c].rate))
+    const own = a.oh ? names.filter((c) => !clips[c].src.startsWith('oh_')) : names // a candidate slot shows the rest
+    return own.filter((c) => !names.some((o) => o !== c && !(o === 'run' || o === 'sleep') && (c === 'run' || c === 'sleep') && clips[o].src === clips[c].src && clips[o].rate === clips[c].rate))
   }
   const names = (await loadGlb(a.view.glb)).animations.map((c) => c.name)
   return names.sort((x, y) => (y === 'idle') - (x === 'idle'))
@@ -257,7 +257,7 @@ async function makeBody(a, clip) {
   return glbBody(await loadGlb(a.view.glb), clip)
 }
 
-// Candidate clips (tools/creatures/oh), each shown beside the clip it would replace: a row of the grid is the current one, then its candidates.
+// Candidate clips (tools/creatures/oh), each shown after the clip it would replace.
 const BESIDE = { idle: ['idle'], walk: ['walk'], run: ['run'], fly: ['fly'], attack: ['attack'], hit: ['flinch', 'knockdown'], alert: ['alert'], sleep: ['sleep'], graze: ['eat'] }
 const OH_LOOPS = ['idle', 'walk', 'run', 'fly', 'alert', 'sleep', 'eat']
 const ohKind = (clip) => /^oh_([a-z]+)\d*$/.exec(clip)[1]
@@ -277,18 +277,17 @@ function travelFrame(gltf, clipName) {
   return frameOf(box, floor)
 }
 
-/** A creature's current clips and candidates in rows, `starts` a new row; a candidate with no current clip starts its own. */
-async function ohRows(a, clips) {
+/** A creature's current clips, each followed by its candidates. */
+async function withCandidates(a, clips) {
   const left = (await loadGlb(a.oh)).animations.map((c) => c.name)
-  const rows = Object.entries(BESIDE).map(([was, kinds]) => {
+  const placed = Object.entries(BESIDE).flatMap(([was, kinds]) => {
     const mine = left.filter((c) => kinds.includes(ohKind(c))).sort((x, y) => kinds.indexOf(ohKind(x)) - kinds.indexOf(ohKind(y)) || x.localeCompare(y))
     return [...clips.filter((c) => c === was), ...mine]
   })
   const rest = clips.filter((c) => !(c in BESIDE))
-  const placed = rows.flat()
   const stray = left.filter((c) => !placed.includes(c))
-  if (stray.length) throw new Error(`${a.id}: no row for ${stray.join(', ')}`)
-  return [...rows, ...rest.map((c) => [c])].flatMap((row) => row.map((clip, i) => ({ clip, starts: i === 0 })))
+  if (stray.length) throw new Error(`${a.id}: no place for ${stray.join(', ')}`)
+  return [...placed, ...rest]
 }
 
 /** The marionette of a creature or person: `{ clips, make( clip ) }`, photographed once a visit. */
@@ -601,9 +600,8 @@ async function openDetail(id, keepScroll = false) {
     lods.append(b)
   }
 
-  const show = (body, label, clip, starts = false) => {
+  const show = (body, label, clip) => {
     const cell = h('div', clip ? `cell qa-cell-${clip}` : 'cell')
-    if (starts) cell.style.gridColumnStart = '1'
     const view = h('div', 'view qa-clip')
     view.append(commentButton({ asset: id, ...(clip && { clip }) }, clip ? `${a.name}: ${clip}` : a.name))
     if (clip && a.shared?.[clip]) view.append(sharedBadge(a.shared[clip]))
@@ -613,15 +611,14 @@ async function openDetail(id, keepScroll = false) {
   }
   if (mode === 'lod0' || mode === 'marionette' || (mode === 'card' && a.view.nature)) {
     const puppet = mode === 'marionette' ? await marionetteOf(a) : null
-    const clips = puppet ? puppet.clips : await clipsOf(a)
+    const current = puppet ? puppet.clips : await clipsOf(a), clips = mode === 'lod0' && a.oh ? await withCandidates(a, current) : current
     if (token !== openToken) return
-    box.classList.toggle('one', clips.length === 0)
-    const rows = mode === 'lod0' && a.oh ? await ohRows(a, clips) : (clips.length ? clips : [null]).map((clip) => ({ clip }))
-    for (const { clip, starts } of rows) {
+    box.classList.toggle('one', clips.length <= 1)
+    for (const clip of clips.length ? clips : [null]) {
       const body = puppet ? puppet.make(clip) : clip?.startsWith('oh_') ? await ohBody(a, clip) : mode === 'card' ? await cardOf(a, clip) : await makeBody(a, clip)
       if (token !== openToken) { body.dispose(); return }
       stats.textContent = mode !== 'lod0' ? body.stats : `LOD0: ${body.stats}${a.bytes ? ` · ${Math.round(a.bytes / 1024)} KB on disk` : ''}`
-      show(body, clip ?? (mode === 'card' ? MODES.card : 'static mesh'), clip, starts)
+      show(body, clip ?? (mode === 'card' ? MODES.card : 'static mesh'), clip)
     }
   } else {
     const mesh = mode.startsWith('lod'), body = mesh ? await natureBody(a.view.nature, Number(mode[3])) : mode === 'card' ? await cardOf(a) : glbBody(await loadGlb(a.dense), null)

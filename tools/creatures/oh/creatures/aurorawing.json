@@ -9,7 +9,6 @@
   "oh_knockdown": "bird/bird-knockdown-bowled",
   "oh_knockdown2": "bird/bird-knockdown-breast",
   "oh_eat": "bird/eat",
-  "oh_run": "bird/run",
   "oh_fly": "bird/fly",
   "oh_attack3": "bird/bird-attack-rear",
   "oh_flinch2": "bird/bird-flinch-skid",
@@ -20,10 +19,6 @@
   "oh_walk": {
    "stride": 0.3,
    "crouch": 0.05
-  },
-  "oh_run": {
-   "stride": 0.3,
-   "crouch": 0.07
   },
   "oh_attack": {
    "keys": [
@@ -951,10 +946,11 @@
        "pitch": 0.02
       },
       "head": {
-       "pitch": 1.9
+       "yaw": -3.85,
+       "pitch": 0.25
       },
       "tail": {
-       "pitch": -0.3
+       "pitch": -0.35
       },
       "legs": {
        "all": {
@@ -975,10 +971,11 @@
        "pitch": -0.03
       },
       "head": {
-       "pitch": 2.0
+       "yaw": -3.85,
+       "pitch": 0.19
       },
       "tail": {
-       "pitch": -0.3
+       "pitch": -0.35
       },
       "legs": {
        "all": {
@@ -999,10 +996,11 @@
        "pitch": 0.02
       },
       "head": {
-       "pitch": 1.9
+       "yaw": -3.85,
+       "pitch": 0.25
       },
       "tail": {
-       "pitch": -0.3
+       "pitch": -0.35
       },
       "legs": {
        "all": {

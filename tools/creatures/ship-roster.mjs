@@ -57,7 +57,8 @@ const SIZE_BY_TIER = { H: 0.53, C: 0.92, S: 1.1, F: 1.6, A: 2.8 }
 /**
  * Canonical runtime states. An approved form (`ships` in its oh/creatures/<id>.json) plays its `oh_<slot>`, or what
  * `ships` names for the state; a one-shot plays every numbered one, as a pool. Any other form does so for the slots whose library
- * clip oh/approved.json lists. Otherwise the first of `from` the form has wins, and a form with no sleep idles.
+ * clip oh/approved.json lists. Otherwise the first of `from` the form has wins, and a form with no sleep idles. A bird that can
+ * fly never runs: the game still asks it for `run`, and gets its `fly`.
  */
 const CANON = {
   idle: { slot: 'idle', from: ['idle', 'hover', 'pulse', 'drift'], loop: true },
@@ -275,7 +276,7 @@ function sampleTrack(tr, t) {
 }
 
 /** The clips each state plays, first the one it is named for: `{ idle: ['idle'], attack: ['oh_attack', 'oh_attack2'] }`. */
-function stateClips(id, have, { clips: slots, ships, extraClips }) {
+function stateClips(id, plan, have, { clips: slots, ships, extraClips }) {
   for (const k of Object.keys(ships ?? {})) if (!CANON[k]) throw new Error(`${id}: ships.${k} is not a state`)
   const out = {}
   for (const [name, { slot, from, loop, optional, or }] of Object.entries(CANON)) {
@@ -288,6 +289,7 @@ function stateClips(id, have, { clips: slots, ships, extraClips }) {
     if (loop && list.length > 1) throw new Error(`${id}: ${name} loops, so it plays one clip, not ${list.join(', ')}`)
     out[name] = list
   }
+  if (plan === 'bird' && out.fly) out.run = out.fly
   return out
 }
 
@@ -476,7 +478,7 @@ function shipOne(id) {
   }
   const slotMap = candidateMap(id)
   const pools = {}
-  for (const [name, list] of Object.entries(stateClips(id, have, slotMap))) {
+  for (const [name, list] of Object.entries(stateClips(id, planOf(map), have, slotMap))) {
     if (name === 'walk' && list[0] === 'idle') console.log(`WARN ${id}: no walk-like clip, so walking plays idle`)
     const names = list.map((_, i) => (i ? `${name}${i + 1}` : name))
     list.forEach((srcClip, i) => {

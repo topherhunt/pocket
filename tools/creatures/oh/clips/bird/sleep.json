@@ -1,15 +1,11 @@
 {
   "kind": "pose",
-  "note": "Asleep, looping: settled on the ground on folded legs, the neck curled forward and down onto the breast, slow breathing.",
+  "note": "Asleep, looping: settled on folded legs, the neck turned right round over the right shoulder and the beak tucked between the wing and the back, slow breathing.",
   "samples": 36,
-  "limits": {
-    "hipLimit": 1.6,
-    "fold": 2.9,
-    "give": false
-  },
+  "limits": {"hipLimit":1.6,"fold":2.9,"give":false},
   "keys": [
-    {"t": 0, "pose": {"root": {"lift": -0.335}, "spine": {"pitch": 0.02}, "head": {"pitch": 2.1}, "tail": {"pitch": 0.1}, "legs": {"all": {"under": 1, "lift": 0.09}}}},
-    {"t": 1.9, "pose": {"root": {"lift": -0.315}, "spine": {"pitch": -0.03}, "head": {"pitch": 2.2}, "tail": {"pitch": 0.1}, "legs": {"all": {"under": 1, "lift": 0.09}}}},
-    {"t": 3.8, "pose": {"root": {"lift": -0.335}, "spine": {"pitch": 0.02}, "head": {"pitch": 2.1}, "tail": {"pitch": 0.1}, "legs": {"all": {"under": 1, "lift": 0.09}}}}
+    {"t":0,"pose":{"root":{"lift":-0.27,"pitch":0.3},"spine":{"pitch":0.02},"head":{"yaw":-3.85,"pitch":-0.05},"tail":{"pitch":-0.35},"legs":{"all":{"under":1,"lift":0.09}}}},
+    {"t":1.9,"pose":{"root":{"lift":-0.25,"pitch":0.3},"spine":{"pitch":-0.03},"head":{"yaw":-3.85,"pitch":-0.11},"tail":{"pitch":-0.35},"legs":{"all":{"under":1,"lift":0.09}}}},
+    {"t":3.8,"pose":{"root":{"lift":-0.27,"pitch":0.3},"spine":{"pitch":0.02},"head":{"yaw":-3.85,"pitch":-0.05},"tail":{"pitch":-0.35},"legs":{"all":{"under":1,"lift":0.09}}}}
   ]
 }
