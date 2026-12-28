@@ -2,7 +2,6 @@
  "clips": {
   "oh_idle": "quadruped/heavy-bear-idle",
   "oh_walk": "quadruped/heavy-walk",
-  "oh_death": "quadruped/heavy-bear-death",
   "oh_run": "quadruped/run"
  },
  "tweaks": {

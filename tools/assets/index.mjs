@@ -7,6 +7,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { batchOf } from './batch.mjs'
+import { sharedClips } from './shared-clips.mjs'
 import { DATA as FORMS } from '../../src/pocket/stats-data.js'
 import { SKIN_PX, eggShape } from '../../src/pocket/egg-look.js'
 import { CREATURES } from '../creatures/creature-roster.mjs'
@@ -97,12 +98,13 @@ export function saveThumb(root, id, key, webp) {
  * `kind` is creature, npc, building, prop, item (what a player picks up or uses), tree, nature (every other natural thing), or discarded (a plant Topher turned down, kept for its contours); a `stage` of 'picked' is a tree he chose for a biome, 'candidate' one that awaits his pick or lost it.
  * `view` is null, { vat: rosterKey }, { glb: url }, { code: id } (CODE_MADE) or { nature: id } (nature.js), `tris` and `texPx` its triangles and map width; `remeshed` the day the current adaptive
  * build made it, or null where it never has; `thumb` the URL of its current still or null; `bytes` a GLB's size with its textures;
- * `oh` the URL of a creature's candidate clips (tools/creatures/oh); `dense` the URL of the generation the adaptive build reduced; `card` its baked still card ('spun', 'heading', 'front'); `marionette` whether it has one, as every moving being the game keeps does; a meshed
+ * `oh` the URL of a creature's candidate clips (tools/creatures/oh), or null once its recipe `ships` them; `shared` its clips other creatures play too (shared-clips.mjs); `dense` the URL of the generation the adaptive build reduced; `card` its baked still card ('spun', 'heading', 'front'); `marionette` whether it has one, as every moving being the game keeps does; a meshed
  * village building's `front` the wall its card and its door face (building-card.js). */
 export function assetIndex(root) {
   const has = (rel) => fs.existsSync(path.join(root, rel))
   const url = (rel) => '/' + rel
   const { forms: roster, atlas } = JSON.parse(fs.readFileSync(path.join(root, 'public/creatures/roster/roster.json'), 'utf8'))
+  const shared = sharedClips(root, roster)
   const out = new Map()
   const add = (a) => { if (!out.has(a.id)) out.set(a.id, a) }
 
@@ -127,7 +129,8 @@ export function assetIndex(root) {
       id: key, kind: 'creature', name: f.form, set: f.family, biome: f.biome,
       plan: body ? body.plan : has(rig) ? JSON.parse(fs.readFileSync(path.join(root, rig), 'utf8')).plan : null,
       ...(body ? { stage: 'shipped', view: { vat: key } } : progress(work, art)),
-      oh: firstOf(`${work}/oh.glb`),
+      oh: body && JSON.parse(fs.readFileSync(path.join(root, `tools/creatures/oh/creatures/${key}.json`), 'utf8')).ships ? null : firstOf(`${work}/oh.glb`),
+      shared: shared.get(key) ?? {},
       image: art, prompt: null,
       info: { family: f.family, tier: f.tier, elements: f.elements.join('/'), ...(body ? { size: `${body.sizeM} m` } : {}) },
     })

@@ -5,8 +5,7 @@
   "oh_flinch": "serpent/serpent-flinch-jolt",
   "oh_attack": "serpent/serpent-attack-rear-slam",
   "oh_attack2": "serpent/attack-side-lash",
-  "oh_knockdown": "serpent/serpent-knockdown-roll",
-  "oh_death": "serpent/serpent-death-rollover"
+  "oh_knockdown": "serpent/serpent-knockdown-roll"
  },
  "tweaks": {
   "oh_attack2": {

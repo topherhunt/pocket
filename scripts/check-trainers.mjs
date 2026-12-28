@@ -211,12 +211,12 @@ const at = (t, s) => { const o = {}; walkAt(t, s, o); return o }
   check(a.x === 5 && a.z === 6 && a.heading === 1.5 && a.anim === 'alert', 'a pinned party member stays where the fight put it while its trainer walks on')
   wc.playPseudo(ids[0], 'hit', 103)
   check(a.oneShot === 'hit' && a.oneShotAt === 103, 'a hit clip plays on a party member')
-  wc.pinPseudo(ids[0], 5, 6, 1.5, 'faint', 104)
-  check(a.anim === 'faint', 'a beaten party member holds the faint clip')
+  wc.pinPseudo(ids[0], 5, 6, 1.5, 'knockdown', 104)
+  check(a.anim === 'knockdown' && a.lieS === Infinity, 'a beaten party member stays knocked down')
   wc.unpinPseudo(ids[0])
   tr.update(you, 105, 0.016)
   wc.update(you, { day: 2, hour: 10, seconds: 105 }, 0.016)
-  check(!(a.x === 5 && a.z === 6) && a.anim !== 'faint', 'after the fight the party rejoins its trainer')
+  check(!(a.x === 5 && a.z === 6) && a.anim !== 'knockdown', 'after the fight the party rejoins its trainer')
 }
 
 console.log(failures === 0 ? 'check-trainers: all ok' : `check-trainers: ${failures} FAILED`)

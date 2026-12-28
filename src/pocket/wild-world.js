@@ -6,7 +6,7 @@
 // (seed, ids, the room's `seconds`), never of local time or Math.random. Reactions (`off`, `mode`) are local to the client
 // that provoked them; a fight, own or a peer's, is read off the engaged creatures (`fx`).
 
-import { easeAir } from './posture.js'
+import { LIE_S, easeAir, pickClip } from './posture.js'
 import { mulberry32 } from '../sim/mathx.js'
 import { cellGroup, SPAWN } from './spawn.js'
 import { HABITATS, TIER_ORDER, WATER, reactionOf } from './habitat.js'
@@ -169,35 +169,56 @@ export class WildWorld {
     if (this.onBeaten !== null) this.onBeaten(c)
   }
 
-  /** Take a fainted, tamed or caught creature out for a day; `faint` plays the clip first. */
-  remove(ids, { faint = true } = {}) {
+  /** Take a tamed or caught creature out for a day. */
+  remove(ids) {
     for (const c of this.#some(ids)) {
       this.#beat(c)
-      // Held where it is until culled: without a pin it would snap back to its schedule's spot to faint.
+      // Held where it is until culled: without a pin it would snap back to its schedule's spot to fade.
       this.pins.set(c.id, { x: c.x, z: c.z, heading: c.heading, air: null })
       c.mode = 'gone'
-      c.anim = faint ? 'faint' : 'idle'
+      c.anim = 'idle'
       c.animAt = this.now
-      c.dying = this.now + (faint ? this.bodies[c.key].clips.faint.dur : 0)
+      c.dying = this.now
     }
   }
 
-  /** A beaten or fleeing creature scrambles off away from `from` ({x, z}), fast, and fades out WILD.boltS later. */
+  /** A fleeing creature scrambles off away from `from` ({x, z}), fast, and fades out WILD.boltS later. */
   bolt(ids, from) {
     for (const c of this.#some(ids)) {
-      const s = this.#sched(c, this.now)
       this.#beat(c)
-      this.pins.delete(c.id)
-      c.off.x = c.x - s.x
-      c.off.z = c.z - s.z
-      c.mode = 'bolt'
       c.boltFrom = { x: from.x, z: from.z }
-      c.runV *= WILD.boltX
-      c.anim = 'run'
-      c.animAt = this.now
-      c.oneShot = null
-      c.dying = this.now + WILD.boltS
+      this.#run(c)
     }
+  }
+
+  /** A beaten creature is knocked down where it stands, lies LIE_S, turns away from `from` as it gets up, and bolts. */
+  fall(ids, from) {
+    for (const c of this.#some(ids)) {
+      const body = this.bodies[c.key]
+      this.#beat(c)
+      this.pins.set(c.id, { x: c.x, z: c.z, heading: c.heading, air: null })
+      c.mode = 'down'
+      c.boltFrom = { x: from.x, z: from.z }
+      c.fellFacing = c.heading
+      c.anim = pickClip(body, 'knockdown', hash(...c.seedKey, 0xd0)())
+      c.animAt = this.now
+      c.lieS = LIE_S
+      c.oneShot = null
+      c.dying = this.now + body.clips[c.anim].dur + LIE_S + WILD.boltS
+    }
+  }
+
+  #run(c) {
+    const s = this.#sched(c, this.now)
+    this.pins.delete(c.id)
+    c.off.x = c.x - s.x
+    c.off.z = c.z - s.z
+    c.mode = 'bolt'
+    c.runV *= WILD.boltX
+    c.anim = 'run'
+    c.animAt = this.now
+    c.oneShot = null
+    c.dying = this.now + WILD.boltS
   }
 
   /** The looping clip a held creature is in (a fight's run, alert); a change restarts it. */
@@ -211,7 +232,7 @@ export class WildWorld {
   play(id, anim) {
     const c = this.byId.get(id)
     if (!c) throw new Error(`play: no creature ${id}`)
-    c.oneShot = anim
+    c.oneShot = pickClip(this.bodies[c.key], anim, hash(...c.seedKey, Math.floor(this.now * 10))())
     c.oneShotAt = this.now
   }
 
@@ -550,6 +571,13 @@ export class WildWorld {
 
     if (c.mode === 'gone' || c.mode === 'engaged') {
       if (c.mode === 'engaged' && !this.pins.has(c.id)) face(you.x, you.z)
+    } else if (c.mode === 'down') {
+      const { dur, lies } = this.bodies[c.key].clips[c.anim], up = (this.now - c.animAt - lies - LIE_S) / (dur - lies)
+      if (up >= 1) this.#run(c)
+      else if (up > 0) {
+        const turn = Math.atan2(c.z - c.boltFrom.z, c.x - c.boltFrom.x) - c.fellFacing
+        this.pins.get(c.id).heading = c.fellFacing + Math.atan2(Math.sin(turn), Math.cos(turn)) * up
+      }
     } else if (c.mode === 'bolt') {
       // Straight away from her, veering round water or the coast while that still takes it further off.
       const away = Math.atan2(c.z - c.boltFrom.z, c.x - c.boltFrom.x), r = c.runV * dt
@@ -650,11 +678,11 @@ export class WildWorld {
       const wl = this.waterLevel(c.x, c.z)
       c.y = Math.max(ground + 0.05, (wl ?? ground) - Math.min(0.4, 0.25 * this.bodies[c.key].sizeM * c.scale))
     } else {
-      // A pinned height, a faint, a bolt or the first beats after a pin is let go are eased toward, so a flyer rises, lands
+      // A pinned height, a fall, a bolt or the first beats after a pin is let go are eased toward, so a flyer rises, lands
       // or falls rather than jumping. A bolting flyer takes off; one that cannot fly runs on the ground.
       const pinned = pin && pin.air !== null
-      const eased = c.mode === 'gone' || c.mode === 'bolt' || pinned || c.settle
-      const want = c.resting || c.mode === 'gone' ? 0 : c.mode === 'bolt' ? (c.flies ? Math.max(s.air, 2.5) : 0) : pinned ? pin.air : s.air
+      const eased = c.mode === 'gone' || c.mode === 'down' || c.mode === 'bolt' || pinned || c.settle
+      const want = c.resting || c.mode === 'gone' || c.mode === 'down' ? 0 : c.mode === 'bolt' ? (c.flies ? Math.max(s.air, 2.5) : 0) : pinned ? pin.air : s.air
       if (eased) easeAir(c, want, dt)
       else c.air = want
       if (c.settle && !pin && Math.abs(c.air - want) < 0.02) c.settle = false
@@ -716,7 +744,7 @@ export class WildWorld {
     // Its own group only: a dense room puts other groups of the family in earshot, and a lone hatchling would arrive with strangers.
     const near = this.list.filter((o) => o.group === c.group && o.mode !== 'engaged' && o.mode !== 'gone' && !o.dying)
     const pack = packFor(lead, near, you).map((p) => this.byId.get(p.id))
-    for (const p of pack) { p.mode = 'engaged'; p.anim = p === c ? 'attack' : 'alert'; p.animAt = this.now; this.fx.push(p.x, p.z) }
+    for (const p of pack) { p.mode = 'engaged'; p.anim = p === c ? pickClip(this.bodies[p.key], 'attack', hash(...p.seedKey, 0xa7)()) : 'alert'; p.animAt = this.now; this.fx.push(p.x, p.z) }
     this.youFight = true
     const event = {
       id: c.id, family: c.family, form: c.form, tier: c.tier, level: c.level, danger: c.danger, roadM: c.roadM,

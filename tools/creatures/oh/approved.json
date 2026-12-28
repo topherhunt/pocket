@@ -1,0 +1,5 @@
+[
+  "bird/idle", "bird/walk", "bird/run", "bird/eat", "bird/bird-attack-pounce", "bird/bird-attack-buffet", "bird/bird-attack-dive", "bird/bird-attack-rear", "bird/bird-flinch-recoil", "bird/bird-flinch-skid",
+  "quadruped/heavy-idle", "quadruped/heavy-walk", "quadruped/heavy-flinch",
+  "spider/move", "spider/spider-run"
+]

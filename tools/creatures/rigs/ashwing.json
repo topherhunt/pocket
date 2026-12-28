@@ -169,7 +169,36 @@
     "WingMid.L",
     "WingTip.L"
    ],
-   "mirror": "wingRight"
+   "mirror": "wingRight",
+   "fold": [
+    {
+     "bone": "WingUpper.L",
+     "axis": [
+      -0.873,
+      -0.08,
+      -0.481
+     ],
+     "angle": 2.054
+    },
+    {
+     "bone": "WingMid.L",
+     "axis": [
+      0.007,
+      0.297,
+      -0.955
+     ],
+     "angle": 1.351
+    },
+    {
+     "bone": "WingTip.L",
+     "axis": [
+      0.135,
+      -0.336,
+      0.932
+     ],
+     "angle": 0.498
+    }
+   ]
   }
  ],
  "clips": [

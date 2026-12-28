@@ -84,7 +84,7 @@ There is an effect for each element and move type, 34 pairs in all, and `battle-
 
 ## Defeat
 
-- The beaten creature plays its death animation (its faint, which Topher is having made far more dramatic), lies still for 2 to 3 seconds, then gets up and runs off with a whimper.
+- The beaten creature is knocked down, lies still for 3 seconds, turns away as it gets up, and runs off with a whimper.
 
 ## What exists to build on
 

@@ -256,8 +256,6 @@
   "run",
   "alert",
   "eat",
-  "sleep-in",
-  "sleep-idle",
   "attack",
   "flinch"
  ],

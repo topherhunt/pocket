@@ -4,9 +4,7 @@
   "oh_walk": "quadruped/walk",
   "oh_flinch": "quadruped/flinch",
   "oh_attack": "quadruped/hoof-attack-antler-sweep",
-  "oh_knockdown": "quadruped/knockdown-buckle",
-  "oh_death": "quadruped/die-reel",
-  "oh_death2": "quadruped/hoof-death-kneel"
+  "oh_knockdown": "quadruped/knockdown-buckle"
  },
  "tweaks": {
   "oh_walk": {

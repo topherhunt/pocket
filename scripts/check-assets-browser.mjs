@@ -1,7 +1,7 @@
 // models.html in a real browser: the batch filter shows the newest batch alone, each of its tiles is a still the page drew and the dev
 // server kept, the type filter keeps each type apart and the discarded plants out of sight until asked for, the list comes back where it was left, and the detail page of a building,
 // a creature and a person lays its views beside a details sidebar and switches between LOD0, far card and source mesh with their triangle
-// counts, a creature or person between those and its moving marionette, and pans on a shift-drag. A comment on an asset or a clip copies out as JSON and is cleared only on a yes.
+// counts, a creature or person between those and its moving marionette, and pans on a shift-drag. The wheel zooms only over the cell clicked last, and a clip other creatures play carries a badge that lists them. A comment on an asset or a clip copies out as JSON and is cleared only on a yes.
 //
 //   node scripts/check-assets-browser.mjs        (ASSETS_BASE=http://localhost:6271 to use a running dev server)
 //
@@ -219,6 +219,39 @@ try {
   const cols = await js(`getComputedStyle(document.querySelector('.qa-clips')).gridTemplateColumns.split(' ').length`)
   const clipsBox = await rect('.qa-clips'), creatureSide = await rect('.qa-head')
   check(cols === 3 && creatureSide.left >= clipsBox.right, `${creature.id}'s clips run three to a row beside the sidebar`, `${cols} columns`)
+  // The wheel scrolls the page until a cell is clicked, then zooms over that cell alone.
+  const cellAt = async (i) => { const r = await js(`JSON.stringify(document.querySelectorAll('.qa-clip')[${i}].getBoundingClientRect())`).then(JSON.parse); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }
+  const wheel = async (i) => { await page.send('Input.dispatchMouseEvent', { type: 'mouseWheel', ...(await cellAt(i)), deltaX: 0, deltaY: 100 }); await sleep(300); return { y: await js(`document.querySelector('#detail').scrollTop`), zoom: await js('window.__assets.orbit.zoom') } }
+  await js(`document.querySelector('#detail').scrollTo({ top: 0, behavior: 'instant' })`)
+  const plain = await wheel(0)
+  await js(`document.querySelector('#detail').scrollTo({ top: 0, behavior: 'instant' })`)
+  for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, ...(await cellAt(1)), button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1 })
+  const lit = await js(`[...document.querySelectorAll('#clips .cell')].map((c) => getComputedStyle(c).outlineStyle).join()`)
+  const zoomed = await wheel(1), beside = await wheel(0)
+  check(plain.y > 0 && plain.zoom === 1 && zoomed.y === 0 && zoomed.zoom !== 1 && beside.y > 0 && beside.zoom === zoomed.zoom, 'the wheel zooms over the cell clicked last and scrolls the page over any other', JSON.stringify({ plain, zoomed, beside }))
+  check(lit.split(',').filter((s) => s === 'solid').length === 1 && lit.split(',')[1] === 'solid', 'only the cell clicked last is outlined', lit)
+
+  // A clip several creatures play says so, and names them on a hover.
+  const walker = pick((a) => a.shared?.oh_walk?.with.length > 5, 'creature with a shared walk'), { name: common, with: others } = walker.shared.oh_walk
+  await open(walker, 'lod0')
+  const badge = `document.querySelector('.qa-cell-oh_walk .qa-shared')`
+  await until(`!!${badge}`, 20000)
+  await js(`${badge}.scrollIntoView({ block: 'center', behavior: 'instant' })`)
+  const b = await js(`JSON.stringify([${badge}, ${badge}.parentElement].map((e) => e.getBoundingClientRect()))`).then(JSON.parse)
+  await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: b[0].x + b[0].width / 2, y: b[0].y + b[0].height / 2 })
+  await sleep(100)
+  const tip = await js(`document.querySelector('.qa-tip')?.textContent`)
+  const named = others.map((o) => assets.find((a) => a.id === o).name)
+  check(b[1].right - b[0].right < 12 && b[0].top - b[1].top < 12 && tip?.startsWith(common) && named.every((o) => tip.includes(o)), `${walker.id}'s shared walk has a badge top right that names the clip and its ${others.length} other creatures`, tip)
+  await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 5 })
+  await sleep(100)
+  check(await js(`document.querySelector('.qa-tip') === null`), 'and the list goes when the mouse leaves')
+  const mixed = pick((a) => a.id === 'abyssweaver', 'abyssweaver')
+  await open(mixed, 'lod0')
+  await until(`document.querySelectorAll('.qa-clip').length > 3`, 20000)
+  const cells = JSON.parse(await js(`JSON.stringify([...document.querySelectorAll('#clips .cell')].map((c) => [[...c.classList].find((n) => n.startsWith('qa-cell-')).slice(8), !!c.querySelector('.qa-shared')]))`))
+  const plainCells = cells.filter(([, on]) => !on).map(([c]) => c)
+  check(plainCells.length > 0 && plainCells.length < cells.length && cells.every(([c, on]) => on === c in mixed.shared), `${mixed.id}'s own clips carry no badge, its shared ones do`, `own: ${plainCells.join(', ')}`)
   const plantLod = await open(plant, 'lod0')
   check(/^LOD0: 1,572 triangles · 128 px tiles/.test(plantLod), `${plant.id}'s LOD0 gives its triangles`, plantLod)
   const plantCard = await open(plant, 'card')
@@ -263,6 +296,7 @@ try {
   await open(creature, 'lod0')
   await until(`document.querySelectorAll('.qa-clip').length > 3`, 20000)
   const clip = await js(`document.querySelectorAll('#clips .label')[1].textContent`)
+  check(await js(`[...document.querySelectorAll('#clips .cell')].every((c) => { const [box, view, label] = [c, c.querySelector('.view'), c.querySelector('.label')].map((e) => e.getBoundingClientRect()); return label.top >= view.bottom && label.bottom <= box.bottom })`), 'each clip\'s name sits under its view, inside the same border')
   const turned = await js('window.__assets.orbit.theta')
   await clickAt(`document.querySelectorAll('.qa-clip .qa-comment')[1]`)
   await page.send('Input.insertText', { text: 'Steps too short' })

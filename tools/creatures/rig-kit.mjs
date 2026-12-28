@@ -301,7 +301,9 @@ export function expandRig(rig) {
     // A chain name without .L maps to itself, so the right copy would silently drive the left joints.
     const unpaired = g.chain.filter((n) => !n.endsWith('.L'))
     if (unpaired.length) throw new Error(`${g.id} mirrors to ${mirror} but ${unpaired.join(', ')} do not end in .L`)
-    return [g, { ...mirrored(g), id: mirror, ...(g.side ? { side: -g.side } : {}), ...(g.hingeAxis ? { hingeAxis: g.hingeAxis } : {}) }]
+    // A turn mirrored across z = 0 keeps its angle and flips its axis in the plane.
+    const fold = g.fold?.map((f) => ({ ...f, bone: R(f.bone), axis: [-f.axis[0], -f.axis[1], f.axis[2]] }))
+    return [g, { ...mirrored(g), id: mirror, ...(g.side ? { side: -g.side } : {}), ...(g.hingeAxis ? { hingeAxis: g.hingeAxis } : {}), ...(fold ? { fold } : {}) }]
   })
   const ripple = (rig.ripple ?? []).flatMap((c) => (c.every((n) => n.endsWith('.L')) && names.has(R(c[0])) ? [c, c.map(R)] : [c]))
   const out = { ...rig, joints, legs: pairs(rig.legs), wings: pairs(rig.wings), arms: pairs(rig.arms), ...(rig.ripple ? { ripple } : {}) }
@@ -467,7 +469,7 @@ export function rigMap(rig) {
     wheelbase: r4(rig.wheelbase ?? (spread > 0.2 * height ? spread : hipHeight > 0 ? hipHeight : length / 2)),
     spine: rig.spine ?? [], head: rig.head ?? [], tail: rig.tail ?? [],
     legs,
-    ...(rig.wings?.length ? { wings: rig.wings.map(({ id, side, chain }) => ({ id, side, chain })) } : {}),
+    ...(rig.wings?.length ? { wings: rig.wings.map(({ id, side, chain, fold }) => ({ id, side, chain, ...(fold ? { fold } : {}) })) } : {}),
     ...(rig.arms?.length ? { arms: rig.arms.map(({ mirror, ...a }) => a) } : {}),
     ...(rig.faceYaw ? { faceYaw: rig.faceYaw } : {}),
     ...(rig.extraHeads ? { extraHeads: rig.extraHeads } : {}),
@@ -506,7 +508,7 @@ function bind(id) {
 const mm = (v) => `${(v * 1000).toFixed(1)}mm`
 
 /** Rewrite rig-map.json from rigs/<id>.json so clip edits apply without a rebind; joint edits still need one. */
-function refreshMap(id) {
+export function refreshMap(id) {
   const rig = expandRig(readRig(id))
   const bound = fs.readFileSync(path.join(WORK, id, 'rigkit', 'bones.json'), 'utf8')
   if (JSON.stringify(boneTails(rig)) !== bound) throw new Error(`rigs/${id}.json joints changed since the last bind -- run: rig-kit.mjs all ${id}`)

@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { CUT_M, FAR, GONE, MESH, Marionettes, fading, longestM, rungAt, sendFirst, settle, share, stepRung } from './marionettes.js'
 import { levelScale } from '../../pocket/stats.js'
 import { glowKey, glowShader, glowTime } from '../../creature-glow.js'
-import { easeAir, flyOnly, hoverM } from '../../pocket/posture.js'
+import { easeAir, flyOnly, hoverM, knockdownAt, pickClip } from '../../pocket/posture.js'
 
 // The roster on the island (design/pocket/wildlife/renderer.md): a creature in view is LOD 0 of its species, one InstancedMesh per species made when the first of it comes near (a species with none near is not drawn), then a marionette, all of them one InstancedMesh (marionettes.js), then nothing, at distances its own size sets. Geometry, bone-pose texels and the colour atlas come from tools/creatures/ship-roster.mjs (public/creatures/roster/); the vertex shader skins from the pose texture, each instance's clips riding in per-instance attributes.
 // What moves and what notices her is src/pocket/wild-world.js; this file only draws it.
@@ -238,17 +238,18 @@ export class WildCreatures {
     const a = this.actors.get(id)
     if (a.anim !== anim) { a.anim = anim; a.animAt = now }
   }
-  /** One-shot clip (attack, hit, faint) on an actor, then back to its loop. */
+  /** One-shot clip (attack, hit, knockdown) on an actor, then back to its loop. */
   playActor(id, anim, now) {
     const a = this.actors.get(id)
-    a.oneShot = anim
+    a.oneShot = pickClip(this.bodies[a.key], anim)
     a.oneShotAt = now
   }
 
-  /** A fight holds an extras actor `id` at (x, z) facing `heading` in `anim`, eased to `air` m up; the provider's own place and clip wait until `unpinPseudo`. */
+  /** A fight holds an extras actor `id` at (x, z) facing `heading` in `anim` (in `knockdown` it stays down), eased to `air` m up; the provider's own place and clip wait until `unpinPseudo`. */
   pinPseudo(id, x, z, heading, anim, now, air = 0) {
     const a = this.pseudo.get(id)
     if (a.anim !== anim) { a.anim = anim; a.animAt = now }
+    a.lieS = Infinity
     a.pin = true
     a.pinAir = air
     a.x = x; a.z = z; a.heading = heading
@@ -260,7 +261,7 @@ export class WildCreatures {
   /** One-shot clip (attack, hit) on an extras actor, then back to its loop. */
   playPseudo(id, anim, now) {
     const a = this.pseudo.get(id)
-    a.oneShot = anim
+    a.oneShot = pickClip(this.bodies[a.key], anim)
     a.oneShotAt = now
   }
 
@@ -277,14 +278,14 @@ export class WildCreatures {
         const id = `lp:${e.id}`
         seen.add(id)
         let a = this.pseudo.get(id)
-        if (!a) { a = { id, key, form: e.species, tier: e.tier, level: e.level, walkV: 1.2, runV: 3, mode: 'wander', born: now, phase: 0, dying: null, oneShot: null, oneShotAt: 0, anim: null, animAt: now, pin: false, pinAir: 0, air: null }; this.pseudo.set(id, a) }
+        if (!a) { a = { id, key, form: e.species, tier: e.tier, level: e.level, walkV: 1.2, runV: 3, mode: 'wander', born: now, phase: 0, roll: Math.random(), dying: null, oneShot: null, oneShotAt: 0, anim: null, animAt: now, pin: false, pinAir: 0, air: null }; this.pseudo.set(id, a) }
         if (a.pin) { this.#air(a, a.pinAir, dt); continue }
-        const anim = STATE[e.state]
+        const body = this.bodies[key]
+        const anim = pickClip(body, STATE[e.state], a.roll)
         if (a.anim !== anim) { a.anim = anim; a.animAt = now }
         a.x = e.x; a.z = e.z; a.heading = Math.PI / 2 - e.heading
         a.corrupt = e.corrupt === undefined ? null : e.corrupt
         a.scale = levelScale(e.level) * (e.scale === undefined ? 1 : e.scale)
-        const body = this.bodies[key]
         this.#air(a, flyOnly(body) ? hoverM(body.sizeM * a.scale) : 0, dt)
       }
     }
@@ -387,7 +388,7 @@ export class WildCreatures {
     if (!clip) throw new Error(`wild-creatures: ${c.form} has no ${name} clip`)
     const ref = name === 'walk' ? body.speeds.walk : name === 'run' ? body.speeds.run : null
     const speed = ref ? clamp((name === 'walk' ? c.walkV : c.runV) / ref, 0.6, 1.6) : c.mode === 'bolt' ? 1.5 : 1
-    const t = Math.max(0, now - since) * clip.rate * speed
+    const s = Math.max(0, now - since), t = (clip.lies ? knockdownAt(clip, s, c.lieS ?? 0) : s) * clip.rate * speed
     const at = clip.loop ? (t / clip.dur) % 1 * clip.frames : Math.min(clip.frames - 1, t * this.roster.fps)
     return { start: clip.start, frames: clip.loop ? clip.frames : -clip.frames, at }
   }
@@ -395,7 +396,7 @@ export class WildCreatures {
   #place(c, body, e, now) {
     const scale = c.scale === undefined ? 1 : c.scale
     if (c.oneShot && now - c.oneShotAt >= body.clips[c.oneShot].dur) c.oneShot = null
-    // Aloft above a hop's height, a form with a fly clip flies whatever moving or standing loop the world gave it; asleep or fainting it keeps that clip.
+    // Aloft above a hop's height, a form with a fly clip flies whatever moving or standing loop the world gave it; asleep or knocked down it keeps that clip.
     const name = c.oneShot ? c.oneShot : c.air > AIR_FLY_M && body.clips.fly && FLOWN.has(c.anim) ? 'fly' : c.anim
     const since = c.oneShot ? c.oneShotAt : c.animAt
     if (e.anim !== name || e.animAt !== since) {

@@ -3,9 +3,7 @@
   "oh_idle": "insect/insect-idle",
   "oh_walk": "insect/insect-walk",
   "oh_run": "insect/insect-run",
-  "oh_knockdown": "insect/insect-knockdown-splat",
-  "oh_death": "insect/insect-death-splay",
-  "oh_death2": "insect/insect-death-keel"
+  "oh_knockdown": "insect/insect-knockdown-splat"
  },
  "tweaks": {
   "oh_idle": {

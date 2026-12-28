@@ -6,9 +6,7 @@
   "oh_run": "quadruped/run",
   "oh_attack": "quadruped/hoof-attack-antler-sweep",
   "oh_attack2": "quadruped/attack-stomp",
-  "oh_knockdown": "quadruped/knockdown-broadside",
-  "oh_death": "quadruped/die-forelegs",
-  "oh_death2": "quadruped/hoof-death-timber"
+  "oh_knockdown": "quadruped/knockdown-broadside"
  },
  "tweaks": {
   "oh_walk": {

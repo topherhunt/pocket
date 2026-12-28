@@ -250,7 +250,36 @@
     "WingMid.L",
     "WingTip.L"
    ],
-   "mirror": "wingRight"
+   "mirror": "wingRight",
+   "fold": [
+    {
+     "bone": "WingUpper.L",
+     "axis": [
+      -0.816,
+      -0.152,
+      -0.558
+     ],
+     "angle": 2.215
+    },
+    {
+     "bone": "WingMid.L",
+     "axis": [
+      -0.025,
+      0.211,
+      -0.977
+     ],
+     "angle": 1.266
+    },
+    {
+     "bone": "WingTip.L",
+     "axis": [
+      0.532,
+      0.626,
+      0.57
+     ],
+     "angle": 0.546
+    }
+   ]
   },
   {
    "id": "lowWingLeft",
@@ -260,7 +289,36 @@
     "LowWingMid.L",
     "LowWingTip.L"
    ],
-   "mirror": "lowWingRight"
+   "mirror": "lowWingRight",
+   "fold": [
+    {
+     "bone": "LowWingUpper.L",
+     "axis": [
+      -0.488,
+      0.873,
+      0.002
+     ],
+     "angle": 1.603
+    },
+    {
+     "bone": "LowWingMid.L",
+     "axis": [
+      0.327,
+      -0.931,
+      -0.159
+     ],
+     "angle": 0.42
+    },
+    {
+     "bone": "LowWingTip.L",
+     "axis": [
+      -0.987,
+      -0.159,
+      0.015
+     ],
+     "angle": 0.117
+    }
+   ]
   }
  ],
  "clips": [

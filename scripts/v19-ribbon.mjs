@@ -2,7 +2,7 @@
 import { pieces } from '../src/v19/grid.js'
 import { levels, RES } from './v19-mesh.mjs'
 const ACROSS = [-1, -0.66, -0.25, 0.25, 0.66, 1], EDGES = [-1, 1] // the columns, in half widths: of a fall and its lip, and of the river elsewhere
-const FIT = { step: 0.25, look: 7, into: 2.5, over: 0.25, open: 1.2 } // each bank is looked for every `step` metres, up to `look` past the half width; the ribbon runs up to `into` metres into it, while the ground stands `over` its water, and `open` metres past the half width where there is none
+const FIT = { step: 0.25, look: 7, into: 2.5, over: 0.25, open: 1.2 } // each bank is looked for every `step` metres, up to `look` past the half width; the ribbon runs to its middle, `into` metres at most, for as long as the ground stands `over` its water, and `open` metres past the half width where there is none
 const STEEP = 2 // a step down the line taller than this (m) is a fall
 const BOW = { out: 1.1, in: 1.2, by: 2.2 } // a fall's lip: how far (m) its middle stands out and its edges back, and how round the curve is
 const LIP = { long: 0.85, share: 0.35 } // the water goes over at 30 degrees and then at 60, for this many metres each, or down this share of a low fall
@@ -10,12 +10,14 @@ const drop = (tall) => { const [c, s] = [Math.cos(Math.PI / 6), 0.5], l = Math.m
 const CLEAR = 1.7 // no other row of the ribbon lies this near (m) a fall's lip or foot
 const THIN = { long: 12, off: 0.15, up: 0.03, turn: 0.2 } // rows are left out while those kept are within `long` metres of each other, and the ribbon's edges within `off` metres to the side and `up` in height of where they were, and its way within `turn` radians
 
-/** How far (m) along the way `d` from q water at height y runs, into the bank it meets there; null where it meets none within FIT.look of `half`. */
+/** How far (m) along the way `d` from q water at height y meets its bank, and how far that bank runs on, up to 2 * FIT.into; null where it meets none within FIT.look of `half`. */
 function bank(ground, q, d, half, y) {
   const at = (t) => ground(q.x + d[0] * t, q.z + d[1] * t)
-  for (let t = 0.5 * half; t <= half + FIT.look; t += FIT.step) if (at(t) >= y) { let e = t; while (e < t + FIT.into && at(e + FIT.step) > y + FIT.over * Math.min(1, e - t)) e += FIT.step; return e }
+  for (let t = 0.5 * half; t <= half + FIT.look; t += FIT.step) if (at(t) >= y) { let e = t; while (e < t + 2 * FIT.into && at(e + FIT.step) > y + FIT.over * Math.min(1, e - t)) e += FIT.step; return [t, e] }
   return null
 }
+/** How far water goes toward banks met at [near, far]: past them all, and on to the middle of the thinnest, so that no crack in its far side shows it. */
+const into = (banks) => { const near = Math.max(...banks.map((b) => b[0])), far = Math.min(...banks.map((b) => b[1])); return Math.max(near, (near + far) / 2) }
 const bow = (s) => BOW.out - (BOW.out + BOW.in) * Math.abs(s) ** BOW.by
 
 /** pts: x, z, level, half width by point, spring first. ground(x, z): the land's height. Returns { river, lip, fall }: a fall's top row is its lip, whose water turns from the river's to the fall's (src/v19/water.js). Each is { pos: x, y, z by vertex, flow: metres across and along, and the unit way downstream (x, z), by vertex }, three vertices a triangle. */
@@ -23,13 +25,13 @@ export function ribbon(pts, ground) {
   const all = []
   for (let i = 0; i < pts.length; i += 4) all.push({ x: pts[i], z: pts[i + 1], y: pts[i + 2], half: pts[i + 3] })
   // Upstream of its first point the water is cut into the rock it springs from.
-  { const [p, q] = all, l = Math.hypot(q.x - p.x, q.z - p.z), back = [(p.x - q.x) / l, (p.z - q.z) / l], t = bank(ground, p, back, 0, p.y); if (t) all.unshift({ ...p, x: p.x + back[0] * t, z: p.z + back[1] * t }) }
+  { const [p, q] = all, l = Math.hypot(q.x - p.x, q.z - p.z), back = [(p.x - q.x) / l, (p.z - q.z) / l], t = bank(ground, p, back, 0, p.y); if (t) all.unshift({ ...p, x: p.x + back[0] * into([t]), z: p.z + back[1] * into([t]) }) }
   const falls = all.map((p, i) => i + 1 < all.length && p.y - all[i + 1].y > STEEP), ends = all.map((_, i) => falls[i] || (i > 0 && falls[i - 1]))
   // w: how far the water reaches to either side, the furthest found about the row on its own side of any fall.
   all.forEach((p, i) => {
     const up = i && !falls[i - 1] ? all[i - 1] : p, down = i + 1 < all.length && !falls[i] ? all[i + 1] : p, l = Math.hypot(down.x - up.x, down.z - up.z) || 1, d = [(down.x - up.x) / l, (down.z - up.z) / l]
     const about = [up, down].flatMap((o) => [0, 0.25, 0.5].map((t) => ({ x: p.x + (o.x - p.x) * t, z: p.z + (o.z - p.z) * t, y: p.y + (o.y - p.y) * t })))
-    p.w = EDGES.map((s) => Math.max(...about.map((q) => bank(ground, q, [-d[1] * s, d[0] * s], p.half, q.y) ?? p.half + FIT.open)))
+    p.w = EDGES.map((s) => { const met = about.map((q) => bank(ground, q, [-d[1] * s, d[0] * s], p.half, q.y)), open = met.includes(null) ? p.half + FIT.open : 0, banks = met.filter(Boolean); return banks.length ? Math.max(open, into(banks)) : open })
   })
   const rows = all.map((p, i) => ({ ...p, fall: falls[i], end: ends[i] })).filter((p, i) => p.end || !all.some((o, j) => ends[j] && Math.hypot(o.x - p.x, o.z - p.z) < CLEAR && Math.abs(i - j) < 5))
   let run = 0

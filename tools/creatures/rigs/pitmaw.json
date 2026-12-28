@@ -355,8 +355,6 @@
     "run",
     "alert",
     "eat",
-    "sleep-in",
-    "sleep-idle",
     "attack",
     "flinch"
   ],
@@ -368,18 +366,6 @@
         "arms": 0.5
       },
       "crouch": 0.08
-    },
-    "sleep-in": {
-      "limits": {
-        "fold": 2.9,
-        "hipLimit": 1.6
-      }
-    },
-    "sleep-idle": {
-      "limits": {
-        "fold": 2.9,
-        "hipLimit": 1.6
-      }
     },
     "eat": {
       "scale": {

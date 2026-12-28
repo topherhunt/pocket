@@ -77,7 +77,8 @@ class GuardianWild {
   }
   strangers(x, z, m) { return this.wild.strangers(x, z, m) }
   freeze(ids) { this.wild.freeze(ids) }
-  remove(ids, opts) { this.wild.remove(ids.filter((id) => !isStanding(id)), opts) }
+  remove(ids) { this.wild.remove(ids.filter((id) => !isStanding(id))) }
+  fall(ids, from) { this.wild.fall(ids.filter((id) => !isStanding(id)), from) }
   bolt(ids, from) { this.wild.bolt(ids.filter((id) => !isStanding(id)), from) }
   release(ids) { this.wild.release(ids.filter((id) => !isStanding(id))) }
 }

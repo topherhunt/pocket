@@ -5,9 +5,7 @@
   "oh_run": "insect/insect-run",
   "oh_attack": "insect/insect-attack-pillar-slam",
   "oh_flinch": "insect/insect-flinch-stone",
-  "oh_knockdown": "insect/insect-knockdown-pillar",
-  "oh_death": "insect/insect-death-topple",
-  "oh_death2": "insect/insect-death-topple-side"
+  "oh_knockdown": "insect/insect-knockdown-pillar"
  },
  "tweaks": {
   "oh_idle": {

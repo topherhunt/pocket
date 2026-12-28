@@ -4,8 +4,6 @@
   "oh_attack2": "quadruped/attack-ram",
   "oh_flinch": "quadruped/flinch",
   "oh_knockdown": "quadruped/odd-knockdown-flop",
-  "oh_death": "quadruped/odd-die-flop",
-  "oh_death2": "quadruped/odd-die-tip",
   "oh_run": "quadruped/run",
   "oh_sleep": "quadruped/sleep",
   "oh_eat": "quadruped/eat",
@@ -28,11 +26,6 @@
   },
   "oh_attack2": {
    "fit": {}
-  },
-  "oh_death2": {
-   "scale": {
-    "legs": 0.5
-   }
   },
   "oh_sleep": {
    "scale": {

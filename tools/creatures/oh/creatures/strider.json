@@ -6,9 +6,7 @@
   "oh_run": "wyvern/air-run",
   "oh_attack": "bird/attack-talon",
   "oh_attack2": "bird/attack-double-peck",
-  "oh_knockdown": "wyvern/air-knockdown-topple",
-  "oh_death": "wyvern/air-die-spin",
-  "oh_death2": "wyvern/air-die-knees"
+  "oh_knockdown": "wyvern/air-knockdown-topple"
  },
  "tweaks": {
   "oh_run": {

@@ -477,3 +477,7 @@ export function straights(mesh, held, { fine = 1, strict = 1, phases = 1 } = {})
     } }, (t) => Math.abs(axis ? NX[t] : NZ[t]) >= SIDE, short) }
   return { along, up, km }
 }
+
+const NUDGE = 0.001, NUDGES = 3 // a pack rounds each point by up to about this (m): a mesh is sound only if this many copies of it, moved so, are too
+/** The copies of a mesh with each point moved by up to NUDGE, unlike in each. A point's move hangs on where it is alone, so a place that is left as it was is moved as it was. */
+export const nudged = ({ pos, idx }) => Array.from({ length: NUDGES }, (_, r) => ({ idx, pos: pos.map((v, i) => { const o = i - (i % 3), h = Math.sin(pos[o] * 12.9898 + pos[o + 1] * 78.233 + pos[o + 2] * 37.719 + (i % 3) * 4.581 + r * 9.151) * 43758.5453; return v + (h - Math.floor(h) - 0.5) * 2 * NUDGE }) }))

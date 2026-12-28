@@ -361,8 +361,6 @@
   "walk",
   "run",
   "eat",
-  "sleep-in",
-  "sleep-idle",
   "attack",
   "flinch"
  ],

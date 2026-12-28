@@ -5,9 +5,7 @@
   "oh_run": "insect/insect-run",
   "oh_attack2": "insect/insect-attack-lunge",
   "oh_knockdown": "insect/insect-knockdown-buckle",
-  "oh_knockdown2": "insect/insect-knockdown-broadside",
-  "oh_death": "insect/insect-death-keel",
-  "oh_death2": "insect/insect-death-splay"
+  "oh_knockdown2": "insect/insect-knockdown-broadside"
  },
  "tweaks": {
   "oh_walk": {
@@ -33,12 +31,6 @@
   "oh_knockdown2": {
    "scale": {
     "head": 0.5
-   }
-  },
-  "oh_death2": {
-   "scale": {
-    "head": 0,
-    "root": 0.85
    }
   }
  },

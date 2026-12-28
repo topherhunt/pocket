@@ -22,15 +22,21 @@ export function decimate(m, err, lock, fixed = null, own = null) {
   else fixed = new Uint8Array(n)
   return compact(P, lock ? fewer(P, Uint32Array.from(I), a, err, true, fixed) : local(P, I, a, err, fixed, own))
 }
-/** What fewer() gives, worked out on the faces with a point free to go and those round them alone. */
+/** What fewer() gives, worked out on the faces with a point free to go and those round them alone: each piece of them that hangs together by itself, its points and faces in an order of their own, so that what becomes of one place never turns on another. */
 function local(P, I, a, err, fixed, own) {
-  const near = new Uint8Array(fixed.length), part = [], rest = [], to = new Int32Array(fixed.length).fill(-1), of = []
+  const n = fixed.length, near = new Uint8Array(n), root = Int32Array.from({ length: n }, (_, v) => v), find = (v) => { while (root[v] !== v) v = root[v] = root[root[v]]; return v }, pieces = new Map(), rest = [], to = new Int32Array(n)
   for (let t = 0; t < I.length; t += 3) if (!fixed[I[t]] || !fixed[I[t + 1]] || !fixed[I[t + 2]]) near[I[t]] = near[I[t + 1]] = near[I[t + 2]] = 1
-  for (let t = 0; t < I.length; t += 3) { const l = near[I[t]] || near[I[t + 1]] || near[I[t + 2]] ? part : rest; l.push(I[t], I[t + 1], I[t + 2]) }
-  if (!part.length) return Uint32Array.from(I)
-  for (let i = 0; i < part.length; i++) { const v = part[i]; if (to[v] < 0) { to[v] = of.length; of.push(v) } part[i] = to[v] }
-  const less = fewer(Float32Array.from({ length: of.length * 3 }, (_, i) => P[of[Math.floor(i / 3)] * 3 + (i % 3)]), Uint32Array.from(part), Float32Array.from(of, (v) => a[v]), err, false, Uint8Array.from(of, (v) => fixed[v]), own && Uint8Array.from(of, (v) => own[v]))
-  for (const v of less) rest.push(of[v])
+  const part = (t) => near[I[t]] || near[I[t + 1]] || near[I[t + 2]]
+  for (let t = 0; t < I.length; t += 3) if (part(t)) { root[find(I[t])] = find(I[t + 1]); root[find(I[t + 1])] = find(I[t + 2]) }
+  for (let t = 0; t < I.length; t += 3) { if (!part(t)) { rest.push(I[t], I[t + 1], I[t + 2]); continue } const r = find(I[t]); (pieces.get(r) ?? pieces.set(r, []).get(r)).push(I[t], I[t + 1], I[t + 2]) }
+  for (const piece of pieces.values()) {
+    const of = [...new Set(piece)].sort((v, w) => P[v * 3] - P[w * 3] || P[v * 3 + 2] - P[w * 3 + 2] || P[v * 3 + 1] - P[w * 3 + 1]), faces = []
+    of.forEach((v, i) => { to[v] = i })
+    for (let t = 0; t < piece.length; t += 3) { const f = [to[piece[t]], to[piece[t + 1]], to[piece[t + 2]]], k = f.indexOf(Math.min(...f)); faces.push([f[k], f[(k + 1) % 3], f[(k + 2) % 3]]) }
+    faces.sort((f, g) => f[0] - g[0] || f[1] - g[1] || f[2] - g[2])
+    const less = fewer(Float32Array.from({ length: of.length * 3 }, (_, i) => P[of[Math.floor(i / 3)] * 3 + (i % 3)]), Uint32Array.from(faces.flat()), Float32Array.from(of, (v) => a[v]), err, false, Uint8Array.from(of, (v) => fixed[v]), own && Uint8Array.from(of, (v) => own[v]))
+    for (const v of less) rest.push(of[v])
+  }
   return Uint32Array.from(rest)
 }
 /** The faces `from` of points P within `err` metres, with fewer of them. a: an attribute held with the shape. */

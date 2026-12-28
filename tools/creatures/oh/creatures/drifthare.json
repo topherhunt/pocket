@@ -6,8 +6,6 @@
   "oh_attack2": "quadruped/hound-attack-box",
   "oh_flinch": "quadruped/flinch",
   "oh_knockdown": "quadruped/knockdown-broadside",
-  "oh_death": "quadruped/hound-death-crumple",
-  "oh_death2": "quadruped/die-broadside",
   "oh_sleep": "quadruped/sleep",
   "oh_eat": "quadruped/eat",
   "oh_run": "quadruped/bound"

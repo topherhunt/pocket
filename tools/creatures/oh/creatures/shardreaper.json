@@ -6,9 +6,7 @@
   "oh_attack": "insect/insect-attack-scythe-reap",
   "oh_attack2": "insect/insect-attack-scythe-whirl",
   "oh_flinch": "insect/insect-flinch-scythe",
-  "oh_knockdown": "insect/insect-knockdown-splat",
-  "oh_death": "insect/insect-death-mantis",
-  "oh_death2": "insect/insect-death-keel"
+  "oh_knockdown": "insect/insect-knockdown-splat"
  },
  "tweaks": {
   "oh_attack": {

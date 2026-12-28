@@ -7,8 +7,6 @@
   "oh_flinch": "quadruped/flinch",
   "oh_knockdown": "quadruped/knockdown-broadside",
   "oh_knockdown2": "quadruped/knockdown-buckle",
-  "oh_death": "quadruped/hound-death-crumple",
-  "oh_death2": "quadruped/die-slump",
   "oh_sleep": "quadruped/sleep",
   "oh_eat": "quadruped/eat",
   "oh_run": "quadruped/run"

@@ -9,6 +9,8 @@
  *
  * creatures/<id>.json: { clips: { oh_idle: "<plan>/<clip>" }, tweaks: { oh_idle: {shallow overrides} },
  * own: { oh_attack: {a whole spec} }, touches: [...] }. A slot is named in `clips` or in `own`, not both.
+ * `ships: { fly: ["fly"] }` marks the creature approved: the game plays its slots, and each state named here
+ * plays the clips listed instead, a current clip or a slot (../ship-roster.mjs).
  */
 import fs from 'node:fs'
 import os from 'node:os'
@@ -31,8 +33,8 @@ import { tunedSpec as currentSpec } from '../anim/build.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const WORK = path.join(HERE, '../work')
-export const REQUIRED = ['oh_idle', 'oh_walk', 'oh_attack', 'oh_flinch', 'oh_knockdown', 'oh_death']
-const LOOPS = /^oh_(idle|walk|run|fly|sleep|eat)\d*$/
+export const REQUIRED = ['oh_idle', 'oh_walk', 'oh_attack', 'oh_flinch', 'oh_knockdown']
+const LOOPS = /^oh_(idle|walk|run|fly|sleep|eat|alert)\d*$/
 
 const rigOf = (id) => path.join(WORK, id, 'rig-fixed.glb')
 const recipeFile = (id) => path.join(HERE, 'creatures', `${id}.json`)
@@ -42,8 +44,8 @@ export function candidateMap(id) {
   const map = JSON.parse(fs.readFileSync(path.join(WORK, id, 'rig-map.json'), 'utf8'))
   if (!fs.existsSync(recipeFile(id))) throw new Error(`no ${recipeFile(id)}`)
   const recipe = JSON.parse(fs.readFileSync(recipeFile(id), 'utf8'))
-  for (const k of Object.keys(recipe)) if (!['clips', 'tweaks', 'own', 'touches'].includes(k)) throw new Error(`${id}: unknown key "${k}"`)
-  const { clips = {}, tweaks = {}, own = {}, touches = [] } = recipe
+  for (const k of Object.keys(recipe)) if (!['clips', 'tweaks', 'own', 'touches', 'ships'].includes(k)) throw new Error(`${id}: unknown key "${k}"`)
+  const { clips = {}, tweaks = {}, own = {}, touches = [], ships = null } = recipe
   const slots = [...Object.keys(clips), ...Object.keys(own)]
   for (const s of slots) if (!/^oh_[a-z]+\d*$/.test(s)) throw new Error(`${id}: slot "${s}" is not oh_<name>`)
   for (const s of Object.keys(own)) if (clips[s]) throw new Error(`${id}: ${s} is in both clips and own`)
@@ -59,6 +61,7 @@ export function candidateMap(id) {
     extraClips: { ...own, ...Object.fromEntries(Object.entries(clips).map(([s, as]) => [s, { as }])) },
     clipTweaks: tweaks,
     touches,
+    ships,
     ...(map.wings && !map.wings.some((w) => w.fold) ? { wingRest } : {}),
   }
 }
@@ -106,10 +109,7 @@ function faultsOf(id, slot, map, { spec, solved, ending, ragdoll }) {
   // A clip that comes back to standing ends with whatever the mesh itself has under its soles; a limp body rests on its trunk, over its stray points.
   const under = body.under.depth - (ending === 'stay' ? 0 : Math.max(0, -body.restsAt))
   if (under > (spec.fit?.limp ? 0.12 : 0.05) * h) bad.push(`UNDER ${mm(under)} below ground at ${body.under.t.toFixed(2)}s`)
-  if (slot.startsWith('oh_death')) {
-    if (ending !== 'stay') bad.push('a death must end lying (loops: false, no fit.returns)')
-    if (!spec.fit?.limp && body.lies > 0.04 * h) bad.push(`LIES ${mm(body.lies)} UP`)
-  } else if (!LOOPS.test(slot)) {
+  if (!LOOPS.test(slot)) {
     const off = Math.max(...[...solved.tracks.values()].map((q) => 2 * Math.acos(Math.min(1, Math.abs([0, 1, 2, 3].reduce((m, k) => m + q[k] * q[q.length - 4 + k], 0))))))
     if (off > 0.1) bad.push(`ENDS ${off.toFixed(2)} rad off the pose it began in`)
   }

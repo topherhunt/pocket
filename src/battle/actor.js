@@ -2,7 +2,7 @@
 import THREE from '../three-instance.js'
 import { loadRoster, lodGeometry, makeMaterial } from '../v2/render/wild-creatures.js'
 import { levelScale } from '../pocket/stats.js'
-import { flies, flyOnly, hoverM } from '../pocket/posture.js'
+import { flies, flyOnly, hoverM, knockdownAt, pickClip } from '../pocket/posture.js'
 
 const BLEND_S = 0.18
 const SWIM_M = 1 // a fish out of water swims this high off the ground
@@ -37,7 +37,7 @@ export class Actor {
     this.long = (body.bounds.max[0] - body.bounds.min[0]) * this.full
     this.swims = body.plan === 'fish'
     this.floats = this.swims ? SWIM_M : flyOnly(body) ? hoverM(body.sizeM) : 0
-    this.aloft = this.floats // eased, so a fainted flyer sinks
+    this.aloft = this.floats // eased, so a flyer knocked down sinks
     const base = bodies.geometry(key), g = new THREE.BufferGeometry()
     for (const [n, a] of Object.entries(base.attributes)) g.setAttribute(n, a)
     g.setIndex(base.index)
@@ -51,14 +51,14 @@ export class Actor {
     this.play('idle')
   }
 
-  /** Starts a clip, blending over from the last; `rate` multiplies its own. Returns how long a one-shot lasts (s). */
-  play(name, rate = 1) {
+  /** Starts a clip, one of the state's pool, blending over from the last; `rate` multiplies its own, and a knockdown stays down `lieS` seconds. Returns how long a one-shot lasts (s). */
+  play(name, rate = 1, lieS = 0) {
     if (this.now?.name === name && this.now.clip.loop) { this.now.rate = rate; return Infinity }
-    const clip = this.body.clips[flies(this.body) && this.floats && name === 'idle' && 'fly' in this.body.clips ? 'fly' : name]
+    const clip = this.body.clips[flies(this.body) && this.floats && name === 'idle' && 'fly' in this.body.clips ? 'fly' : pickClip(this.body, name)]
     if (!clip) throw new Error(`${this.form} has no ${name} clip`)
     this.was = this.now
-    this.now = { name, clip, rate, t: 0 }
-    return clip.loop ? Infinity : clip.dur / (clip.rate * rate)
+    this.now = { name, clip, rate, lieS, t: 0 }
+    return clip.loop ? Infinity : clip.dur / (clip.rate * rate) + lieS
   }
 
   /** The middle of its body, where a blow lands. */
@@ -72,7 +72,7 @@ export class Actor {
   }
 
   update(dt) {
-    const at = ({ clip, rate, t }) => (clip.loop ? (((t * clip.rate * rate) / clip.dur) % 1) * clip.frames : Math.min(clip.frames - 1, t * clip.rate * rate * this.fps))
+    const at = ({ clip, rate, lieS, t }) => (clip.loop ? (((t * clip.rate * rate) / clip.dur) % 1) * clip.frames : Math.min(clip.frames - 1, (clip.lies ? knockdownAt(clip, t, lieS) : t) * clip.rate * rate * this.fps))
     const n = this.now
     n.t += dt
     if (this.was) this.was.t += dt
@@ -82,7 +82,7 @@ export class Actor {
     if (this.was) this.b.setXYZW(0, this.was.clip.start, this.was.clip.loop ? this.was.clip.frames : -this.was.clip.frames, at(this.was), mix)
     else this.b.setXYZW(0, 0, 0, 0, 0)
     this.a.needsUpdate = this.b.needsUpdate = true
-    this.aloft += ((['faint', 'sleep'].includes(n.name) ? 0 : this.floats) - this.aloft) * Math.min(1, dt * 2.5)
+    this.aloft += ((n.name === 'sleep' || (n.name === 'knockdown' && n.t < n.clip.lies + n.lieS) ? 0 : this.floats) - this.aloft) * Math.min(1, dt * 2.5)
     this.flash = Math.max(0, this.flash - dt * 4)
     const s = this.full * this.grow, bob = this.swims ? 0.06 * Math.sin(n.t * 2.4) : 0
     _p.set(this.x + this.push.x, this.y + this.lift + this.aloft + bob, this.z + this.push.z)

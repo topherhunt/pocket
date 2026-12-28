@@ -5,9 +5,7 @@
   "oh_flinch": "quadruped/hoof-flinch-recoil",
   "oh_attack": "quadruped/hoof-attack-tusk-slam",
   "oh_attack2": "openheroes/hall-mammoth-attack",
-  "oh_knockdown": "quadruped/hoof-knockdown-kneel",
-  "oh_death": "quadruped/die-stagger",
-  "oh_death2": "quadruped/hoof-death-kneel"
+  "oh_knockdown": "quadruped/hoof-knockdown-kneel"
  },
  "tweaks": {
   "oh_walk": {

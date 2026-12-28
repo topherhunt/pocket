@@ -5,8 +5,6 @@
   "oh_flinch": "quadruped/flinch",
   "oh_knockdown": "quadruped/odd-knockdown-flop",
   "oh_knockdown2": "quadruped/knockdown-buckle",
-  "oh_death": "quadruped/odd-die-flop-wings",
-  "oh_death2": "openheroes/gloomwing-die-reel",
   "oh_sleep": "quadruped/sleep",
   "oh_eat": "quadruped/eat",
   "oh_fly": "quadruped/fly",

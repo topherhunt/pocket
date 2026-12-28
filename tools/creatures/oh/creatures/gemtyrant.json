@@ -4,7 +4,6 @@
   "oh_attack2": "quadruped/attack-ram",
   "oh_flinch": "quadruped/flinch",
   "oh_knockdown": "quadruped/odd-knockdown-flop",
-  "oh_death": "quadruped/odd-die-flop",
   "oh_sleep": "quadruped/sleep",
   "oh_eat": "quadruped/eat",
   "oh_fly": "quadruped/fly",

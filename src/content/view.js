@@ -7,6 +7,7 @@ import { setPropClock } from '../material.js'
 import { BIOME_TREES, TREE_SCALE } from '../props/nature.js'
 import { guests } from '../v19/guests.js'
 import { treesAt } from './placed-trees.js'
+import shell from '../../v19.html?raw'
 
 const MAX = 10000 // trees; the whole island is planted at once
 
@@ -27,7 +28,13 @@ function toned(material, { sky, glsl }) {
   material.customProgramCacheKey = () => `${key()}-toned`
 }
 
-const line = document.querySelector('.qa-content')
+// view.js looks its page's parts up by name, so they are v19.html's own, with a line for the content.
+const page = new DOMParser().parseFromString(shell, 'text/html'), line = document.createElement('div')
+for (const script of page.querySelectorAll('script')) script.remove()
+document.head.append(...page.querySelectorAll('style'))
+document.body.replaceChildren(...page.body.childNodes)
+line.className = 'qa-content'
+document.querySelector('.qa-canyon').before(line)
 let trees = null, planted = 0, told = 0
 
 if (q.get('trees') !== '0') {

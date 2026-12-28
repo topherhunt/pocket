@@ -5,9 +5,7 @@
   "oh_flinch": "serpent/serpent-flinch-jolt",
   "oh_attack": "serpent/attack-side-lash",
   "oh_attack2": "serpent/serpent-attack-rear-slam",
-  "oh_knockdown": "serpent/serpent-knockdown-onside",
-  "oh_death": "serpent/serpent-death-legcurl",
-  "oh_death2": "serpent/serpent-death-thrash"
+  "oh_knockdown": "serpent/serpent-knockdown-onside"
  },
  "tweaks": {
   "oh_idle": {
@@ -43,18 +41,6 @@
    "rippleSwing": 0.7,
    "rippleLift": 0.55,
    "rippleFreq": 7
-  },
-  "oh_death": {
-   "rippleSwing": 0.7,
-   "rippleLift": 0.5,
-   "rippleFreq": 6,
-   "rippleTuck": 1.2
-  },
-  "oh_death2": {
-   "rippleSwing": 0.7,
-   "rippleLift": 0.5,
-   "rippleFreq": 7,
-   "rippleTuck": 0.8
   }
  }
 }

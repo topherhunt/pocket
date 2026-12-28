@@ -28,7 +28,7 @@ import { shippedMarionettes } from './lib/shipped-marionettes.mjs'
 import { SENSE_M, notices, senseM } from '../src/pocket/encounter.js'
 import { mulberry32 } from '../src/sim/mathx.js'
 import { WILD } from '../src/pocket/wild-world.js'
-import { flies, flyOnly, hoverM } from '../src/pocket/posture.js'
+import { LIE_S, flies, flyOnly, hoverM, knockdownAt, pickClip } from '../src/pocket/posture.js'
 
 let failures = 0
 const check = (ok, label, detail = '') => {
@@ -523,7 +523,7 @@ for (const reaction of ['defend', 'display']) {
   check(flyers.length >= 5 && top <= 4.001 && climbing < 0.1 && share((h) => h <= 0.3) >= 0.05 && share((h) => h <= 0.3) <= 0.5 && flyers.some((a) => Math.max(...a) - Math.min(...a.filter((h) => h > 0.5)) > 1.5),
     'flyer heights within 0.5-4 m and some ground time', `${flyers.length} flyers, ${all.length} samples: ${(100 * share((h) => h <= 0.3)).toFixed(0)}% on the ground (hops under 0.3 m), ${(100 * climbing).toFixed(1)}% of the airborne ones in an eased takeoff or landing under 0.5 m, highest ${top.toFixed(2)} m`)
   {
-    // A fight pins a flyer at a height: it eases up to it, lands when pinned at 0, and falls when it faints aloft.
+    // A fight pins a flyer at a height: it eases up to it, lands when pinned at 0, and falls when it is beaten aloft.
     let w = null, c = null, at = null
     for (const spot of spots(80, 23, wild)) {
       w = WI.newWorld(); at = { ...spot, yaw: 0 }
@@ -538,9 +538,9 @@ for (const reaction of ['defend', 'display']) {
     const up = hold(2, 3), down = hold(0, 3)
     hold(2, 3)
     const was = { x: c.x, z: c.z }
-    w.remove([c.id])
+    w.fall([c.id], { x: c.x + 2, z: c.z })
     const fell = hold(undefined, 3), slid = Math.hypot(c.x - was.x, c.z - was.z)
-    check(Math.abs(up - 2) < 0.05 && down < 0.05 && fell < 0.05 && slid < 0.01, 'a pinned flyer eases to its fight height, lands when pinned at 0 and falls where it was when it faints aloft', `${c.form}: ${up.toFixed(2)} m, ${down.toFixed(2)} m, fainted ${fell.toFixed(2)} m after sliding ${slid.toFixed(2)} m`)
+    check(Math.abs(up - 2) < 0.05 && down < 0.05 && fell < 0.05 && slid < 0.01, 'a pinned flyer eases to its fight height, lands when pinned at 0 and falls where it was when beaten aloft', `${c.form}: ${up.toFixed(2)} m, ${down.toFixed(2)} m, beaten ${fell.toFixed(2)} m after sliding ${slid.toFixed(2)} m`)
   }
   {
     // A fight's end lets a pinned creature go: it eases to its schedule's height, never jumps to it.
@@ -574,6 +574,33 @@ for (const reaction of ['defend', 'display']) {
     const ran = Math.hypot(b.x - start.x, b.z - start.z)
     for (let k = 0; k < 30; k++) { t += 0.1; w.update(at, T(t), 0.1) }
     check(away && steps === 30 && ran / 3 > 0.9 * hunt * WILD.boltX && !w.byId.has(b.id), 'a beaten creature runs off away from her at its bolt speed, never snapping, and is gone after it fades', `${b.form}: ${(ran / 3).toFixed(1)} m/s against a hunt speed of ${hunt.toFixed(1)}, ${w.byId.has(b.id) ? 'still there' : 'culled'}`)
+
+    // A beaten creature is knocked down, lies LIE_S where it fell, turns from her as it gets up, and only then runs off.
+    const f = w.creatures.find((o) => !o.flies && !o.swims && !o.dying && o.mode === 'wander')
+    w.freeze([f.id]); w.pin(f.id, f.x, f.z, 0); t += 0.1; w.update(at, T(t), 0.1)
+    const by = { x: f.x + 2, z: f.z }, lay = { x: f.x, z: f.z, heading: f.heading }, fellAt = t
+    w.fall([f.id], by)
+    const clip = w.bodies[f.key].clips[f.anim], knocked = f.anim.startsWith('knockdown')
+    let stillS = 0, moved = 0
+    while (f.mode === 'down' && t - fellAt < 15) {
+      if (f.heading === lay.heading) stillS = t - fellAt
+      moved = Math.max(moved, Math.hypot(f.x - lay.x, f.z - lay.z))
+      t += 0.1; w.update(at, T(t), 0.1)
+    }
+    const rose = t - fellAt, turned = Math.cos(f.heading - Math.atan2(f.z - by.z, f.x - by.x))
+    for (let k = 0; k < 10; k++) { t += 0.1; w.update(at, T(t), 0.1) }
+    const off = Math.hypot(f.x - lay.x, f.z - lay.z), mode = f.mode
+    for (let k = 0; k < 50; k++) { t += 0.1; w.update(at, T(t), 0.1) }
+    check(knocked && moved < 0.01 && Math.abs(stillS - clip.lies - LIE_S) < 0.25 && Math.abs(rose - clip.dur - LIE_S) < 0.25 && turned > 0.95 && mode === 'bolt' && off > 1 && !w.byId.has(f.id),
+      'a beaten creature is knocked down, lies 3 s, turns away as it gets up, then runs off', `${f.form} ${f.anim}: turning from ${stillS.toFixed(1)} s (${(clip.lies + LIE_S).toFixed(1)}), up at ${rose.toFixed(1)} s (${(clip.dur + LIE_S).toFixed(1)}) after sliding ${moved.toFixed(2)} m, facing ${turned.toFixed(2)} away, ${off.toFixed(1)} m off a second later, ${mode}, ${w.byId.has(f.id) ? 'still there' : 'culled'}`)
+  }
+  {
+    // A pool is drawn from evenly, and a knockdown holds its lying frame for as long as it is told to.
+    const forms = JSON.parse(readFileSync(new URL('../public/creatures/roster/roster.json', import.meta.url), 'utf8')).forms
+    const bad = Object.values(forms).filter((b) => !b.clips.knockdown || 'faint' in b.clips || Object.entries(b.pools).some(([s, vs]) => vs.length < 2 || vs.some((v, i) => pickClip(b, s, (i + 0.5) / vs.length) !== v || !b.clips[v])) || Object.entries(b.clips).some(([n, c]) => n.startsWith('knockdown') !== (c.lies > 0 && c.lies < c.dur)))
+    check(bad.length === 0 && Object.keys(forms).length === 149, 'every form ships a knockdown with its lying moment, no faint, and pools whose every clip can come up', bad.map((b) => b.id).join(', ') || `${Object.values(forms).filter((b) => Object.keys(b.pools).length).length} forms with pools`)
+    const k = forms.ashwing.clips.knockdown, at = (s) => knockdownAt(k, s, LIE_S)
+    check(at(k.lies / 2) === k.lies / 2 && at(k.lies + 1) === k.lies && at(k.lies + LIE_S - 0.01) === k.lies && Math.abs(at(k.dur + LIE_S) - k.dur) < 1e-9, 'a knockdown holds its lying frame for the lie, then plays out')
   }
   const hs = [...herds.values()].filter((h) => h.ids.length >= 3)
   const worst = Math.max(...hs.map((h) => h.worst))
@@ -663,9 +690,9 @@ for (const reaction of ['defend', 'display']) {
   const first = wa.air
   step(3, 1.1)
   const up = wa.air
-  wcX.pinPseudo('lp:x1', wa.x, wa.z, 0, 'faint', 4, 0)
+  wcX.pinPseudo('lp:x1', wa.x, wa.z, 0, 'knockdown', 4, 0)
   step(3, 4)
-  check(first > 0 && first < 0.5 && Math.abs(up - 1.5) < 0.02 && wa.air < 0.02, 'a fight\'s pin eases an extras creature up to its height and back down when it faints', `first step ${first.toFixed(2)} m, then ${up.toFixed(2)} m, fainted ${wa.air.toFixed(2)} m`)
+  check(first > 0 && first < 0.5 && Math.abs(up - 1.5) < 0.02 && wa.air < 0.02, 'a fight\'s pin eases an extras creature up to its height and back down when it is beaten', `first step ${first.toFixed(2)} m, then ${up.toFixed(2)} m, beaten ${wa.air.toFixed(2)} m`)
 }
 
 {

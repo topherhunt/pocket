@@ -6,6 +6,7 @@ import { matchup } from '../pocket/elements.js'
 import { fighter, wildFighter } from '../pocket/stats.js'
 import { typeOf } from '../pocket/moves.js'
 import { POTIONS } from '../pocket/items/data.js'
+import { LIE_S } from '../pocket/posture.js'
 import { Actor } from './actor.js'
 import { layOut, marks } from './ground.js'
 import { Bars } from './panel.js'
@@ -18,7 +19,6 @@ const HEAR_M = 7 // it hears her this near, wherever it faces
 const FLEE_S = 5
 const GIVE_M = 0.3, YANK_S = 0.34 // a ring that holds her gives this far, then has her back inside in this long
 const ACTION_S = 2.7 // an action is given at least this long
-const LIE_S = 2.5 // a beaten creature lies this long before it gets up
 const POCKET_LIGHT = 0x9fe8ff
 const ME = 'me', FOE = 'foe'
 const TIP = { potion: 'Restores half its health.', 'potion-greater': 'Restores all its health.', 'eyebright-wash': 'Clears its sight.', 'ward-fire': 'Fire lands softly for a few rounds.', 'calming-draught': 'A gift for the wild creature.' }
@@ -455,27 +455,34 @@ export class Director {
 
   gone() { this.foe.dispose(); this.foe = null; this.bars[FOE]?.dispose(); delete this.bars[FOE] }
 
-  /** A creature leaves the fight: it faints and lies still, then a wild one gets up and runs off, and hers goes back to the Pocket. */
+  /** A creature leaves the fight: a spent one is knocked down and lies still, then a wild one turns away as it gets up and runs off, and hers goes back to the Pocket. */
   async fall(id, why) {
     const a = this.actorOf(id), b = this.barsOf(id)
+    let rise = 0
     if (why === 'spent') {
       b.hp = 0
-      const s = a.play('faint')
+      const s = a.play('knockdown', 1, LIE_S), { lies } = a.now.clip
       this.sound.call(a, 'faint')
-      await this.wait(Math.min(s, 2.2))
+      await this.wait(lies)
       this.sound.play('blow', a.heart, { gain: 0.5, rate: 0.7 })
       await this.wait(id === FOE ? LIE_S : 1.2)
+      rise = s - LIE_S - lies
     }
     if (id !== FOE) return this.recall()
     b.dispose()
     delete this.bars[FOE]
     const away = Math.atan2(a.z - this.player.z, a.x - this.player.x)
-    a.play('alert', 1.8)
-    await this.wait(0.35)
-    this.sound.call(a, 'whimper')
-    a.play('run', 1.2)
     let way = away
     for (const t of [0, 0.5, -0.5, 1, -1, 1.5, -1.5]) if ([2, 4, 6, 9].every((d) => this.ground.free(a.x + Math.cos(away + t) * d, a.z + Math.sin(away + t) * d))) { way = away + t; break }
+    if (why === 'spent') {
+      const from = a.heading, turn = Math.atan2(Math.sin(way - from), Math.cos(way - from))
+      await this.tween(rise, (k) => { a.heading = from + turn * k })
+    } else {
+      a.play('alert', 1.8)
+      await this.wait(0.35)
+    }
+    this.sound.call(a, 'whimper')
+    a.play('run', 1.2)
     let last = 0
     await this.tween(3, (k) => { this.travel(a, a.x + Math.cos(way) * 5, a.z + Math.sin(way) * 5, 6, (k - last) * 3); last = k; a.grow = Math.min(1, (1 - k) * 5) })
     this.gone()

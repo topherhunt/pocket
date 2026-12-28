@@ -7,8 +7,6 @@
   "oh_flinch": "quadruped/flinch",
   "oh_knockdown": "quadruped/hound-knockdown-flip",
   "oh_knockdown2": "quadruped/knockdown-broadside",
-  "oh_death": "quadruped/hound-death-crumple",
-  "oh_death2": "quadruped/die-reel",
   "oh_sleep": "quadruped/sleep",
   "oh_eat": "quadruped/eat",
   "oh_run": "quadruped/run"
@@ -28,11 +26,6 @@
    }
   },
   "oh_knockdown": {
-   "scale": {
-    "head": 0.5
-   }
-  },
-  "oh_death2": {
    "scale": {
     "head": 0.5
    }

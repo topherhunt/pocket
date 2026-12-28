@@ -54,8 +54,9 @@ check(game.progress.save().unlocks.rite === true, 'the save keeps it')
 const lairs = game.lairs()
 for (const [how, end, stays] of [
   ['beats her', (w, c) => w.release([c.id]), true],
-  ['faints or breaks away', (w, c) => w.bolt([c.id], { x: c.x + 2, z: c.z }), false],
-  ['is tamed', (w, c) => w.remove([c.id], { faint: false }), false],
+  ['is beaten', (w, c) => w.fall([c.id], { x: c.x + 2, z: c.z }), false],
+  ['breaks away', (w, c) => w.bolt([c.id], { x: c.x + 2, z: c.z }), false],
+  ['is tamed', (w, c) => w.remove([c.id]), false],
 ]) {
   const wrong = []
   for (const l of lairs) {

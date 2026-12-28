@@ -92,11 +92,13 @@ export class FightShare {
     }
   }
 
-  // A foe the fight has lost: tamed ones vanish, spent or fled ones bolt from where the fight began.
+  // A foe the fight has lost: tamed ones vanish, spent ones fall and then bolt, fled ones bolt at once, from where the fight began.
   #lose(sf, id) {
     const c = this.real.byId.get(id)
     if (c === undefined || this.real.gone.has(id)) return
-    if (sf.fight.log.some((e) => e.type === 'tamed' && e.id === id)) this.real.remove([id], { faint: false })
+    const had = (type) => sf.fight.log.some((e) => e.type === type && e.id === id)
+    if (had('tamed')) this.real.remove([id])
+    else if (had('spent')) this.real.fall([id], sf.at)
     else this.real.bolt([id], sf.at)
   }
 

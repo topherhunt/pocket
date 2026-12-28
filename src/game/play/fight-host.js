@@ -102,19 +102,21 @@ export class FightHost {
     if (s.done) this.#end()
   }
 
-  // A local fight's creatures go back to their day: tamed ones are gone, beaten or fleeing ones bolt away, the rest are released. A shared fight's foes belong to the room: FightShare disposes of them as the fight loses them and ends.
+  // A local fight's creatures go back to their day: tamed ones are gone, beaten ones fall and then bolt away, fleeing ones bolt at once, the rest are released. A shared fight's foes belong to the room: FightShare disposes of them as the fight loses them and ends.
   #end() {
     const s = this.session, enc = this.enc
     if (s.shared === null) {
-      const tamed = new Set(), bolt = new Set()
+      const tamed = new Set(), spent = new Set(), fled = new Set()
       for (const e of this.events) {
         if (e.type === 'tamed') tamed.add(e.id)
-        else if (e.type === 'spent' || e.type === 'fled') bolt.add(e.id)
+        else if (e.type === 'spent') spent.add(e.id)
+        else if (e.type === 'fled') fled.add(e.id)
       }
       const ids = enc.pack.map((p) => p.id)
-      this.wild.remove(ids.filter((id) => tamed.has(id)), { faint: false })
-      this.wild.bolt(ids.filter((id) => bolt.has(id) && !tamed.has(id)), s.ff.at)
-      this.wild.release(ids.filter((id) => !tamed.has(id) && !bolt.has(id)))
+      this.wild.remove(ids.filter((id) => tamed.has(id)))
+      this.wild.fall(ids.filter((id) => spent.has(id) && !tamed.has(id)), s.ff.at)
+      this.wild.bolt(ids.filter((id) => fled.has(id) && !spent.has(id) && !tamed.has(id)), s.ff.at)
+      this.wild.release(ids.filter((id) => !tamed.has(id) && !spent.has(id) && !fled.has(id)))
     }
     this.session = null
     this.enc = null

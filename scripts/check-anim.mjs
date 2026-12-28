@@ -1,7 +1,7 @@
 // Node-side gates for the creature animation tools (tools/creatures/anim/,
 // design/27-creature-pipeline.md Stage 4).
 //
-//   node scripts/check-anim.mjs
+//   node scripts/check-anim.mjs          (2/5 checks the second fifth of the creatures on disk, so five can run side by side)
 //
 // These clips are synthesised, not hand-keyed, so the failures worth gating are
 // the ones that still produce a file that loads and plays. In the order they
@@ -748,10 +748,12 @@ for (const plan of plans()) {
 console.log('\nrigged creatures on disk')
 {
   const root = path.dirname(workDir('x'))
-  const rigged = fs.existsSync(root)
+  const [part, parts] = (process.argv[2] ?? '1/1').split('/').map(Number)
+  if (!(part >= 1 && part <= parts)) throw new Error(`check-anim: part ${process.argv[2]} is not n/of`)
+  const rigged = (fs.existsSync(root)
     ? fs.readdirSync(root).filter((id) => fs.existsSync(path.join(root, id, 'rig-map.json'))
       && ['rig-fixed.glb', 'rig.glb'].some((f) => fs.existsSync(path.join(root, id, f))))
-    : []
+    : []).filter((_, i) => i % parts === part - 1)
 
   if (rigged.length === 0) {
     console.log('  --   none rigged under tools/creatures/work (gitignored); the fixture checks stand alone')

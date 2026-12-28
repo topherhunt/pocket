@@ -241,7 +241,11 @@ async function natureBody(id, lod = 0, state = null) {
 async function clipsOf(a) {
   if (a.view.nature) return mossStates(a.view.nature)
   if (a.view.code === 'egg') return EGGS.map((e) => `${eggLabel(e)} ${e.seed}`)
-  if (a.view.vat) return Object.keys((await rosterKit()).roster.forms[a.view.vat].clips)
+  if (a.view.vat) {
+    const { clips } = (await rosterKit()).roster.forms[a.view.vat], names = Object.keys(clips)
+    if (a.oh) return names.filter((c) => !clips[c].src.startsWith('oh_')) // its candidate slot shows it
+    return names.filter((c) => !names.some((o) => o !== c && !(o === 'run' || o === 'sleep') && (c === 'run' || c === 'sleep') && clips[o].src === clips[c].src && clips[o].rate === clips[c].rate))
+  }
   const names = (await loadGlb(a.view.glb)).animations.map((c) => c.name)
   return names.sort((x, y) => (y === 'idle') - (x === 'idle'))
 }
@@ -254,12 +258,12 @@ async function makeBody(a, clip) {
 }
 
 // Candidate clips (tools/creatures/oh), each shown beside the clip it would replace: a row of the grid is the current one, then its candidates.
-const BESIDE = { idle: ['idle'], walk: ['walk'], run: ['run'], fly: ['fly'], attack: ['attack'], hit: ['flinch', 'knockdown'], faint: ['death'], sleep: ['sleep'], graze: ['eat'] }
-const OH_LOOPS = ['idle', 'walk', 'run', 'fly', 'sleep', 'eat']
+const BESIDE = { idle: ['idle'], walk: ['walk'], run: ['run'], fly: ['fly'], attack: ['attack'], hit: ['flinch', 'knockdown'], alert: ['alert'], sleep: ['sleep'], graze: ['eat'] }
+const OH_LOOPS = ['idle', 'walk', 'run', 'fly', 'alert', 'sleep', 'eat']
 const ohKind = (clip) => /^oh_([a-z]+)\d*$/.exec(clip)[1]
 const ohBody = async (a, clip) => {
   const gltf = await loadGlb(a.oh)
-  const body = glbBody(gltf, clip, OH_LOOPS.includes(ohKind(clip)) ? null : ohKind(clip) === 'death' ? 1.5 : 0.8)
+  const body = glbBody(gltf, clip, OH_LOOPS.includes(ohKind(clip)) ? null : 0.8)
   return { ...body, frame: travelFrame(gltf, clip) }
 }
 
@@ -521,6 +525,7 @@ let mode = 'lod0'
 
 const detailOrbit = { ...START_ORBIT }
 let detailViews = []
+let focused = null // the detail cell clicked last
 let detailOpen = false
 let openToken = 0
 let listY = 0, lastId = null // where the list was scrolled when a detail opened, and the asset seen last
@@ -542,6 +547,23 @@ function showWire(on) {
     }
   }
 }
+
+/** The badge of a clip other creatures play too; hovering lists them. */
+function sharedBadge({ name, with: others }) {
+  const badge = h('div', 'shared qa-shared', 'shared')
+  badge.addEventListener('pointerenter', () => {
+    const tip = h('div', 'qa-tip')
+    tip.id = 'tip'
+    tip.append(h('b', '', name), h('div', '', `Also played by ${others.length}: ${others.map((o) => byId.get(o).name).join(', ')}`))
+    document.body.append(tip)
+    const r = badge.getBoundingClientRect()
+    tip.style.left = `${Math.max(8, r.right - tip.offsetWidth)}px`
+    tip.style.top = `${r.bottom + 6 + tip.offsetHeight > innerHeight ? Math.max(8, r.top - 6 - tip.offsetHeight) : r.bottom + 6}px`
+  })
+  badge.addEventListener('pointerleave', hideTip)
+  return badge
+}
+const hideTip = () => $('#tip')?.remove()
 
 /** Open `id`, or swap the open detail to it: only opening from the list starts the orbit afresh. The orbit is in units of the asset's own
  * framing, so a hut and an inn held at one orbit fill the view alike. */
@@ -580,11 +602,12 @@ async function openDetail(id, keepScroll = false) {
   }
 
   const show = (body, label, clip, starts = false) => {
-    const cell = h('div', clip ? `qa-cell-${clip}` : '')
+    const cell = h('div', clip ? `cell qa-cell-${clip}` : 'cell')
     if (starts) cell.style.gridColumnStart = '1'
     const view = h('div', 'view qa-clip')
     view.append(commentButton({ asset: id, ...(clip && { clip }) }, clip ? `${a.name}: ${clip}` : a.name))
-    cell.append(h('div', 'label', label), view)
+    if (clip && a.shared?.[clip]) view.append(sharedBadge(a.shared[clip]))
+    cell.append(view, h('div', 'label', label))
     box.append(cell)
     detailViews.push(makeView(view, a, body, detailOrbit))
   }
@@ -613,6 +636,8 @@ async function openDetail(id, keepScroll = false) {
 function closeDetail(leave = true) {
   for (const v of detailViews) { v.body.dispose(); disposeFloor(v.scene) }
   detailViews = []
+  focused = null
+  hideTip()
   $('.qa-head').replaceChildren()
   $('.qa-lods').replaceChildren()
   $('#clips').replaceChildren()
@@ -655,8 +680,13 @@ function draw(nowMs) {
 }
 requestAnimationFrame(draw)
 
-// Every detail view shares one orbit: a drag turns, a shift-drag pans and the wheel zooms them all.
+// Every detail view shares one orbit: a drag turns and a shift-drag pans them all. The wheel zooms them only over the cell clicked last; anywhere else it scrolls the page.
 let drag = null
+document.addEventListener('pointerdown', (e) => {
+  focused?.classList.remove('focused')
+  focused = e.target.closest('#clips .cell')
+  focused?.classList.add('focused')
+}, true)
 $('#clips').addEventListener('pointerdown', (e) => {
   const view = e.target.closest('.view')
   if (!view) return
@@ -677,7 +707,7 @@ addEventListener('pointerup', () => { drag = null })
 // The wheel moves the camera along the ray under the cursor (a zoom plus the matching pan), so whatever is under it stays under it.
 $('#clips').addEventListener('wheel', (e) => {
   const view = e.target.closest('.view')
-  if (!view) return
+  if (!view || view.parentElement !== focused) return
   e.preventDefault()
   const r = view.getBoundingClientRect()
   const u = (e.clientX - r.left - r.width / 2) / r.height, v = (e.clientY - r.top - r.height / 2) / r.height

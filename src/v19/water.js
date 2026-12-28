@@ -19,9 +19,10 @@ const KINDS = {
   river: { tint: [0.01, 0.045, 0.048], wave: 1.7, pace: 1.6, mirror: 0.45, sky: [0.5, 0.64, 0.78], run: 2.2, draw: [1, 0.55] },
   fall: { tint: [0.05, 0.12, 0.13], wave: 1, pace: 2, mirror: 0.2, sky: [0.5, 0.64, 0.78], run: 11, draw: [6, 0.6], white: 1 },
   lip: { tint: [0.01, 0.045, 0.048], wave: 1.7, pace: 2, mirror: 0.45, sky: [0.5, 0.64, 0.78], run: 11, draw: [6, 0.6] }, // the river's look on the fall's run: across a lip only the look blends, as waves drawn out and run unlike at a triangle's corners would shear
+  brink: { tint: [0.025, 0.075, 0.08], wave: 1.4, pace: 2, mirror: 0.35, sky: [0.5, 0.64, 0.78], run: 11, draw: [6, 0.6], white: 0.35 }, // between a fall's two rounded rows, part way from lip to fall
   lake: { tint: [0.008, 0.04, 0.045], wave: 0.45, pace: 0.5, mirror: 0.6, sky: [0.5, 0.64, 0.78] },
 }
-const INLAND = ['swamp', 'lake', 'river', 'fall', 'lip']
+const INLAND = ['swamp', 'lake', 'river', 'fall', 'lip', 'brink']
 // On running water: each wave's drift across and along it, against its kind's own.
 const DOWN = [[0.05, 0.8], [-0.07, 1], [0.1, 1.15], [-0.12, 0.9], [0.08, 1.3]]
 
@@ -188,8 +189,8 @@ const FRAGMENT = /* glsl */ `
     #endif
     vec3 c = mix(uBody, refl, mix(mirror, 1.0, x2 * x2 * x / (1.0 + 10.0 * var)));
     #ifdef INLAND
-    // A fall is white, streaked by the waves already read. Down its top band the white comes in late, over water that mirrors strongly.
-    c = mix(c, vec3(0.62, 0.7, 0.74), clamp(smoothstep(0.5, 1.0, vLeft.a) * (0.62 + 0.3 * streak), 0.0, 1.0));
+    // A fall is white, streaked by the waves already read. The white comes in evenly down its two rounded rows, over water that mirrors strongly.
+    c = mix(c, vec3(0.62, 0.7, 0.74), clamp(vLeft.a * (0.62 + 0.3 * streak), 0.0, 1.0));
     #endif
     c = haze(c, vPos, cameraPosition, uHaze);
     if (dist > MELT) c = mix(c, skyColor(-V, uSun, uZenith, uHorizon), smoothstep(MELT, MELTED, dist));
@@ -230,13 +231,15 @@ export async function makeWater({ sky, glsl, url = '/world-v19/skyline.bin' }) {
   function join(runs) {
     const n = runs.reduce((s, r) => s + r.pos.length / 3, 0), pos = new Float32Array(n * 3), flow = new Float32Array(n * 4), kind = new Uint8Array(n), out = new Float32Array(n * 4).fill(-2)
     let at = 0, lost = 0
+    // Where a lip's lower corners are, which the fall under it shares.
+    const brink = new Set(), spot = (r, i) => `${r.pos[i * 3].toFixed(2)},${r.pos[i * 3 + 1].toFixed(2)},${r.pos[i * 3 + 2].toFixed(2)}`
+    for (const r of runs) if (r.kind === 'lip') for (let i = 0; i < r.pos.length / 3; i++) { const t = (i - (i % 3)) * 3, ys = [r.pos[t + 1], r.pos[t + 4], r.pos[t + 7]]; if (2 * r.pos[i * 3 + 1] < Math.min(...ys) + Math.max(...ys)) brink.add(spot(r, i)) }
     for (const r of runs) {
       const k = INLAND.indexOf(r.kind), m = r.pos.length / 3, [across, along] = KINDS[r.kind]?.draw ?? [1, 1]
       if (k < 0) throw new Error(`water.js: no inland water of kind ${r.kind}`)
       if (!!r.flow !== !!KINDS[r.kind].run) throw new Error(`water.js: a ${r.kind} ${r.flow ? 'with' : 'without'} a flow`)
       pos.set(r.pos, at * 3); kind.fill(k, at, at + m)
-      // A lip's lower corners are the fall's.
-      if (r.kind === 'lip') for (let i = 0; i < m; i++) { const t = (i - (i % 3)) * 3, ys = [r.pos[t + 1], r.pos[t + 4], r.pos[t + 7]]; if (2 * r.pos[i * 3 + 1] < Math.min(...ys) + Math.max(...ys)) kind[at + i] = INLAND.indexOf('fall') }
+      if (r.kind === 'lip' || r.kind === 'fall') for (let i = 0; i < m; i++) if (brink.has(spot(r, i))) kind[at + i] = INLAND.indexOf('brink')
       for (let i = 0; i < m; i++) flow.set(r.flow ? [r.flow[i * 4] * across, r.flow[i * 4 + 1] * along, r.flow[i * 4 + 2], r.flow[i * 4 + 3]] : [-r.pos[i * 3], r.pos[i * 3 + 2], 0, 1], (at + i) * 4)
       at += m
     }

@@ -5,8 +5,6 @@
   "oh_flinch": "quadruped/flinch",
   "oh_knockdown": "quadruped/knockdown-broadside",
   "oh_knockdown2": "quadruped/odd-knockdown-flop",
-  "oh_death": "quadruped/die-forelegs",
-  "oh_death2": "quadruped/odd-die-flop",
   "oh_run": "quadruped/run",
   "oh_sleep": "quadruped/sleep",
   "oh_eat": "quadruped/eat",
@@ -37,20 +35,7 @@
    "stride": 0.35,
    "crouch": 0.08
   },
-  "oh_death": {
-   "fit": {
-    "limp": [
-     1.3,
-     1.8
-    ]
-   }
-  },
   "oh_knockdown2": {
-   "scale": {
-    "legs": 0.4
-   }
-  },
-  "oh_death2": {
    "scale": {
     "legs": 0.4
    }

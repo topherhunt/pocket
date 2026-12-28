@@ -1,6 +1,6 @@
 // The shape of a v19 sector, as one mesh that the plan's own graph holds good on (design/pocket/23-terrain-v17.md, The mesh mends itself). Everything after it is how that is drawn.
 import { crew } from './v19-crew.mjs'
-import { walker, traps, disputes, strays, sheets as slabs, slants, waists, holes, levels, unheld } from './v19-mesh.mjs'
+import { walker, traps, disputes, strays, sheets as slabs, slants, waists, holes, levels, unheld, nudged } from './v19-mesh.mjs'
 import { crack, press, PRESS } from './v19-mend.mjs'
 import { lerp, smoothstep } from '../src/v16/noise.js'
 import { F } from '../src/v19/field.js'
@@ -17,10 +17,11 @@ const CHURN = 3 // a bake mended more times than this is looked into, though it 
 const STOOD = { most: 14, near: 4, late: /^steep slope/ } // a fault met this many times in a row within `near` metres is the plan's, and no mend will cure it, but for those of the kind `late`, which have gone as late as after 16
 const FADE = 5 // metres round rock that is meshed again over which the walls beside it come back to their full push: one standing out next to a bare one is a shelf
 const HARM = 4, FLOOR = 0.6 // a crack this near (m) a place that had to be meshed again is not made there again; and a point of the mesh this near the plan's height is on its floor
-const SHAPE = /^(trap|thin sheet|steep slope|waist|straight wall)/ // the faults that are the rock's shape, and not its quarrel with the graph
+const STRAIGHT = 'straight wall' // cracked where it is (v19-mend.mjs) and never a reason to smooth rock or mesh it anew: one that nothing fits on fails the bake
+const SHAPE = /^(trap|thin sheet|steep slope|waist)/ // the faults that are the rock's shape, and not its quarrel with the graph
 const SPILL = { what: /^slide .* a fall of/, tries: 2 } // a fall off a slide's side: the walls there are pressed flat this many times before they are taken away, for they are what keeps a body on it
 const ROUGH = [14], PUSH = [9, 10, 11, 12, 13, 14] // the floats of a wall record (field.js) that say how rough it is, and those with its planned contour
-const NUDGE = 0.001, NUDGES = 3 // a pack rounds each point by up to about this (m): a mesh is sound only if this many copies of it, moved so, are too
+const SAME = 2 // faults of a kind this near (m) in several copies of the mesh are one
 const HOLD = 2 // how far round a steep slope (cells) the mesh keeps every point it was made with, as it does on the floors of rock that is bare and still at fault
 
 /** J: the solved ground; D: it dressed, whose walls are changed here; past: 1 on the cells left to the rest of the island; kind, walk and sheets as the pack has them; still: the sheets but for the falls and their lips, whose water covers no rock. corners: the ways walk.ways lacks as only the mesh can tell them, [a, b, pts] each. Returns { M: the mesh within the nearest level's error; near: that level; met: the corners it can be walked across }. */
@@ -46,7 +47,7 @@ export async function form(J, D, { past, kind, walk, corners, of, start, sheets,
   } }
   await level(PLAIN.rough)
 
-  // The nearest level is tried as it will ship. A shelf or a waist is pressed out of the mesh where it is, and a straight wall cracked. A steep slope is a floor's edge that lost its corners, so the mesh is reduced again with them kept. Where that fails, the walls round about lose their roughness and keep their planned contour. Where that fails too, or where somebody could walk where the graph has no way, or not walk where it has one, the rock there keeps nothing but the plan's own floors, more of it each time, the walls beside it are pressed flat toward it. Those chunks are meshed again.
+  // The nearest level is tried as it will ship. A shelf or a waist is pressed out of the mesh where it is, and a straight wall cracked, which is all that is ever done for one. A steep slope is a floor's edge that lost its corners, so the mesh is reduced again with them kept. Where that fails, the walls round about lose their roughness and keep their planned contour. Where that fails too, or where somebody could walk where the graph has no way, or not walk where it has one, the rock there keeps nothing but the plan's own floors, more of it each time, the walls beside it are pressed flat toward it. Those chunks are meshed again.
   const raw = await run(chunks), { free, held } = unheld({ kind, N: G.w, NZ: G.h, n: G.n, x0: D.x0, z0: D.z0, WL }), harm = [], times = new Uint8Array(G.n) // times: how often each cell has lain within FADE of a mend
   const walkers = (m) => walker({ P: m.pos, I: m.idx, map: { x0: D.x0, z0: D.z0, w: G.w, h: G.h }, kind, water: sheets })
   /** The mesh's shapes that nobody may meet, and `out` and `off` of its traps. */
@@ -59,8 +60,8 @@ export async function form(J, D, { past, kind, walk, corners, of, start, sheets,
   const wrong = (m, { out, off }) => { const W = walkers(m), ends = off.flatMap((l) => [[l.ax, l.ay, l.az], [l.bx, l.by, l.bz]].filter((p) => W.at(...p, 4) < 0).map((at) => ({ what: `end of a ${l.kind} off the mesh`, at, cells: [cell(at)] }))), Q = disputes(W, { ...walk, ways: [...walk.ways, ...met] }, J.links, of); return [...ends, ...Q.lost, ...Q.unsaid, ...Q.shut, ...Q.flat, ...Q.drop.no, ...Q.drop.both, ...Q.slide.no, ...Q.slide.both, ...Q.slide.spilt, ...strays(W, Q, out)] }
   /** The corners a mesh is walked across from room to room, no other way joining the two. */
   const crossed = (m) => { const W = walkers(m), on = []; for (;;) { const more = disputes(W, { ...walk, ways: [...walk.ways, ...on] }, J.links, of).unsaid.flatMap((d) => d.pairs).flatMap(([a, b]) => corners.filter((c) => !on.includes(c) && c[0] === Math.min(a, b) && c[1] === Math.max(a, b))); if (!more.length) return on; on.push(...more) } }
-  /** The mesh with each point moved by up to NUDGE, unlike for each r. */
-  const nudged = (m, r) => ({ idx: m.idx, pos: m.pos.map((v, i) => { const h = Math.sin(i * 12.9898 + r * 78.233) * 43758.5453; return v + (h - Math.floor(h) - 0.5) * 2 * NUDGE }) })
+  /** Faults with those that several copies of the mesh have told once. */
+  const once = (list) => list.filter((t, i) => { const kind = (o) => o.what.replace(/ (of|a fall of) [\d.]+ m.*/, ''); return !list.slice(0, i).some((o) => kind(o) === kind(t) && Math.hypot(...[0, 1, 2].map((q) => o.at[q] - t.at[q])) < SAME) })
   const cut = makeBuilt(D, D.links), tight = (x, y, z) => cut !== null && cut.under(x, y, z) > 0
   /** Whether the plan has a floor at (x, y, z), or a tunnel. */
   const floor = (x, y, z) => { if (tight(x, y, z)) return true; const i = Math.floor((x - D.x0) / RES), j = Math.floor((z - D.z0) / RES); for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) if (Math.abs(G.y[(j + b) * G.w + i + a] - y) < FLOOR) return true; return false }
@@ -78,24 +79,24 @@ export async function form(J, D, { past, kind, walk, corners, of, start, sheets,
     let odd, bad = harm, at = null // where no crack may go, and the points the mesh changed at
     for (let c = 0; ; c++) {
       const done = crack(near, bad, { held, tight, x0: D.x0 + RIM * RES, z0: D.z0 + RIM * RES }, at); near = settle(done.mesh, SCRAP)
-      const S = shapes(near), { rock } = S, left = done.left.map((at) => ({ what: 'straight wall', at, cells: [cell(at)] }))
+      const looks = [near, ...nudged(near)].map((m) => [m, shapes(m)]), rock = once(looks.flatMap(([, S]) => S.rock)), left = done.left.map((at) => ({ what: STRAIGHT, at, cells: [cell(at)] }))
       made.push(...done.made)
       lap(`meshed: ${(near.idx.length / 3000).toFixed(0)}k triangles, ${rock.length} odd shapes, ${left.length} straight walls`)
       const soft = rock.filter((t) => /^(trap|waist)/.test(t.what)).map((t) => t.at)
       if (c >= PRESS.length || !(soft.length + left.length)) {
         met = crossed(near)
-        const off = wrong(near, S)
+        const off = once(looks.flatMap(([m, S]) => wrong(m, S)))
         odd = [...off, ...rock, ...left]
         lap(`disputes with the graph: ${off.length}`)
-        if (!odd.length) for (let r = 1; r <= NUDGES; r++) { const m = nudged(near, r), s = shapes(m), more = [...wrong(m, s), ...s.rock]; odd.push(...more); lap(`nudged: ${more.length} faults`) }
         break
       }
       bad = rock.map((t) => t.at); at = [...soft, ...done.left]
       near = press(near, soft, PRESS[c], floor)
     }
     stood = odd.filter((t) => !STOOD.late.test(t.what)).map(({ at: [x, , z] }) => [x, z, 1 + Math.max(0, ...stood.filter((o) => Math.hypot(o[0] - x, o[1] - z) < STOOD.near).map((o) => o[2]))])
-    if (i > CHURN + 1 && (i > MENDS || !odd.length || stood.some((o) => o[2] >= STOOD.most))) lap(`LOOK INTO: ${i - 1} rounds of mending; of the faults after round ${CHURN}, ${Object.entries(seen).map(([how, c]) => `${c} ${how}`).join(', ')}`)
-    if (i > MENDS || !odd.length || stood.some((o) => o[2] >= STOOD.most)) { if (odd.length) throw new Error(`left: ${odd.map((t) => `${t.what} at ${t.at.slice(0, 3).map((v) => v.toFixed(0))}`).join('; ')}`); closed(near); break }
+    const over = i > MENDS || odd.every((t) => t.what === STRAIGHT) || stood.some((o) => o[2] >= STOOD.most)
+    if (i > CHURN + 1 && over) lap(`LOOK INTO: ${i - 1} rounds of mending; of the faults after round ${CHURN}, ${Object.entries(seen).map(([how, c]) => `${c} ${how}`).join(', ')}`)
+    if (over) { if (odd.length) throw new Error(`left: ${odd.map((t) => `${t.what} at ${t.at.slice(0, 3).map((v) => v.toFixed(0))}`).join('; ')}`); closed(near); break }
     mends.push(odd.map(({ at: [x, , z] }) => [x, z]))
     if (i > CHURN) {
       const by = (list, [x, , z]) => list.some((o) => Math.hypot(o[0] - x, o[1] - z) < STOOD.near), late = odd.map((t) => [by(mends[i - 2], t.at) ? 'standing' : mends.slice(0, i - 2).some((l) => by(l, t.at)) ? 'back' : within(cell(t.at)).some((c) => rebuilt.has(c)) ? 'new in rebuilt ground' : 'new elsewhere', t])
@@ -105,6 +106,7 @@ export async function form(J, D, { past, kind, walk, corners, of, start, sheets,
     lap(`mending: ${odd.map((t) => `${t.what} at ${t.at.slice(0, 3).map((v) => v.toFixed(0))}`).join('; ')}`)
     const bare = new Uint8Array(G.n), sore = new Uint8Array(G.n), redo = new Set(), done = new Set(), touch = (l) => { for (const c of within(l)) redo.add(c) }
     for (const { what, at, cells } of odd) {
+      if (what === STRAIGHT) continue
       if (/^steep/.test(what) && cells.some((k) => Number.isNaN(hold[k]))) { for (const k of cells) for (let b = -HOLD; b <= HOLD; b++) for (let a = -HOLD; a <= HOLD; a++) { hold[k + b * G.w + a] = at[1]; touch(k + b * G.w + a) } continue }
       const x = cells.map((k) => D.x0 + (k % G.w) * RES), z = cells.map((k) => D.z0 + Math.floor(k / G.w) * RES)
       for (const c of made) if (cells.some((_, q) => Math.hypot(x[q] - c[0], z[q] - c[2]) < HARM)) { harm.push(c); touch(cell(c)) }

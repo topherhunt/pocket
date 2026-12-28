@@ -6,7 +6,8 @@ import { LEVELS, cut } from '../src/v19/tiles.js'
 
 const CRACKS = { rounds: 20, fine: 4, strict: 1.1, phases: 4, bar: 2, apart: 8 } // straight walls are sought this many times closer than the shape gate does, from `phases` starts along each cut, held this much nearer to its limit, as well as just as the gate does where that finds none within `apart` metres, as either can miss what the other sees; and cracked over again up to so many times, never where one of the last `bar` rounds made its own
 const HEIGHTS = 3 // a tile's heights are rounded by how tall it is with its skirts, which is not known yet: walls are sought with the steps of its heights begun at this many places
-const ROUND = { look: 14, loose: 4, press: 2, tall: 3 } // how far (m) round a crack walls are sought again, and the mesh is reduced again; and how far round a shelf, and up and down from it, it is pressed
+const LEFT = { fine: CRACKS.fine, phases: CRACKS.phases } // a wall nothing fits on is a fault if it is straight by the gate's own limit, sought as closely; one only near the limit is none
+const ROUND = { look: 14, loose: 4, faint: 1.5, press: 2, tall: 3 } // how far (m) round a crack walls are sought again, and the mesh is reduced again, but round a faint one, which that would take away; and how far round a shelf, and up and down from it, it is pressed
 export const PRESS = [0.5, 0.8, 1.2, 1.6] // the error (m) a shelf's wall is let go by, try by try
 
 /** (x, z) -> whether it is within r of one of the points [x, y, z]; some within 2r pass as well. */
@@ -46,18 +47,23 @@ function reduce(mesh, err, free, stay = floors) {
   return decimate(mesh, err, false, keep)
 }
 
-/** The mesh with its straight walls cracked. bad: where no crack may go. held: as unheld() has it. tight(x, y, z): whether a point is in a tunnel. may: as chip() has it. x0, z0: where the tiles' grid begins. stay: marks the points that no crack moves and no reducing takes. at: look round these points first; the last look is over the whole mesh, as a wall of large faces may run on past what was looked round. Returns { mesh, made: where the cracks are, left: the walls nothing fits on }. */
+/** The mesh with its straight walls cracked. bad: where no crack may go. held: as unheld() has it. tight(x, y, z): whether a point is in a tunnel. may: as chip() has it. x0, z0: where the tiles' grid begins. stay: marks the points that no crack moves and no reducing takes. at: look round these points first; the last look is over the whole mesh, as a wall of large faces may run on past what was looked round. Returns { mesh, made: where the cracks are, left: the straight walls nothing fits on }. */
 export function crack(mesh, bad, { held, tight, may, x0, z0, stay = floors }, at = null) {
-  const made = []
+  const made = [], faint = []
   let left = []
   for (let c = 0; c < CRACKS.rounds; c++) {
     const as = packed(at ? around(mesh, about(at, ROUND.look)) : mesh, x0, z0), seek = (m, how) => { const { along, up } = straights(m, held, how); return [...along, ...up] }, walls = seek(as[0], CRACKS)
     for (const m of as) walls.push(...seek(m, {}).filter((g) => !walls.some((w) => Math.hypot(...g.at.map((v, q) => v - w.at[q])) < CRACKS.apart)))
     const done = chip(mesh, walls, stay(mesh), [...bad, ...made.slice(-CRACKS.bar).flat()], tight, may)
-    left = walls.map((w) => w.at); made.push(done.made)
+    left = walls.map((w) => w.at); made.push(done.made); faint.push(...done.faint)
     if (!done.made.length) { if (!at) break; at = null; continue }
-    const by = about(done.made, ROUND.loose)
-    mesh = reduce(done.mesh, ROCK, (x, y, z) => by(x, z), stay); at = [...left, ...done.made]
+    const by = about(done.made, ROUND.loose), not = about(faint, ROUND.faint)
+    mesh = reduce(done.mesh, ROCK, (x, y, z) => by(x, z) && !not(x, z), stay); at = [...left, ...done.made]
+  }
+  if (left.length) {
+    const by = about(left, 2 * ROUND.look)
+    left = []
+    for (const m of packed(around(mesh, by), x0, z0)) { const { along, up } = straights(m, held, LEFT); for (const { at } of [...along, ...up]) if (by(at[0], at[2]) && !left.some((p) => Math.hypot(...p.map((v, q) => v - at[q])) < CRACKS.apart)) left.push(at) }
   }
   return { mesh, made: made.flat(), left }
 }

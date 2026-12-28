@@ -2,7 +2,7 @@
 import { statSync } from 'node:fs'
 import { keep, last, DIR } from './v19-kept.mjs'
 import { crack } from './v19-mend.mjs'
-import { walker, traps, disputes, strays, sheets as slabs, slants, waists, unheld, levels } from './v19-mesh.mjs'
+import { walker, traps, disputes, strays, sheets as slabs, slants, waists, unheld, levels, nudged } from './v19-mesh.mjs'
 import { zip } from '../src/v19/zip.js'
 import { makeBuilt } from '../src/v19/built.js'
 import { settle } from '../src/v19/simplify.js'
@@ -11,7 +11,6 @@ import { RES, RIM, OUT } from '../src/v19/relief.js'
 const SCRAP = 25 // as v19-form.mjs
 const TRIES = 6, GROW = 2 // how often it is drawn again, and how much further (m) round a place at fault it keeps its own shape each time
 const TRAP = 1 // the least ground (m2) that counts as a trap, as check-v19-walk.mjs has it
-const NUDGE = 0.001, NUDGES = 3 // as v19-form.mjs: a pack rounds each point
 
 const when = (n) => statSync(`${DIR}/${n}.bin`, { throwIfNoEntry: false })?.mtimeMs ?? -1
 
@@ -46,7 +45,7 @@ export function draw(was, { s, world, others, tight, ...on }, lap) {
     const c = crack(first, spare.map(([x, z, , y]) => [x, y, z]), { held, tight, x0: map.x0 + RIM * RES, z0: map.z0 + RIM * RES }), near = settle(c.mesh, SCRAP)
     lap(`drawn onto neighbours ${others.map(([t]) => t).join(', ')}: ${z.moved} points, by ${z.far.toFixed(2)} m at most, ${z.held} held back; ${c.made.length} walls cracked`)
     let bad = [...c.left.map((at) => ({ what: 'straight wall', at, cells: [] })), ...faults(near, all)]
-    for (let r = 1; !bad.length && r <= NUDGES; r++) bad = faults({ idx: near.idx, pos: near.pos.map((v, i) => { const h = Math.sin(i * 12.9898 + r * 78.233) * 43758.5453; return v + (h - Math.floor(h) - 0.5) * 2 * NUDGE }) }, all)
+    for (const m of nudged(near)) bad.push(...faults(m, all))
     const told = bad.map(({ what, at }) => `${what} at ${at.slice(0, 3).map((v) => v.toFixed(0))}`).join('; ')
     lap(bad.length ? `at fault: ${told}` : 'nothing at fault')
     if (!bad.length) return { near, M }

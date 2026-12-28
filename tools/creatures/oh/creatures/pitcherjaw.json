@@ -4,8 +4,7 @@
   "oh_walk": "insect/insect-walk",
   "oh_attack": "insect/insect-attack-pitcher-gulp",
   "oh_flinch": "insect/insect-flinch-stem",
-  "oh_knockdown": "insect/insect-knockdown-wilt",
-  "oh_death": "insect/insect-death-wilt"
+  "oh_knockdown": "insect/insect-knockdown-wilt"
  },
  "tweaks": {
   "oh_idle": {
@@ -38,11 +37,6 @@
     "spine": 0.6,
     "head": 0.6,
     "root": 0.4
-   }
-  },
-  "oh_death": {
-   "scale": {
-    "spine": 0.9
    }
   }
  },

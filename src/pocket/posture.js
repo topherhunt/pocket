@@ -4,6 +4,7 @@ import { hash32 } from '../sim/score.js'
 export const AIR_EASE = 2.5 // a body rising, landing or falling covers this share of the remaining height a second
 export const SWAP_P = 0.3 // the share of fight rounds a creature that both flies and stands spends in its other posture
 export const SPELL_S = [30, 120] // a follower that both flies and walks holds each posture this long
+export const LIE_S = 3 // a beaten creature lies this long, knocked down, before it gets up
 export const STILL_S = 60 // she standing still this long leans such a follower to land, down to a quarter of its wish to fly
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v)
 
@@ -14,6 +15,11 @@ export const flyOnly = (body) => body.plan === 'floater' || (flies(body) && body
 export const hoverM = (sizeM) => clamp(0.6 * sizeM, 0.8, 2.5)
 /** Eases `a.air` toward `want` over `dt` seconds. */
 export const easeAir = (a, want, dt) => { a.air += (want - a.air) * Math.min(1, dt * AIR_EASE) }
+
+/** The clip a creature plays for `state`: the state's own, or, where the form has a pool for it, the one `roll` (0..1) falls on. */
+export const pickClip = (body, state, roll = Math.random()) => (state in body.pools ? body.pools[state][Math.floor(roll * body.pools[state].length)] : state)
+/** Where in a knockdown `clip` a body is `t` seconds after the blow, if it stays down `lieS` seconds before the rest of the clip gets it up. */
+export const knockdownAt = (clip, t, lieS) => (t < clip.lies ? t : Math.max(clip.lies, t - lieS))
 
 const idHash = (id) => {
   let h = 0x811c9dc5

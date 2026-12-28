@@ -6,10 +6,12 @@
   "oh_flinch": "bird/bird-flinch-recoil",
   "oh_knockdown": "bird/bird-knockdown-bowled",
   "oh_knockdown2": "bird/bird-knockdown-breast",
-  "oh_death": "bird/bird-die-keel",
   "oh_sleep": "bird/sleep",
   "oh_eat": "bird/eat",
-  "oh_run": "bird/run"
+  "oh_run": "bird/run",
+  "oh_alert": "bird/bird-alert",
+  "oh_attack2": "bird/bird-attack-rear",
+  "oh_flinch2": "bird/bird-flinch-skid"
  },
  "tweaks": {
   "oh_walk": {
@@ -1045,6 +1047,9 @@
    "fit": {
     "returns": true
    }
+  },
+  "oh_alert": {
+   "crouch": 0.06
   }
  }
 }

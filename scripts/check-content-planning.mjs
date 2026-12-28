@@ -1,4 +1,4 @@
-// The content planning page's trees over v19's bake: every stand-in tree gets one picked tree of its own biome, no spot is planted twice, and a spot keeps its tree whatever else is in the list.
+// The content planning page's trees over v19's bake: the page keeps no copy of the viewer's markup, every stand-in tree gets one picked tree of its own biome, no spot is planted twice, and a spot keeps its tree whatever else is in the list.
 //
 //   node scripts/check-content-planning.mjs
 import { readFileSync } from 'node:fs'
@@ -25,4 +25,5 @@ check(trees.every((t) => t.scale >= TREE_SCALE[t.id][0] && t.scale <= TREE_SCALE
 const first = packs[0], back = new Float32Array(first.spots.length)
 for (let i = 0; i < back.length; i += 5) back.set(first.spots.subarray(i, i + 5), back.length - 5 - i)
 check(JSON.stringify(plant({ ...first, spots: back }).reverse()) === JSON.stringify(plant(first)), 'a spot keeps its tree when the list changes')
+check(!readFileSync(new URL('../content-planning.html', import.meta.url), 'utf8').includes('class="qa-'), "the page's parts are v19.html's own, not a copy that can fall behind view.js")
 if (failures) { console.error(`${failures} failed`); process.exit(1) }

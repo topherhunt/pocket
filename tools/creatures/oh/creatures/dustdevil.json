@@ -4,8 +4,6 @@
   "oh_flinch": "quadruped/flinch",
   "oh_knockdown": "quadruped/knockdown-broadside",
   "oh_knockdown2": "quadruped/knockdown-buckle",
-  "oh_death": "openheroes/gloomwing-die-reel",
-  "oh_death2": "quadruped/die-stagger",
   "oh_run": "quadruped/run",
   "oh_sleep": "quadruped/sleep",
   "oh_eat": "quadruped/eat",
@@ -28,14 +26,6 @@
   "oh_run": {
    "stride": 0.3,
    "crouch": 0.09
-  },
-  "oh_death2": {
-   "fit": {
-    "limp": [
-     1.3,
-     1.9
-    ]
-   }
   },
   "oh_eat": {
    "scale": {
