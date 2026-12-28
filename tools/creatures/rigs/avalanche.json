@@ -286,10 +286,10 @@
       }
     },
     "attack": {
+      "crouch": 0.12,
       "scale": {
-        "root": 0.2,
-        "spine": 0.6,
-        "legs": 0.6
+        "root": 0.6,
+        "spine": 0.6
       }
     }
   },
