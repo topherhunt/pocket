@@ -1,0 +1,17 @@
+{
+  "kind": "pose",
+  "note": "Coil and spring: the body draws back and bunches into a deep, tight S low on the ground with the head pulled back over the coils, holds tense, then snaps nearly straight as the front launches far forward in a low lunge to bite at the ground, and gathers back into its rest S.",
+  "flow": true,
+  "samples": 60,
+  "bodyPath": true,
+  "waves": 1,
+  "keys": [
+    {"t": 0, "pose": {"tail": {"wave": 0.07}}},
+    {"t": 0.45, "pose": {"root": {"fore": -0.17, "yaw": 0.45}, "head": {"pitch": -0.3, "yaw": -0.45}, "tail": {"wave": 0.28, "phase": -0.05, "yaw": -1.25}}},
+    {"t": 0.62, "pose": {"root": {"fore": -0.2, "yaw": 0.5}, "head": {"pitch": -0.4, "yaw": -0.5}, "tail": {"wave": 0.3, "phase": -0.06, "yaw": -1.4}}},
+    {"t": 0.74, "hit": true, "pose": {"root": {"fore": 0.55, "yaw": 0, "lift": 0.03}, "head": {"pitch": 0.88, "yaw": 0}, "tail": {"wave": 0.015, "phase": 0, "yaw": 0}}},
+    {"t": 0.9, "pose": {"root": {"fore": 0.58, "lift": 0.035}, "head": {"pitch": 0.95, "roll": 0.2}, "tail": {"wave": 0.025}}},
+    {"t": 1.22, "pose": {"root": {"fore": 0.05, "lift": 0}, "head": {"pitch": -0.12, "roll": 0}, "tail": {"wave": 0.09}}},
+    {"t": 1.55, "pose": {"root": {"fore": 0, "yaw": 0, "lift": 0}, "head": {"pitch": 0, "yaw": 0, "roll": 0}, "tail": {"wave": 0.07, "phase": 0, "yaw": 0}}}
+  ]
+}

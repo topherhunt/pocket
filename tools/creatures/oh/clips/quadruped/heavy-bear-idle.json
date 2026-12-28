@@ -1,0 +1,25 @@
+{
+ "note": "A big bear breathing slow and deep, head swinging low.",
+ "duration": 4,
+ "samples": 40,
+ "stride": 0,
+ "duty": 1,
+ "stepHeight": 0,
+ "toeOff": 0,
+ "crouch": 0.03,
+ "phases": {
+  "hindLeft": 0,
+  "frontLeft": 0,
+  "hindRight": 0,
+  "frontRight": 0
+ },
+ "bodyBob": 0.016,
+ "bobFreq": 1,
+ "tailPitch": 0.9,
+ "tailSway": 0.3,
+ "tailLift": 0.12,
+ "headPitch": -0.04,
+ "headBob": 0.1,
+ "headYaw": 0.16,
+ "spineRoll": 0.025
+}

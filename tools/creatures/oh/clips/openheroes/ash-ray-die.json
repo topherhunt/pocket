@@ -1,0 +1,23 @@
+{
+  "kind": "pose",
+  "flow": true,
+  "crouch": -0.5,
+  "note": "Death: flung over backward with its fins crumpling, it drops out of the air and slaps down on its back.",
+  "samples": 52,
+  "loops": false,
+  "floor": false,
+  "fit": {
+    "limp": [
+      0.6,
+      1.1
+    ]
+  },
+  "keys": [
+    {"t": 0, "pose": {}},
+    {"t": 0.12, "hit": true, "pose": {"root": {"lift": 0.08, "fore": -0.2, "pitch": -0.5}, "tail": {"pitch": -0.5}, "wings": {"spread": 0.7}}},
+    {"t": 0.5, "pose": {"root": {"lift": 0, "fore": -0.4, "pitch": -1.6, "roll": 0.3}, "tail": {"pitch": -0.6, "yaw": 0.5}, "wings": {"spread": 0.9, "sweep": 0.4}}},
+    {"t": 0.88, "hit": true, "pose": {"root": {"lift": -0.5, "fore": -0.5, "pitch": -3, "roll": 0.1}, "tail": {"pitch": 0, "yaw": 0.6}, "wings": {"spread": -0.2, "sweep": 0.1}}},
+    {"t": 1, "pose": {"root": {"lift": -0.46}}},
+    {"t": 1.15, "pose": {"root": {"lift": -0.5, "pitch": -3.1, "roll": 0}, "tail": {"yaw": 0.8}, "wings": {"spread": 0}}}
+  ]
+}

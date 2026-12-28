@@ -1,0 +1,99 @@
+{
+ "kind": "pose",
+ "flow": true,
+ "crouch": -0.4,
+ "note": "Turns its head away, then whips the whole body round so the tail cracks across the target like a paddle, and swings back to face it.",
+ "samples": 40,
+ "keys": [
+  {
+   "t": 0,
+   "pose": {}
+  },
+  {
+   "t": 0.3,
+   "pose": {
+    "root": {
+     "yaw": -0.45,
+     "fore": -0.1,
+     "roll": -0.15
+    },
+    "head": {
+     "yaw": -0.3
+    },
+    "tail": {
+     "yaw": -1.0
+    },
+    "wings": {
+     "spread": 0.8
+    }
+   }
+  },
+  {
+   "t": 0.55,
+   "pose": {
+    "root": {
+     "yaw": 1.7,
+     "fore": 0.3,
+     "roll": 0.1
+    },
+    "head": {
+     "yaw": 0.5
+    },
+    "tail": {
+     "yaw": -1.2
+    },
+    "wings": {
+     "sweep": -0.6
+    }
+   }
+  },
+  {
+   "t": 0.68,
+   "pose": {
+    "root": {
+     "yaw": 2.3,
+     "fore": 0.35
+    },
+    "tail": {
+     "yaw": 1.4
+    }
+   },
+   "hit": true
+  },
+  {
+   "t": 0.85,
+   "pose": {
+    "root": {
+     "yaw": 2.45,
+     "roll": 0.1
+    },
+    "head": {
+     "yaw": 0
+    },
+    "tail": {
+     "yaw": 0.6
+    }
+   }
+  },
+  {
+   "t": 1.25,
+   "pose": {
+    "root": {
+     "yaw": 0.2,
+     "fore": 0.0,
+     "roll": -0.15
+    },
+    "tail": {
+     "yaw": -0.7
+    },
+    "wings": {
+     "sweep": 0
+    }
+   }
+  },
+  {
+   "t": 1.55,
+   "pose": {}
+  }
+ ]
+}

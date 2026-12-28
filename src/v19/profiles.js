@@ -105,7 +105,7 @@ export function profiles(G, graph, links) {
 
   // The walls: up, the cell on top; down, the one at the foot.
   const U = [], D = []
-  const pair = (k, l) => { if (room[k] === OUT || room[l] === OUT || (room[k] < 0 && room[l] < 0) || G.slide[k] || G.slide[l]) return; const d = y[k] - y[l]; if (d > WALL) { U.push(k); D.push(l) } else if (-d > WALL) { U.push(l); D.push(k) } }
+  const pair = (k, l) => { if (room[k] === OUT || room[l] === OUT || (room[k] < 0 && room[l] < 0)) return; const d = y[k] - y[l]; if (d > WALL) { U.push(k); D.push(l) } else if (-d > WALL) { U.push(l); D.push(k) } }
   for (let j = 0; j < h - 1; j++) for (let i = 0; i < w - 1; i++) { const k = j * w + i; pair(k, k + 1); pair(k, k + w) }
   const m = U.length, NX = new Float32Array(m), NZ = new Float32Array(m), T = new Float32Array(m)
   const sm = blur(y, w, h, 6)

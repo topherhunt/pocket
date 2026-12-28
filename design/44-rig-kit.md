@@ -132,6 +132,14 @@ An arm that forks past the wrist names the second branch in its `twin` (one join
 
 A warning that a bone has no vertices at the 500 tier is harmless.
 
+## Candidate clips
+
+`node tools/creatures/oh/oh.mjs` solves a second set of clips for each creature with OpenHeroes' solver, packed in `work/<id>/oh.glb` as `oh_*` clips. `models.html#<id>` shows them beside the current ones; the game never reads them, and the ship tool does not pack them. They wait for Topher's approval, clip by clip.
+
+`tools/creatures/oh/creatures/<id>.json` names each slot's library clip (`clips`, with `tweaks`) or gives it whole (`own`). Every creature must have `oh_idle oh_walk oh_attack oh_flinch oh_knockdown oh_death`; a trailing number marks an alternative (`oh_death2`). The library is `tools/creatures/oh/clips/`, the handles are listed at the head of `oh/solver/pose.ts`, and `build` prints the faults: feet as above, plus UNDER (body below ground), CUTS (a limb through the body; noisy, judge by eye), LIES (a dead body hovering), ENDS (a one-shot that does not end where it began) and STILL (an idle that barely moves).
+
+What this solver has over `anim/`: `flow` runs the motion through its keys instead of stopping at each, `hit` keys land as impacts, and `fit.limp` rests a fallen body on its own skin. Approved clips can ship as they are, being rotations and translations only.
+
 ## Rules for parallel rigging
 
 - Edit only `tools/creatures/rigs/<id>.json` for your own ids. Never edit the clip libraries, the kit, or another creature's file. Report a kit problem instead of working around it in code.

@@ -13,6 +13,7 @@ import { crack } from './v19-mend.mjs'
 await ready
 const { D, kind, past, look, hold, WL } = workerData, F = makeField(D), cut = makeBuilt(D, D.links), tight = (x, y, z) => cut !== null && cut.under(x, y, z) > 0, { held } = unheld({ kind, N: D.w, NZ: D.h, n: D.w * D.h, x0: D.x0, z0: D.z0, WL })
 const HELD = 2 // how far up and down from the height held in a cell (m) the mesh keeps every point it was made with
+const DENSE = 1700 // HEAVY.cap for a chunk: over a quarter of it, as the dense ones lie among sparse ones
 const EDGE = 3 // how far (m) past its own reach a crack keeps from the chunk's edge
 const cell = (x, z) => Math.round((z - D.z0) / RES) * D.w + Math.round((x - D.x0) / RES), key = (P, v) => `${P[v * 3]},${P[v * 3 + 1]},${P[v * 3 + 2]}`
 
@@ -36,7 +37,7 @@ const DO = {
     const kept = ({ pos }) => Uint8Array.from({ length: pos.length / 3 }, (_, v) => { const k = key(pos, v); return ends.has(k) || (!laid.has(k) && Math.abs(pos[v * 3 + 1] - hold[cell(pos[v * 3], pos[v * 3 + 2])]) < HELD) ? 1 : 0 }), stay = (m) => { const a = floors(m), b = kept(m); return a.map((v, i) => v | b[i]) }
     const whole = { pos: P, idx: Uint32Array.from(I) }, M = decimate(whole, FIRST, false, kept(whole), own)
     const [x, z] = [D.x0 + i * RES, D.z0 + j * RES], may = (p, wide) => Math.min(p[0] - x, x + N * RES - p[0], p[2] - z, z + N * RES - p[2]) > wide + EDGE
-    const { mesh: near, made } = crack(lighten(decimate(M, ROCK, false, stay(M)), 0, HEAVY.cap, HEAVY.errs, stay), bad, { held, tight, may, x0: D.x0 + RIM * RES, z0: D.z0 + RIM * RES, stay })
+    const { mesh: near, made } = crack(lighten(decimate(M, ROCK, false, stay(M)), 0, DENSE, HEAVY.errs, stay), bad, { held, tight, may, x0: D.x0 + RIM * RES, z0: D.z0 + RIM * RES, stay })
     return { M, near, made }
   },
   shelves: (j0, j1) => shelves(F, look, j0, j1),

@@ -1,0 +1,24 @@
+{
+  "note": "Alternating-tetrapod walk: legs 1 and 3 on one side step with 2 and 4 on the other, so four feet are always down, the two sets half a cycle apart.",
+  "duration": 0.8,
+  "samples": 32,
+  "stride": 0.4,
+  "stepHeight": 0.12,
+  "duty": 0.55,
+  "crouch": 0.04,
+  "toeOff": 0.2,
+  "phases": {
+    "leg1Left": 0,
+    "leg2Right": 0,
+    "leg3Left": 0,
+    "leg4Right": 0,
+    "leg1Right": 0.5,
+    "leg2Left": 0.5,
+    "leg3Right": 0.5,
+    "leg4Left": 0.5
+  },
+  "bodyBob": 0.008,
+  "bodySway": 0.006,
+  "tailLift": 0.05,
+  "headBob": 0.02
+}

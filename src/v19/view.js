@@ -152,7 +152,7 @@ const landOf = () => new THREE.ShaderMaterial({
         bool wall = a.y < max(a.x, a.z);
         vec2 p = wall ? (a.x > a.z ? vPos.zy : vPos.xy) : vPos.xz, s = vec2(p.x, vCanyon.y), sx = dFdx(s) / ${STRATA.toFixed(1)}, sy = dFdy(s) / ${STRATA.toFixed(1)};
         float canyon = uMaps > 0.5 && wall ? vCanyon.x * bare : 0.0;
-        if (bare > 0.0) stone = tile(p, ${BOULDER.toFixed(1)} * exp2(floor(vTile.z + 0.5)), ${LAYER.rock}.0);
+        if (bare > 0.0) stone = tile(p, ${BOULDER.toFixed(1)} * exp2(uMaps < -1.5 ? 1.0 : floor(vTile.z + 0.5)), ${LAYER.rock}.0);
         if (canyon > 0.0) {
           if (uCanyon.y > 0.5) stone = mix(stone, textureGrad(uStrata, s / ${STRATA.toFixed(1)}, sx, sy).rgb / uStrataMean, canyon);
           // Beds of uneven thickness (the warp's slope stays under 1, so they never fold), blurred across their edges and faded out where they would shimmer.
@@ -280,7 +280,7 @@ function lod(dt) {
   const p = camera.position
   for (const [t] of shown) { t.mesh.visible = false; if (t.fine) t.fine.visible = false }
   if (!change) {
-    const next = pick(p.x, p.y, p.z, 1, Infinity), on = new Set(settled.map(([t]) => t))
+    const next = [...pick(p.x, p.y, p.z, 1, Infinity), ...bed.pick(p)], on = new Set(settled.map(([t]) => t))
     if (settled.length && (next.length !== settled.length || next.some(([t]) => !on.has(t)))) change = { from: settled, to: next, part: 0 }
     else settled = next
   }
@@ -591,10 +591,22 @@ function pathLines(positions, color) {
   }
   return out
 }
+// Where the water's reflections are captured (scripts/v19-skyline.mjs): a green cube a metre over each probe, a small one for what stands near it and a large one for the land far off.
+let probes = null
+async function makeProbes() {
+  const url = `/world-v19/${q.get('skyline') ?? 'skyline'}-probes.bin`, r = await fetch(url)
+  if (!r.ok || r.headers.get('Content-Type') === 'text/html') throw new Error(`no ${url}. Bake it: node scripts/v19-skyline.mjs`)
+  const at = new Float32Array(await r.arrayBuffer()), box = new THREE.BoxGeometry(1, 1, 1), n = at.length / 4, seen = new THREE.InstancedMesh(box, new THREE.MeshBasicMaterial({ color: 0x18d848 }), n), hidden = new THREE.InstancedMesh(box, behind(0x18d848), n), m = new THREE.Matrix4()
+  for (let i = 0; i < n; i++) { const [x, y, z, far] = at.subarray(i * 4, i * 4 + 4), s = far ? 2 : 0.8; seen.setMatrixAt(i, m.makeScale(s, s, s).setPosition(x, y + 1, z)) }
+  hidden.instanceMatrix = seen.instanceMatrix; seen.frustumCulled = hidden.frustumCulled = false
+  probes.add(seen, hidden)
+}
 let pathsOn = false
 function showPaths() {
   pathsOn = !pathsOn; togglePaths.textContent = pathsOn ? 'Hide paths' : 'Show paths'
   for (const p of packs) { if (pathsOn) makePaths(p); if (p.paths) p.paths.visible = pathsOn }
+  if (!probes) { scene.add(probes = new THREE.Group()); makeProbes() }
+  probes.visible = pathsOn
 }
 function makePaths(L) {
   if (L.paths) return
@@ -659,7 +671,11 @@ function showTiles() {
 toggleTiles.addEventListener('click', showTiles)
 const sea = new THREE.Mesh(new THREE.PlaneGeometry(16000, 16000).rotateX(-Math.PI / 2), water.sea)
 scene.add(sea, inland)
-const bed = await makeBed({ url: '/world-v19/bed.bin', glsl: NOISE, tileMesh, material: (() => { const m = landOf(); m.defines = { FINE: '' }; m.uniforms.uMaps.value = -2; m.uniforms.uMap.value.set(0, 0, 1, 1); return m })() })
+{ // The dot at the middle of the view: painted, as a browser that darkens pages leaves a canvas alone.
+  const dot = document.querySelector('.qa-dot').getContext('2d')
+  dot.fillStyle = '#fff'; dot.arc(10, 10, 10, 0, 2 * Math.PI); dot.fill()
+}
+const bed = await makeBed({ url: `/world-v19/${q.get('bed') ?? 'bed'}.bin`, glsl: NOISE, material: (() => { const m = landOf(); m.uniforms.uMaps.value = -2; m.uniforms.uMap.value.set(0, 0, 1, 1); return m })() })
 scene.add(bed.group)
 
 /** A tile's ground in world metres, decoded on first use. */
@@ -730,7 +746,7 @@ if (q.get('tiles') === '1') showTiles()
 if (q.has('layer')) openLayer(q.get('layer'))
 
 // Flown among the tiles as they are drawn, each pack's as far as it is drawn, and down through the sea to its bed.
-const flight = makeFlight({ tiles: function* () { for (const [t] of settled) yield t; yield* bed.tiles }, mesh: faces, sea: false, owns: (t, x, z) => !all || t.pack.group === bed.group || [[0, 0], [OVER, 0], [-OVER, 0], [0, OVER], [0, -OVER]].some(([a, b]) => { const s = ownerAt(x + a, z + b); return s === 255 || s === t.pack.index.sectors[0] }) })
+const flight = makeFlight({ tiles: function* () { for (const [t] of settled) yield t; yield* bed.finest }, mesh: faces, sea: false, owns: (t, x, z) => !all || t.pack.group === bed.group || [[0, 0], [OVER, 0], [-OVER, 0], [0, OVER], [0, -OVER]].some(([a, b]) => { const s = ownerAt(x + a, z + b); return s === 255 || s === t.pack.index.sectors[0] }) })
 
 // Camera: position and target from the URL (cam), or standing on the ground (eye), else a view of the start from the sea.
 const st = pack.index.start, STEP = 1, TALL = 1.7

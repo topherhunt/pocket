@@ -1,0 +1,18 @@
+{
+  "kind": "pose",
+  "note": "Death: the blow throws the head up and the body writhes back on itself, then the neck crumples sideways and the head drops to the ground beside the body, the tail curling round past it.",
+  "flow": true,
+  "samples": 44,
+  "loops": false,
+  "floor": false,
+  "bodyPath": true,
+  "waves": 1,
+  "keys": [
+    {"t": 0, "pose": {"tail": {"wave": 0.07}}},
+    {"t": 0.2, "pose": {"root": {"fore": -0.08}, "head": {"pitch": -0.5, "yaw": 0.3}, "tail": {"wave": 0.12, "phase": 0.15, "yaw": 0.6}}},
+    {"t": 0.45, "pose": {"root": {"fore": -0.14, "yaw": -0.2}, "head": {"pitch": -0.25, "yaw": -0.4, "roll": -0.3}, "tail": {"wave": 0.14, "phase": 0.35, "yaw": -1.2}}},
+    {"t": 0.7, "hit": true, "pose": {"root": {"fore": -0.16, "yaw": 0.25, "roll": 0.3, "lift": 0.1}, "head": {"pitch": 0.8, "yaw": 0.5, "roll": 0.4}, "tail": {"wave": 0.12, "phase": 0.45, "yaw": -2}}},
+    {"t": 0.85, "pose": {"root": {"fore": -0.16, "yaw": 0.3, "roll": 0.35, "lift": 0.16}, "head": {"pitch": 1.05, "yaw": 0.6, "roll": 0.5}, "tail": {"wave": 0.11, "phase": 0.47, "yaw": -2.3}}},
+    {"t": 1.3, "pose": {"root": {"fore": -0.16, "yaw": 0.3, "roll": 0.35, "lift": 0.16}, "head": {"pitch": 1.05, "yaw": 0.6, "roll": 0.5}, "tail": {"wave": 0.11, "phase": 0.47, "yaw": -2.3}}}
+  ]
+}

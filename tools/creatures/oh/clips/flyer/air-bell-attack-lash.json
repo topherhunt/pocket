@@ -1,0 +1,132 @@
+{
+ "kind": "pose",
+ "flow": true,
+ "crouch": -0.05,
+ "note": "Rocks back with the tendrils gathered, then swings them under and up through the target like a flail, and bobs back.",
+ "samples": 44,
+ "limits": {
+  "fold": 2.6,
+  "hipLimit": 1.6
+ },
+ "keys": [
+  {
+   "t": 0,
+   "pose": {}
+  },
+  {
+   "t": 0.32,
+   "pose": {
+    "root": {
+     "lift": 0.1,
+     "fore": -0.12,
+     "pitch": 0.3
+    },
+    "tail": {
+     "pitch": 0.9,
+     "curl": 0.5
+    },
+    "wings": {
+     "spread": 1.0
+    },
+    "head": {
+     "pitch": 0.3
+    }
+   }
+  },
+  {
+   "t": 0.42,
+   "pose": {
+    "root": {
+     "lift": 0.12,
+     "fore": -0.14,
+     "pitch": 0.36
+    },
+    "tail": {
+     "pitch": 1.0,
+     "curl": 0.6
+    },
+    "wings": {
+     "spread": -0.4
+    }
+   }
+  },
+  {
+   "t": 0.58,
+   "pose": {
+    "root": {
+     "lift": 0.0,
+     "fore": 0.2,
+     "pitch": -0.55
+    },
+    "tail": {
+     "pitch": -1.5,
+     "curl": -0.7
+    },
+    "wings": {
+     "spread": 1.1
+    },
+    "head": {
+     "pitch": -0.3
+    }
+   },
+   "hit": true
+  },
+  {
+   "t": 0.74,
+   "pose": {
+    "root": {
+     "lift": 0.03,
+     "fore": 0.24,
+     "pitch": -0.65
+    },
+    "tail": {
+     "pitch": -1.8,
+     "curl": -0.9
+    },
+    "wings": {
+     "spread": -0.4
+    }
+   }
+  },
+  {
+   "t": 1.05,
+   "pose": {
+    "root": {
+     "lift": 0.02,
+     "fore": 0.05,
+     "pitch": 0.15
+    },
+    "tail": {
+     "pitch": 0.4,
+     "curl": 0.2
+    },
+    "wings": {
+     "spread": 0.8
+    },
+    "head": {
+     "pitch": 0.1
+    }
+   }
+  },
+  {
+   "t": 1.4,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": 0,
+     "pitch": 0
+    },
+    "tail": {
+     "pitch": 0,
+     "curl": 0
+    },
+    "wings": {
+     "spread": 0
+    },
+    "head": {
+     "pitch": 0
+    }
+   }
+  }
+ ]
+}

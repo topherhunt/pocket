@@ -1,0 +1,21 @@
+{
+ "note": "Breathing drift: the bell's frills squeeze and open, the body lifting on each squeeze, tentacles a beat behind.",
+ "duration": 3.2,
+ "samples": 36,
+ "airborne": true,
+ "stride": 0,
+ "duty": 1,
+ "stepHeight": 0,
+ "toeOff": 0,
+ "crouch": -0.12,
+ "bodyBob": 0.04,
+ "bobFreq": 2,
+ "spineRoll": 0.07,
+ "tailSway": 0.5,
+ "tailLift": 0.45,
+ "tailLag": 1.1,
+ "headBob": 0.1,
+ "wingSpread": 0.1,
+ "wingBeat": 0.45,
+ "wingFreq": 2
+}

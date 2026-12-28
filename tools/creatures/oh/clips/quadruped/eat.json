@@ -1,0 +1,23 @@
+{
+  "kind": "pose",
+  "note": "Grazing on the spot: the head sits low through a run of chews, lifts to tug a mouthful free, drops again and chews on. Starts and ends on the same graze hold.",
+  "samples": 44,
+  "duration": 3.6,
+  "limits": {
+    "fold": 2.6
+  },
+  "keys": [
+    {"t": 0, "pose": {"root": {"lift": -0.08, "pitch": 0.14}, "spine": {"pitch": 0.38}, "head": {"pitch": 1.7}, "tail": {"pitch": 0.14}}},
+    {"t": 0.3, "pose": {"root": {"lift": -0.08, "pitch": 0.14}, "spine": {"pitch": 0.38}, "head": {"pitch": 1.9100000000000001, "yaw": 0.05, "roll": 0.03}, "tail": {"pitch": 0.14}}},
+    {"t": 0.6, "pose": {"root": {"lift": -0.08, "pitch": 0.14}, "spine": {"pitch": 0.38}, "head": {"pitch": 1.5799999999999998, "yaw": -0.05, "roll": -0.03}, "tail": {"pitch": 0.16}}},
+    {"t": 0.9, "pose": {"root": {"lift": -0.08, "pitch": 0.14}, "spine": {"pitch": 0.38}, "head": {"pitch": 1.9100000000000001, "yaw": 0.05, "roll": 0.03}, "tail": {"pitch": 0.14}}},
+    {"t": 1.2, "pose": {"root": {"lift": -0.08, "pitch": 0.14}, "spine": {"pitch": 0.38}, "head": {"pitch": 1.5799999999999998, "yaw": -0.05, "roll": -0.03}, "tail": {"pitch": 0.16}}},
+    {"t": 1.5, "pose": {"root": {"lift": -0.07, "fore": -0.02, "pitch": 0.11}, "spine": {"pitch": 0.28}, "head": {"pitch": 0.85, "yaw": -0.02}, "tail": {"pitch": 0.24}}},
+    {"t": 1.95, "pose": {"root": {"lift": -0.08, "pitch": 0.14}, "spine": {"pitch": 0.38}, "head": {"pitch": 1.79}, "tail": {"pitch": 0.14}}},
+    {"t": 2.25, "pose": {"root": {"lift": -0.08, "pitch": 0.14}, "spine": {"pitch": 0.38}, "head": {"pitch": 1.9100000000000001, "yaw": 0.05, "roll": 0.03}, "tail": {"pitch": 0.14}}},
+    {"t": 2.55, "pose": {"root": {"lift": -0.08, "pitch": 0.14}, "spine": {"pitch": 0.38}, "head": {"pitch": 1.5799999999999998, "yaw": -0.05, "roll": -0.03}, "tail": {"pitch": 0.16}}},
+    {"t": 2.85, "pose": {"root": {"lift": -0.08, "pitch": 0.14}, "spine": {"pitch": 0.38}, "head": {"pitch": 1.9100000000000001, "yaw": 0.05, "roll": 0.03}, "tail": {"pitch": 0.14}}},
+    {"t": 3.15, "pose": {"root": {"lift": -0.08, "pitch": 0.14}, "spine": {"pitch": 0.38}, "head": {"pitch": 1.5799999999999998, "yaw": -0.05, "roll": -0.03}, "tail": {"pitch": 0.16}}},
+    {"t": 3.6, "pose": {"root": {"lift": -0.08, "pitch": 0.14}, "spine": {"pitch": 0.38}, "head": {"pitch": 1.7}, "tail": {"pitch": 0.14}}}
+  ]
+}

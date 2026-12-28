@@ -1,0 +1,23 @@
+{
+  "kind": "pose",
+  "note": "Low lunge: the basilisk sinks back over its sprawled legs with its neck drawn in and to one side, then surges forward along the ground, forefeet stepping out, into a snapping bite, worries the bite side to side and draws back.",
+  "flow": true,
+  "samples": 44,
+  "crouch": 0.03,
+  "limits": {
+    "fold": 2.6
+  },
+  "keys": [
+    {"t": 0, "pose": {}},
+    {"t": 0.26, "pose": {"root": {"lift": -0.14, "fore": -0.2, "pitch": -0.04, "yaw": 0.06}, "spine": {"yaw": 0.16}, "head": {"pitch": -0.3, "yaw": 0.28}, "tail": {"yaw": 0.4}, "legs": {"all": {"fore": 0, "lift": 0}}}},
+    {"t": 0.4, "pose": {"legs": {"frontLeft": {"fore": 0.3, "lift": 0.2}, "frontRight": {"fore": 0.02, "lift": 0}, "hindLeft": {"fore": 0, "lift": 0}, "hindRight": {"fore": 0.16, "lift": 0.16}}}},
+    {"t": 0.5, "hit": true, "pose": {"root": {"lift": -0.1, "fore": 0.46, "pitch": 0.03, "yaw": -0.04}, "spine": {"yaw": -0.1}, "head": {"pitch": 0.32, "yaw": -0.12}, "tail": {"yaw": -0.35}, "legs": {"frontLeft": {"fore": 0.5, "lift": 0}, "frontRight": {"fore": 0.3, "lift": 0.18}, "hindLeft": {"fore": 0.08, "lift": 0.06}, "hindRight": {"fore": 0.32, "lift": 0}}}},
+    {"t": 0.62, "pose": {"legs": {"frontLeft": {"fore": 0.5, "lift": 0}, "frontRight": {"fore": 0.48, "lift": 0}, "hindLeft": {"fore": 0.32, "lift": 0}, "hindRight": {"fore": 0.32, "lift": 0}}}},
+    {"t": 0.7, "pose": {"root": {"lift": -0.16, "fore": 0.45}, "head": {"pitch": 0.15, "yaw": 0.28, "roll": 0.22}, "spine": {"yaw": 0.08}, "tail": {"yaw": 0.2}}},
+    {"t": 0.86, "pose": {"head": {"pitch": 0.2, "yaw": -0.28, "roll": -0.22}, "spine": {"yaw": -0.08}, "tail": {"yaw": -0.2}, "legs": {"frontLeft": {"fore": 0.5, "lift": 0}, "frontRight": {"fore": 0.48, "lift": 0}, "hindLeft": {"fore": 0.32, "lift": 0}, "hindRight": {"fore": 0.32, "lift": 0}}}},
+    {"t": 1.06, "pose": {"root": {"lift": -0.1, "fore": 0.28}, "head": {"pitch": -0.1, "yaw": 0.06, "roll": 0}, "spine": {"yaw": 0}, "legs": {"frontRight": {"fore": 0.24, "lift": 0.14}, "frontLeft": {"fore": 0.5, "lift": 0}, "hindLeft": {"fore": 0.16, "lift": 0.12}, "hindRight": {"fore": 0.32, "lift": 0}}}},
+    {"t": 1.2, "pose": {"legs": {"frontRight": {"fore": 0, "lift": 0}, "hindLeft": {"fore": 0, "lift": 0}, "frontLeft": {"fore": 0.25, "lift": 0.14}, "hindRight": {"fore": 0.16, "lift": 0.12}}}},
+    {"t": 1.36, "pose": {"root": {"lift": -0.04, "fore": 0.02}, "tail": {"yaw": 0.08}, "legs": {"all": {"fore": 0, "lift": 0}}}},
+    {"t": 1.55, "pose": {}}
+  ]
+}

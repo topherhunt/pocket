@@ -1,0 +1,20 @@
+{
+ "note": "A sprint: fast deep tail beats, fins pinned back, the whole body shaking with the effort.",
+ "duration": 0.45,
+ "samples": 36,
+ "airborne": true,
+ "stride": 0,
+ "duty": 1,
+ "stepHeight": 0,
+ "toeOff": 0,
+ "crouch": -0.4,
+ "bodyBob": 0.05,
+ "bodySway": 0.035,
+ "tailSway": 1.35,
+ "tailLag": 0.7,
+ "headYaw": 0.2,
+ "headYawPhase": 3.1416,
+ "wingSweep": -0.9,
+ "wingBeat": 0.05,
+ "wingFreq": 2
+}

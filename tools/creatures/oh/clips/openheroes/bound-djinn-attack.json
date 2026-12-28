@@ -1,0 +1,19 @@
+{
+  "kind": "pose",
+  "flow": true,
+  "crouch": -0.06,
+  "note": "Scimitar sweep: the djinn coils with the blade drawn back over its shoulder, surges forward on its smoke and cuts down and across, then swings back.",
+  "samples": 48,
+  "limits": {
+    "hipLimit": 1.7,
+    "fold": 2.6
+  },
+  "keys": [
+    {"t": 0, "pose": {}},
+    {"t": 0.35, "pose": {"root": {"lift": 0.05, "fore": -0.14, "pitch": -0.12}, "spine": {"yaw": -0.55, "pitch": -0.1}, "head": {"yaw": 0.45}, "tail": {"pitch": -0.25, "yaw": 0.3}, "arms": {"right": {"raise": 1.3, "elbow": 0.5, "spread": 0.5}, "left": {"raise": 0.6, "elbow": 0.2, "spread": 0.1}}}},
+    {"t": 0.54, "hit": true, "pose": {"root": {"lift": -0.03, "fore": 0.5, "pitch": 0.28}, "spine": {"yaw": 0.55, "pitch": 0.18}, "head": {"yaw": -0.4, "pitch": -0.2}, "tail": {"pitch": 0.6, "yaw": -0.2}, "arms": {"right": {"raise": 1.1, "elbow": -0.4, "spread": -0.4, "wristPitch": -0.9}, "left": {"raise": -0.4, "elbow": 0.2, "spread": 0.3}}}},
+    {"t": 0.72, "pose": {"root": {"fore": 0.52}, "spine": {"yaw": 0.75, "pitch": 0.24}, "arms": {"right": {"raise": 0.6, "spread": -0.6, "wristPitch": -1}}}},
+    {"t": 1.05, "pose": {"root": {"lift": 0.03, "fore": 0.15, "pitch": 0}, "spine": {"yaw": 0.1, "pitch": 0}, "head": {"yaw": 0, "pitch": 0}, "tail": {"pitch": 0.1, "yaw": 0.15}, "arms": {"right": {"raise": 0.3, "elbow": 0.1, "spread": 0.1, "wristPitch": -0.1}, "left": {"raise": 0.1, "elbow": 0.1, "spread": 0}}}},
+    {"t": 1.4, "pose": {}}
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "kind": "pose",
+  "flow": true,
+  "crouch": -0.5,
+  "note": "Swooping bite: it beats up and back, then dives down onto the target with its fins swept, latches on with the mouth under it and shudders as it drains, then peels away.",
+  "samples": 60,
+  "keys": [
+    {"t": 0, "pose": {}},
+    {"t": 0.3, "pose": {"root": {"lift": 0.2, "fore": -0.35, "pitch": -0.35}, "head": {"pitch": -0.2}, "tail": {"pitch": 0.3}, "wings": {"spread": -0.7}}},
+    {"t": 0.42, "pose": {"wings": {"spread": 0.6}}},
+    {"t": 0.6, "hit": true, "pose": {"root": {"lift": -0.1, "fore": 0.75, "pitch": 0.5}, "head": {"pitch": 0.35}, "tail": {"pitch": -0.4}, "wings": {"spread": 0.4, "sweep": 0.35}}},
+    {"t": 0.7, "pose": {"root": {"roll": 0.18, "fore": 0.78}}},
+    {"t": 0.8, "pose": {"root": {"roll": -0.18}}},
+    {"t": 0.9, "pose": {"root": {"roll": 0.15, "lift": -0.08, "fore": 0.76}}},
+    {"t": 1, "pose": {"root": {"roll": 0, "lift": -0.05}, "wings": {"spread": 0.6, "sweep": 0.3}}},
+    {"t": 1.22, "pose": {"root": {"lift": 0.15, "fore": 0.25, "pitch": -0.25}, "head": {"pitch": -0.1}, "tail": {"pitch": 0.25}, "wings": {"spread": -0.7, "sweep": 0}}},
+    {"t": 1.6, "pose": {}}
+  ]
+}

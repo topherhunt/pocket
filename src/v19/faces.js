@@ -5,6 +5,9 @@ const OUTWARD = 0.85, INWARD = 1.2 // the most a face may come out, and draw in,
 const DRIFT = [0.5, 0.32] // the same, inward and outward, of its roughness about the planned contour, which leaves its courses room to break every slope
 /** The furthest a wall this tall (m) is pushed either way (m). */
 export const most = (T) => Math.min(3.4, 0.4 + 0.24 * T) + clamp(0.17 * (T - 12.5), 0, 5.6)
+const GUARD = [2.5, 1.5, 1] // the rock that keeps a body on a slide stands plumb this far up (m) from the slide, and this far down from a kerb or a slide's edge; past this far off (m) from the slide it may stand as it likes by as much again
+export const FAR = 8 // a slide further (m) than this from a wall's line is no matter to it
+const HANG = 0.5 // the most (m a metre) a wall over a slide hangs out above that, and one under a slide's edge draws in below it
 const NEAR = [3, 7] // how far (m) up from its foot, or down from its rim, a wall is quiet for what is there
 const TIGHT = 1.8 // a wall with less room (m) than this on one side moves over
 const ROUGH = 0.6 // the room (m) the roughening keeps past the planned contour, either way, however far the plan goes
@@ -80,4 +83,13 @@ export function push(p, n, y0, dy, x, z, rim, foot, out, inn, low, high, plan, k
     if (g > 0) bent[i] -= g * keep * PLANE.deep * clamp(0.5 + 0.4 * courses(x + 31, y, z, S + 423) + 0.3 * blocks(x, y, z, 4.2, S + 425), 0, 1)
   }
   for (let i = 0; i < n; i++) p[i] = was = i ? clamp(bent[i], was - INWARD * dy, was + OUTWARD * dy) : bent[i]
+}
+
+/** Holds the push push() left in p to what a slide or kerb beside the wall allows, foot metres from its foot's line and rim metres from its rim's: nothing within a body's reach leaves the line, and what is above or below that has its shape. */
+export function beside(p, n, y0, dy, rim, foot, slideFoot, slideRim) {
+  const [a, b] = [slideFoot, slideRim].map((d) => (d < FAR - 0.01 ? Math.max(0, d - GUARD[2]) : Infinity))
+  for (let i = 0; i < n; i++) {
+    const y = y0 - i * dy, up = Math.max(0, y - foot - GUARD[0]), down = Math.max(0, rim - y - GUARD[1])
+    p[i] = clamp(p[i], -Math.min(OUTWARD * up + a, HANG * down + b), Math.min(HANG * up + a, OUTWARD * down + b))
+  }
 }

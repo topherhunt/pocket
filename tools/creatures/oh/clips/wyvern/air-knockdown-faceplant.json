@@ -1,0 +1,268 @@
+{
+ "kind": "pose",
+ "flow": true,
+ "crouch": 0.025,
+ "note": "The legs are cut from under it: it lurches, drops to its knees and slams chest and chin down, lies dazed, pushes up on its arms and shakes it off.",
+ "samples": 60,
+ "limits": {
+  "fold": 2.6,
+  "hipLimit": 1.6
+ },
+ "loops": false,
+ "floor": false,
+ "fit": {
+  "limp": [
+   0.55,
+   0.72,
+   1.4,
+   1.95
+  ],
+  "returns": true
+ },
+ "keys": [
+  {
+   "t": 0,
+   "pose": {}
+  },
+  {
+   "t": 0.1,
+   "pose": {
+    "root": {
+     "fore": -0.1,
+     "pitch": -0.28
+    },
+    "spine": {
+     "pitch": -0.3
+    },
+    "head": {
+     "pitch": -0.5
+    },
+    "arms": {
+     "both": {
+      "raise": -0.2,
+      "elbow": 0.4,
+      "spread": 0.8
+     }
+    },
+    "wings": {
+     "spread": 1
+    },
+    "tail": {
+     "pitch": 0.3
+    }
+   },
+   "hit": true
+  },
+  {
+   "t": 0.38,
+   "pose": {
+    "root": {
+     "lift": -0.22,
+     "fore": 0.02,
+     "pitch": 0.3
+    },
+    "spine": {
+     "pitch": 0.2
+    },
+    "head": {
+     "pitch": 0.0
+    },
+    "arms": {
+     "both": {
+      "raise": 1.2,
+      "elbow": 0.6,
+      "spread": 0.4
+     }
+    }
+   }
+  },
+  {
+   "t": 0.62,
+   "pose": {
+    "root": {
+     "lift": -0.42,
+     "fore": 0.12,
+     "pitch": 1.3
+    },
+    "spine": {
+     "pitch": 0.1
+    },
+    "head": {
+     "pitch": -0.55
+    },
+    "arms": {
+     "both": {
+      "raise": 2.3,
+      "elbow": 0.5,
+      "spread": 0.6
+     }
+    },
+    "wings": {
+     "spread": 0.7,
+     "sweep": 0.3
+    },
+    "tail": {
+     "pitch": -0.3
+    },
+    "legs": {
+     "hindLeft": {
+      "fore": -0.2,
+      "lift": 0,
+      "lat": 0.04,
+      "pitch": 0
+     },
+     "hindRight": {
+      "fore": -0.3,
+      "lift": 0.02,
+      "lat": 0.04,
+      "pitch": 0
+     }
+    }
+   },
+   "hit": true
+  },
+  {
+   "t": 0.74,
+   "pose": {
+    "root": {
+     "pitch": 1.18,
+     "lift": -0.38
+    },
+    "wings": {
+     "spread": 0.3
+    }
+   }
+  },
+  {
+   "t": 0.9,
+   "pose": {
+    "root": {
+     "pitch": 1.32,
+     "lift": -0.43
+    },
+    "head": {
+     "pitch": -0.4,
+     "yaw": 0.35,
+     "roll": 0.3
+    },
+    "wings": {
+     "spread": 0.35,
+     "sweep": 0.6
+    }
+   }
+  },
+  {
+   "t": 1.4,
+   "pose": {
+    "head": {
+     "yaw": 0.4
+    }
+   }
+  },
+  {
+   "t": 1.72,
+   "pose": {
+    "root": {
+     "lift": -0.3,
+     "pitch": 0.8,
+     "fore": 0.05
+    },
+    "spine": {
+     "pitch": -0.2
+    },
+    "head": {
+     "pitch": -0.3,
+     "yaw": 0,
+     "roll": 0
+    },
+    "arms": {
+     "both": {
+      "raise": 1.5,
+      "elbow": 0.1,
+      "spread": 0.35
+     }
+    }
+   }
+  },
+  {
+   "t": 2.05,
+   "pose": {
+    "root": {
+     "lift": -0.18,
+     "pitch": 0.25,
+     "fore": -0.03
+    },
+    "spine": {
+     "pitch": 0.1
+    },
+    "head": {
+     "pitch": 0.2
+    },
+    "arms": {
+     "both": {
+      "raise": 0.4,
+      "elbow": 0.4,
+      "spread": 0.2
+     }
+    },
+    "legs": {
+     "hindLeft": {
+      "fore": 0,
+      "lift": 0,
+      "lat": 0,
+      "pitch": 0
+     },
+     "hindRight": {
+      "fore": 0,
+      "lift": 0,
+      "lat": 0,
+      "pitch": 0
+     }
+    }
+   }
+  },
+  {
+   "t": 2.25,
+   "pose": {
+    "root": {
+     "lift": -0.04,
+     "pitch": 0,
+     "fore": 0
+    },
+    "spine": {
+     "pitch": 0
+    },
+    "head": {
+     "yaw": 0.45,
+     "pitch": 0
+    },
+    "wings": {
+     "spread": 0.7
+    }
+   }
+  },
+  {
+   "t": 2.38,
+   "pose": {
+    "head": {
+     "yaw": -0.4
+    }
+   }
+  },
+  {
+   "t": 2.5,
+   "pose": {
+    "head": {
+     "yaw": 0.25
+    },
+    "wings": {
+     "spread": 0.1
+    }
+   }
+  },
+  {
+   "t": 2.75,
+   "pose": {}
+  }
+ ]
+}

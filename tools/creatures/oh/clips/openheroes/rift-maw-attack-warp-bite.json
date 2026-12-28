@@ -1,0 +1,23 @@
+{
+  "kind": "pose",
+  "flow": true,
+  "crouch": 0.05,
+  "limits": {
+    "fold": 2.6
+  },
+  "note": "Warping bite: it rears up on its hind leg with the jaws gaping, and they go on opening, the whole mouth swelling to twice its size as it springs; it slams shut still huge, worries what it holds, and snaps back to its own size with a shudder.",
+  "samples": 72,
+  "keys": [
+    {"t": 0, "pose": {}},
+    {"t": 0.24, "pose": {"root": {"lift": -0.1, "fore": -0.1, "pitch": 0.02}, "spine": {"pitch": 0.08}, "head": {"pitch": -0.1}, "tail": {"pitch": 0}, "swell": {"head": {"all": -0.08}, "tail": {"all": -0.08}}, "legs": {"all": {"fore": 0, "lift": 0, "pitch": 0}}}},
+    {"t": 0.56, "pose": {"root": {"lift": 0.06, "fore": -0.16, "pitch": -0.5}, "spine": {"pitch": -0.2}, "head": {"pitch": -0.5}, "tail": {"pitch": 0.2}, "swell": {"head": {"all": 0.95}, "tail": {"all": 0.95}}, "legs": {"frontLeft": {"fore": 0.08, "lift": 0.4, "pitch": 0.5}, "frontRight": {"fore": 0.04, "lift": 0.36, "pitch": 0.5}, "hind": {"fore": 0, "lift": 0, "pitch": 0}}}},
+    {"t": 0.72, "pose": {"root": {"lift": 0.16, "fore": 0.2, "pitch": -0.26}, "spine": {"pitch": 0}, "head": {"pitch": -0.5}, "tail": {"pitch": 0.2}, "swell": {"head": {"all": 1.15}, "tail": {"all": 1.15}}, "legs": {"frontLeft": {"fore": 0.24, "lift": 0.22, "pitch": 0.3}, "frontRight": {"fore": 0.2, "lift": 0.22, "pitch": 0.3}, "hind": {"fore": 0.2, "lift": 0.12, "pitch": 0.3}}}},
+    {"t": 0.84, "hit": true, "pose": {"root": {"lift": 0.03, "fore": 0.42, "pitch": -0.13}, "spine": {"pitch": 0}, "head": {"pitch": 0.42}, "tail": {"pitch": -0.62}, "swell": {"head": {"all": 1}, "tail": {"all": 1}}, "legs": {"all": {"fore": 0.42, "lift": 0, "pitch": 0}}}},
+    {"t": 0.98, "pose": {"spine": {"yaw": 0.2}, "root": {"lift": 0.02, "roll": 0.07, "pitch": -0.14}, "swell": {"head": {"all": 0.95}, "tail": {"all": 0.95}}, "legs": {"all": {"fore": 0.42, "lift": 0, "pitch": 0}}}},
+    {"t": 1.12, "pose": {"spine": {"yaw": -0.2}, "root": {"lift": 0.01, "roll": -0.07, "pitch": -0.14}, "swell": {"head": {"all": 0.88}, "tail": {"all": 0.88}}, "legs": {"all": {"fore": 0.42, "lift": 0, "pitch": 0}}}},
+    {"t": 1.28, "pose": {"root": {"lift": -0.12, "fore": 0.4, "roll": 0, "pitch": 0}, "spine": {"yaw": 0, "pitch": 0}, "head": {"pitch": 0.1}, "tail": {"pitch": -0.15}, "swell": {"head": {"all": -0.16}, "tail": {"all": -0.16}}, "legs": {"all": {"fore": 0.42, "lift": 0, "pitch": 0}}}},
+    {"t": 1.42, "pose": {"root": {"lift": 0.06, "fore": 0.2}, "swell": {"head": {"all": 0.1}, "tail": {"all": 0.1}}, "legs": {"all": {"fore": 0.2, "lift": 0.12, "pitch": 0.2}}}},
+    {"t": 1.58, "pose": {"root": {"lift": -0.06, "fore": 0}, "head": {"pitch": 0}, "tail": {"pitch": 0}, "swell": {"head": {"all": -0.03}, "tail": {"all": -0.03}}, "legs": {"all": {"fore": 0, "lift": 0, "pitch": 0}}}},
+    {"t": 1.8, "pose": {}}
+  ]
+}

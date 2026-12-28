@@ -1,0 +1,50 @@
+{
+ "clips": {
+  "oh_idle": "insect/insect-idle",
+  "oh_walk": "insect/insect-walk",
+  "oh_attack": "insect/insect-attack-pitcher-gulp",
+  "oh_flinch": "insect/insect-flinch-stem",
+  "oh_knockdown": "insect/insect-knockdown-wilt",
+  "oh_death": "insect/insect-death-wilt"
+ },
+ "tweaks": {
+  "oh_idle": {
+   "rippleSwing": 0.15,
+   "rippleLift": 0.25,
+   "rippleFreq": 2,
+   "spineYaw": 0.1,
+   "spineRoll": 0.07,
+   "bodyBob": 0.008
+  },
+  "oh_walk": {
+   "stride": 0.08,
+   "crouch": 0.06,
+   "rippleLift": 0.4,
+   "rippleSwing": 0.3,
+   "spineRoll": 0.1,
+   "duration": 1,
+   "headPitch": 0
+  },
+  "oh_attack": {
+   "scale": {
+    "spine": 0.5,
+    "root": 0.3,
+    "head": 0.6,
+    "legs": 0.3
+   }
+  },
+  "oh_flinch": {
+   "scale": {
+    "spine": 0.6,
+    "head": 0.6,
+    "root": 0.4
+   }
+  },
+  "oh_death": {
+   "scale": {
+    "spine": 0.9
+   }
+  }
+ },
+ "own": {}
+}

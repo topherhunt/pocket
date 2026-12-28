@@ -179,11 +179,20 @@ function meshStats(root) {
   return `${Math.round(tris).toLocaleString()} triangles · texture ${[...maps].join(', ') || 'none'}`
 }
 
-function glbBody(gltf, clipName) {
+/** `hold` null loops the clip; a number plays it once, holds its last pose that many seconds and plays it again. */
+function glbBody(gltf, clipName, hold = null) {
   const root = gltf.animations.length ? cloneSkinned(gltf.scene) : gltf.scene.clone()
   const mixer = clipName ? new THREE.AnimationMixer(root) : null
-  if (mixer) mixer.clipAction(gltf.animations.find((c) => c.name === clipName)).play()
-  return { root, tick: (t, dt) => mixer?.update(dt), frame: gltf.frame, stats: gltf.stats, dispose: () => mixer?.stopAllAction() }
+  const clip = mixer && gltf.animations.find((c) => c.name === clipName)
+  const action = mixer?.clipAction(clip).play()
+  if (hold !== null) { action.setLoop(THREE.LoopOnce); action.clampWhenFinished = true }
+  let at = 0
+  const tick = (t, dt) => {
+    at += dt
+    if (hold !== null && at > clip.duration + hold) { at = 0; action.reset() }
+    mixer?.update(dt)
+  }
+  return { root, tick, frame: gltf.frame, stats: gltf.stats, dispose: () => mixer?.stopAllAction() }
 }
 
 /** How a body in `box` is framed, the height of its `floor`, and how far from its middle the sheet under a tree reaches. */
@@ -242,6 +251,40 @@ async function makeBody(a, clip) {
   if (a.view.code === 'egg') return eggBody(clip)
   if (a.view.vat) return vatBody(await rosterKit(), a.view.vat, clip)
   return glbBody(await loadGlb(a.view.glb), clip)
+}
+
+// Candidate clips (tools/creatures/oh), each shown beside the clip it would replace: a row of the grid is the current one, then its candidates.
+const BESIDE = { idle: ['idle'], walk: ['walk'], run: ['run'], fly: ['fly'], attack: ['attack'], hit: ['flinch', 'knockdown'], faint: ['death'], sleep: ['sleep'], graze: ['eat'] }
+const OH_LOOPS = ['idle', 'walk', 'run', 'fly', 'sleep', 'eat']
+const ohKind = (clip) => /^oh_([a-z]+)\d*$/.exec(clip)[1]
+const ohBody = async (a, clip) => {
+  const gltf = await loadGlb(a.oh)
+  const body = glbBody(gltf, clip, OH_LOOPS.includes(ohKind(clip)) ? null : ohKind(clip) === 'death' ? 1.5 : 0.8)
+  return { ...body, frame: travelFrame(gltf, clip) }
+}
+
+/** The frame of a clip whose root bone travels: the resting body's box, stretched over the ground and up as far as the root goes. */
+function travelFrame(gltf, clipName) {
+  const box = new THREE.Box3().setFromObject(gltf.scene), floor = box.min.y, rest = box.clone()
+  for (const { name, values } of gltf.animations.find((c) => c.name === clipName).tracks.filter((t) => t.name.endsWith('.position'))) {
+    const from = gltf.scene.getObjectByName(name.slice(0, -'.position'.length)).position
+    for (let i = 0; i < values.length; i += 3) box.union(rest.clone().translate(new THREE.Vector3(values[i] - from.x, Math.max(0, values[i + 1] - from.y), values[i + 2] - from.z)))
+  }
+  return frameOf(box, floor)
+}
+
+/** A creature's current clips and candidates in rows, `starts` a new row; a candidate with no current clip starts its own. */
+async function ohRows(a, clips) {
+  const left = (await loadGlb(a.oh)).animations.map((c) => c.name)
+  const rows = Object.entries(BESIDE).map(([was, kinds]) => {
+    const mine = left.filter((c) => kinds.includes(ohKind(c))).sort((x, y) => kinds.indexOf(ohKind(x)) - kinds.indexOf(ohKind(y)) || x.localeCompare(y))
+    return [...clips.filter((c) => c === was), ...mine]
+  })
+  const rest = clips.filter((c) => !(c in BESIDE))
+  const placed = rows.flat()
+  const stray = left.filter((c) => !placed.includes(c))
+  if (stray.length) throw new Error(`${a.id}: no row for ${stray.join(', ')}`)
+  return [...rows, ...rest.map((c) => [c])].flatMap((row) => row.map((clip, i) => ({ clip, starts: i === 0 })))
 }
 
 /** The marionette of a creature or person: `{ clips, make( clip ) }`, photographed once a visit. */
@@ -536,8 +579,9 @@ async function openDetail(id, keepScroll = false) {
     lods.append(b)
   }
 
-  const show = (body, label, clip) => {
-    const cell = h('div')
+  const show = (body, label, clip, starts = false) => {
+    const cell = h('div', clip ? `qa-cell-${clip}` : '')
+    if (starts) cell.style.gridColumnStart = '1'
     const view = h('div', 'view qa-clip')
     view.append(commentButton({ asset: id, ...(clip && { clip }) }, clip ? `${a.name}: ${clip}` : a.name))
     cell.append(h('div', 'label', label), view)
@@ -549,11 +593,12 @@ async function openDetail(id, keepScroll = false) {
     const clips = puppet ? puppet.clips : await clipsOf(a)
     if (token !== openToken) return
     box.classList.toggle('one', clips.length === 0)
-    for (const clip of clips.length ? clips : [null]) {
-      const body = puppet ? puppet.make(clip) : mode === 'card' ? await cardOf(a, clip) : await makeBody(a, clip)
+    const rows = mode === 'lod0' && a.oh ? await ohRows(a, clips) : (clips.length ? clips : [null]).map((clip) => ({ clip }))
+    for (const { clip, starts } of rows) {
+      const body = puppet ? puppet.make(clip) : clip?.startsWith('oh_') ? await ohBody(a, clip) : mode === 'card' ? await cardOf(a, clip) : await makeBody(a, clip)
       if (token !== openToken) { body.dispose(); return }
       stats.textContent = mode !== 'lod0' ? body.stats : `LOD0: ${body.stats}${a.bytes ? ` · ${Math.round(a.bytes / 1024)} KB on disk` : ''}`
-      show(body, clip ?? (mode === 'card' ? MODES.card : 'static mesh'), clip)
+      show(body, clip ?? (mode === 'card' ? MODES.card : 'static mesh'), clip, starts)
     }
   } else {
     const mesh = mode.startsWith('lod'), body = mesh ? await natureBody(a.view.nature, Number(mode[3])) : mode === 'card' ? await cardOf(a) : glbBody(await loadGlb(a.dense), null)

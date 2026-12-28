@@ -1,0 +1,21 @@
+{
+  "kind": "pose",
+  "note": "Frost wingbeat: the frostbird rears back and throws its wings open, high and swept back, then beats them forward twice, hard, the second beat the harder, leaning into each one over planted feet, and folds them again.",
+  "flow": true,
+  "samples": 56,
+  "crouch": 0.02,
+  "limits": {
+    "fold": 2.6
+  },
+  "keys": [
+    {"t": 0, "pose": {}},
+    {"t": 0.15, "pose": {"root": {"lift": -0.03, "pitch": 0.05}, "head": {"pitch": 0.1}, "wings": {"open": 0.9, "spread": 0.4, "sweep": 0.2}}},
+    {"t": 0.38, "pose": {"root": {"lift": 0.0, "fore": -0.05, "pitch": -0.3}, "spine": {"pitch": -0.15}, "head": {"pitch": -0.3}, "tail": {"pitch": 0.15}, "wings": {"open": 1, "spread": 1.25, "sweep": 0.7}}},
+    {"t": 0.52, "hit": true, "pose": {"root": {"lift": -0.03, "fore": 0.05, "pitch": 0.15}, "spine": {"pitch": 0.1}, "head": {"pitch": 0.3}, "tail": {"pitch": -0.1}, "wings": {"spread": -0.35, "sweep": -0.85}}},
+    {"t": 0.66, "pose": {"root": {"fore": 0.0, "pitch": -0.15}, "spine": {"pitch": -0.08}, "head": {"pitch": -0.1}, "wings": {"spread": 1.0, "sweep": 0.5}}},
+    {"t": 0.8, "hit": true, "pose": {"root": {"lift": -0.04, "fore": 0.08, "pitch": 0.22}, "spine": {"pitch": 0.14}, "head": {"pitch": 0.38}, "tail": {"pitch": -0.15}, "wings": {"spread": -0.45, "sweep": -1.0}}},
+    {"t": 1.0, "pose": {"root": {"lift": -0.03, "fore": 0.06, "pitch": 0.12}, "head": {"pitch": 0.25}, "wings": {"spread": -0.1, "sweep": -0.5}}},
+    {"t": 1.25, "pose": {"root": {"lift": -0.01, "fore": 0.0, "pitch": 0.0}, "spine": {"pitch": 0}, "head": {"pitch": 0}, "tail": {"pitch": 0}, "wings": {"open": 0.35, "spread": 0.1, "sweep": 0}}},
+    {"t": 1.5, "pose": {}}
+  ]
+}

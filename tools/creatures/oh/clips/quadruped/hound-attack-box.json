@@ -1,0 +1,338 @@
+{
+ "kind": "pose",
+ "note": "Hare boxing: springs up onto its hind legs, rains three fast forepaw blows, then a double-fisted one, and drops back.",
+ "samples": 60,
+ "flow": true,
+ "loops": false,
+ "crouch": 0.03,
+ "limits": {
+  "fold": 2.6,
+  "hipLimit": 1.6
+ },
+ "hitAt": [
+  0.55,
+  0.69,
+  0.83,
+  1.05
+ ],
+ "keys": [
+  {
+   "t": 0,
+   "pose": {}
+  },
+  {
+   "t": 0.16,
+   "pose": {
+    "root": {
+     "lift": -0.14,
+     "fore": -0.04,
+     "pitch": 0.05,
+     "lat": 0,
+     "roll": 0,
+     "yaw": 0
+    },
+    "head": {
+     "pitch": 0.1
+    },
+    "legs": {
+     "frontLeft": {
+      "fore": 0,
+      "lift": 0,
+      "pitch": 0,
+      "lat": 0
+     },
+     "frontRight": {
+      "fore": 0,
+      "lift": 0,
+      "pitch": 0,
+      "lat": 0
+     },
+     "hindLeft": {
+      "fore": 0,
+      "lift": 0,
+      "pitch": 0,
+      "lat": 0
+     },
+     "hindRight": {
+      "fore": 0,
+      "lift": 0,
+      "pitch": 0,
+      "lat": 0
+     }
+    }
+   }
+  },
+  {
+   "t": 0.4,
+   "pose": {
+    "root": {
+     "lift": 0.12,
+     "fore": -0.06,
+     "pitch": -0.85,
+     "lat": 0,
+     "roll": 0,
+     "yaw": 0
+    },
+    "spine": {
+     "pitch": -0.15
+    },
+    "head": {
+     "pitch": 0.55,
+     "yaw": 0
+    },
+    "tail": {
+     "pitch": 1.3
+    },
+    "legs": {
+     "frontLeft": {
+      "fore": 0.05,
+      "lift": 0.75,
+      "pitch": 0.3,
+      "lat": 0
+     },
+     "frontRight": {
+      "fore": 0.05,
+      "lift": 0.75,
+      "pitch": 0.3,
+      "lat": 0
+     },
+     "hindLeft": {
+      "fore": 0,
+      "lift": 0,
+      "pitch": 0,
+      "lat": 0
+     },
+     "hindRight": {
+      "fore": 0,
+      "lift": 0,
+      "pitch": 0,
+      "lat": 0
+     }
+    }
+   }
+  },
+  {
+   "t": 0.48,
+   "pose": {
+    "legs": {
+     "frontRight": {
+      "fore": 0,
+      "lift": 0.85,
+      "pitch": 0.5,
+      "lat": 0
+     },
+     "frontLeft": {
+      "fore": 0.05,
+      "lift": 0.8,
+      "pitch": 0.3,
+      "lat": 0
+     }
+    }
+   }
+  },
+  {
+   "t": 0.55,
+   "hit": true,
+   "pose": {
+    "root": {
+     "lift": 0.1,
+     "fore": 0.02,
+     "pitch": -0.7,
+     "lat": 0,
+     "roll": 0,
+     "yaw": 0
+    },
+    "head": {
+     "yaw": -0.15
+    },
+    "legs": {
+     "frontLeft": {
+      "fore": 0.6,
+      "lift": 0.7,
+      "pitch": -0.3,
+      "lat": 0
+     },
+     "frontRight": {
+      "fore": -0.05,
+      "lift": 0.9,
+      "pitch": 0.6,
+      "lat": 0
+     }
+    }
+   }
+  },
+  {
+   "t": 0.69,
+   "hit": true,
+   "pose": {
+    "root": {
+     "lift": 0.12,
+     "fore": 0.04,
+     "pitch": -0.72,
+     "lat": 0,
+     "roll": 0,
+     "yaw": 0
+    },
+    "head": {
+     "yaw": 0.15
+    },
+    "legs": {
+     "frontLeft": {
+      "fore": -0.05,
+      "lift": 0.9,
+      "pitch": 0.6,
+      "lat": 0
+     },
+     "frontRight": {
+      "fore": 0.6,
+      "lift": 0.7,
+      "pitch": -0.3,
+      "lat": 0
+     }
+    }
+   }
+  },
+  {
+   "t": 0.83,
+   "hit": true,
+   "pose": {
+    "root": {
+     "lift": 0.1,
+     "fore": 0.05,
+     "pitch": -0.7,
+     "lat": 0,
+     "roll": 0,
+     "yaw": 0
+    },
+    "head": {
+     "yaw": -0.1
+    },
+    "legs": {
+     "frontLeft": {
+      "fore": 0.6,
+      "lift": 0.7,
+      "pitch": -0.3,
+      "lat": 0
+     },
+     "frontRight": {
+      "fore": -0.05,
+      "lift": 0.9,
+      "pitch": 0.6,
+      "lat": 0
+     }
+    }
+   }
+  },
+  {
+   "t": 0.95,
+   "pose": {
+    "root": {
+     "lift": 0.14,
+     "fore": -0.06,
+     "pitch": -1,
+     "lat": 0,
+     "roll": 0,
+     "yaw": 0
+    },
+    "head": {
+     "pitch": 0.65,
+     "yaw": 0
+    },
+    "legs": {
+     "frontLeft": {
+      "fore": -0.1,
+      "lift": 1.1,
+      "pitch": 0.8,
+      "lat": 0
+     },
+     "frontRight": {
+      "fore": -0.1,
+      "lift": 1.1,
+      "pitch": 0.8,
+      "lat": 0
+     }
+    }
+   }
+  },
+  {
+   "t": 1.06,
+   "hit": true,
+   "pose": {
+    "root": {
+     "lift": 0.04,
+     "fore": 0.1,
+     "pitch": -0.45,
+     "lat": 0,
+     "roll": 0,
+     "yaw": 0
+    },
+    "head": {
+     "pitch": 0.3
+    },
+    "legs": {
+     "frontLeft": {
+      "fore": 0.6,
+      "lift": 0.45,
+      "pitch": -0.4,
+      "lat": 0
+     },
+     "frontRight": {
+      "fore": 0.6,
+      "lift": 0.45,
+      "pitch": -0.4,
+      "lat": 0
+     }
+    }
+   }
+  },
+  {
+   "t": 1.28,
+   "pose": {
+    "root": {
+     "lift": -0.1,
+     "fore": 0.02,
+     "pitch": 0.05,
+     "lat": 0,
+     "roll": 0,
+     "yaw": 0
+    },
+    "head": {
+     "pitch": 0.1
+    },
+    "tail": {
+     "pitch": 0
+    },
+    "legs": {
+     "frontLeft": {
+      "fore": 0,
+      "lift": 0,
+      "pitch": 0,
+      "lat": 0
+     },
+     "frontRight": {
+      "fore": 0,
+      "lift": 0,
+      "pitch": 0,
+      "lat": 0
+     },
+     "hindLeft": {
+      "fore": 0,
+      "lift": 0,
+      "pitch": 0,
+      "lat": 0
+     },
+     "hindRight": {
+      "fore": 0,
+      "lift": 0,
+      "pitch": 0,
+      "lat": 0
+     }
+    }
+   }
+  },
+  {
+   "t": 1.5,
+   "pose": {}
+  }
+ ]
+}

@@ -1,0 +1,273 @@
+{
+ "kind": "pose",
+ "note": "Heaves head and chest high, hangs, then drops the whole front end so the tusks stab down, grinds them in and tears them free.",
+ "flow": true,
+ "crouch": 0.03,
+ "limits": {
+  "fold": 2.6
+ },
+ "samples": 48,
+ "hitAt": [
+  0.92
+ ],
+ "keys": [
+  {
+   "t": 0,
+   "pose": {}
+  },
+  {
+   "t": 0.18,
+   "pose": {
+    "root": {
+     "lift": -0.08,
+     "fore": -0.04,
+     "pitch": 0.06,
+     "roll": 0,
+     "yaw": 0,
+     "lat": 0
+    },
+    "head": {
+     "pitch": 0.3,
+     "yaw": 0,
+     "roll": 0
+    }
+   }
+  },
+  {
+   "t": 0.6,
+   "pose": {
+    "root": {
+     "lift": 0.06,
+     "fore": -0.12,
+     "pitch": -0.3,
+     "roll": 0,
+     "yaw": 0,
+     "lat": 0
+    },
+    "spine": {
+     "pitch": -0.2,
+     "yaw": 0,
+     "roll": 0
+    },
+    "head": {
+     "pitch": -0.75,
+     "yaw": 0,
+     "roll": 0
+    },
+    "legs": {
+     "frontLeft": {
+      "fore": 0,
+      "lat": 0.02,
+      "lift": 0.12,
+      "pitch": 0.4
+     },
+     "frontRight": {
+      "fore": 0,
+      "lat": -0.02,
+      "lift": 0.12,
+      "pitch": 0.4
+     },
+     "hindLeft": {
+      "fore": 0,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     },
+     "hindRight": {
+      "fore": 0,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     }
+    }
+   }
+  },
+  {
+   "t": 0.76,
+   "pose": {
+    "root": {
+     "lift": 0.07,
+     "fore": -0.12,
+     "pitch": -0.32,
+     "roll": 0,
+     "yaw": 0,
+     "lat": 0
+    },
+    "head": {
+     "pitch": -0.8,
+     "yaw": 0,
+     "roll": 0
+    }
+   }
+  },
+  {
+   "t": 0.92,
+   "pose": {
+    "root": {
+     "lift": -0.19,
+     "fore": 0.14,
+     "pitch": 0.2,
+     "roll": 0,
+     "yaw": 0,
+     "lat": 0
+    },
+    "spine": {
+     "pitch": 0.2,
+     "yaw": 0,
+     "roll": 0
+    },
+    "head": {
+     "pitch": 0.75,
+     "yaw": 0,
+     "roll": 0
+    },
+    "legs": {
+     "frontLeft": {
+      "fore": 0.05,
+      "lat": 0.04,
+      "lift": 0,
+      "pitch": 0
+     },
+     "frontRight": {
+      "fore": 0.05,
+      "lat": -0.04,
+      "lift": 0,
+      "pitch": 0
+     }
+    }
+   },
+   "hit": true
+  },
+  {
+   "t": 1.02,
+   "pose": {
+    "root": {
+     "lift": -0.14,
+     "fore": 0.13,
+     "pitch": 0.14,
+     "roll": 0,
+     "yaw": 0,
+     "lat": 0
+    },
+    "head": {
+     "pitch": 0.6,
+     "yaw": 0.12,
+     "roll": 0.15
+    }
+   }
+  },
+  {
+   "t": 1.14,
+   "pose": {
+    "root": {
+     "lift": -0.19,
+     "fore": 0.15,
+     "pitch": 0.18,
+     "roll": 0,
+     "yaw": 0,
+     "lat": 0
+    },
+    "head": {
+     "pitch": 0.75,
+     "yaw": -0.14,
+     "roll": -0.15
+    }
+   }
+  },
+  {
+   "t": 1.34,
+   "pose": {
+    "root": {
+     "lift": -0.05,
+     "fore": 0.03,
+     "pitch": -0.08,
+     "roll": 0,
+     "yaw": 0,
+     "lat": 0
+    },
+    "spine": {
+     "pitch": -0.08,
+     "yaw": 0,
+     "roll": 0
+    },
+    "head": {
+     "pitch": -0.35,
+     "yaw": 0,
+     "roll": 0
+    }
+   }
+  },
+  {
+   "t": 1.6,
+   "pose": {
+    "root": {
+     "lift": -0.04,
+     "fore": 0,
+     "pitch": 0.02,
+     "roll": 0,
+     "yaw": 0,
+     "lat": 0
+    },
+    "spine": {
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "head": {
+     "pitch": 0.08,
+     "yaw": 0,
+     "roll": 0
+    }
+   }
+  },
+  {
+   "t": 1.8,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": 0,
+     "pitch": 0,
+     "roll": 0,
+     "yaw": 0,
+     "lat": 0
+    },
+    "spine": {
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "head": {
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "legs": {
+     "frontLeft": {
+      "fore": 0,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     },
+     "frontRight": {
+      "fore": 0,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     },
+     "hindLeft": {
+      "fore": 0,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     },
+     "hindRight": {
+      "fore": 0,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     }
+    }
+   }
+  }
+ ]
+}

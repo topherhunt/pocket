@@ -1,0 +1,19 @@
+{
+  "kind": "pose",
+  "note": "Battle hurt: the knees buckle and she cowers, head down and wings drawn in, as two quick steps carry her back from the blow; then two steps return her to her spot. Every foot moves only while lifted.",
+  "samples": 30,
+  "crouch": 0.012,
+  "limits": {
+    "fold": 2.8
+  },
+  "keys": [
+    {"t": 0, "pose": {}},
+    {"t": 0.1, "pose": {"root": {"lift": -0.08, "fore": -0.25, "pitch": 0.15}, "spine": {"pitch": 0.25, "yaw": 0.1}, "head": {"pitch": 0.4, "yaw": 0.2}, "tail": {"pitch": -0.15}, "wings": {"spread": -0.35, "sweep": 0.5}, "legs": {"hindRight": {"fore": -0.45, "lift": 0.12}}}},
+    {"t": 0.2, "pose": {"root": {"lift": -0.12, "fore": -0.5, "pitch": 0.2}, "spine": {"pitch": 0.25, "yaw": 0.1}, "head": {"pitch": 0.4, "yaw": 0.2}, "tail": {"pitch": -0.15}, "wings": {"spread": -0.35, "sweep": 0.5}, "legs": {"hindRight": {"fore": -0.9}, "hindLeft": {"fore": -0.45, "lift": 0.12}}}},
+    {"t": 0.3, "pose": {"root": {"lift": -0.12, "fore": -0.8, "pitch": 0.2}, "spine": {"pitch": 0.25, "yaw": 0.1}, "head": {"pitch": 0.4, "yaw": 0.2}, "tail": {"pitch": -0.15}, "wings": {"spread": -0.35, "sweep": 0.5}, "legs": {"all": {"fore": -0.9}}}},
+    {"t": 0.55, "pose": {"root": {"lift": -0.1, "fore": -0.8, "pitch": 0.15}, "spine": {"pitch": 0.2, "yaw": 0.08000000000000002}, "head": {"pitch": 0.32000000000000006, "yaw": 0.16000000000000003}, "tail": {"pitch": -0.12}, "wings": {"spread": -0.27999999999999997, "sweep": 0.4}, "legs": {"all": {"fore": -0.9}}}},
+    {"t": 0.68, "pose": {"root": {"lift": -0.06, "fore": -0.55, "pitch": 0.1}, "spine": {"pitch": 0.125, "yaw": 0.05}, "head": {"pitch": 0.2, "yaw": 0.1}, "tail": {"pitch": -0.075}, "wings": {"spread": -0.175, "sweep": 0.25}, "legs": {"hindLeft": {"fore": -0.9}, "hindRight": {"fore": -0.45, "lift": 0.1}}}},
+    {"t": 0.78, "pose": {"root": {"lift": -0.03, "fore": -0.25, "pitch": 0.05}, "spine": {"pitch": 0.0625, "yaw": 0.025}, "head": {"pitch": 0.1, "yaw": 0.05}, "tail": {"pitch": -0.0375}, "wings": {"spread": -0.0875, "sweep": 0.125}, "legs": {"hindLeft": {"fore": -0.45, "lift": 0.1}}}},
+    {"t": 0.9, "pose": {}}
+  ]
+}

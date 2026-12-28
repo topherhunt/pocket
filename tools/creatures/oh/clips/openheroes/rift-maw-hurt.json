@@ -1,0 +1,16 @@
+{
+  "kind": "pose",
+  "flow": true,
+  "note": "Flinch: the blow snaps its jaws shut and drives it back on its hind leg, and it shakes the maw as it settles.",
+  "samples": 36,
+  "limits": {
+    "fold": 2.6
+  },
+  "keys": [
+    {"t": 0, "pose": {}},
+    {"t": 0.1, "hit": true, "pose": {"root": {"lift": -0.1, "fore": -0.1, "pitch": -0.05, "roll": 0.07}, "spine": {"yaw": 0.15, "pitch": -0.08}, "head": {"pitch": 0.2, "yaw": 0.15}, "tail": {"pitch": -0.35}}},
+    {"t": 0.3, "pose": {"root": {"lift": -0.1, "fore": -0.11, "roll": 0.04}, "head": {"pitch": -0.15, "yaw": -0.1}, "tail": {"pitch": 0.05}, "spine": {"yaw": -0.06}}},
+    {"t": 0.5, "pose": {"root": {"lift": -0.03, "fore": -0.08, "pitch": -0.04, "roll": 0}, "spine": {"yaw": 0.04, "pitch": 0}, "head": {"yaw": 0.05}, "tail": {"pitch": -0.05}}},
+    {"t": 0.8, "pose": {}}
+  ]
+}

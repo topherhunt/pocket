@@ -1,0 +1,137 @@
+{
+ "kind": "pose",
+ "loops": false,
+ "note": "A sting: the head and neck whip back over a short shove, the tail lashes along the ground, and it shivers back to rest.",
+ "flow": true,
+ "bodyPath": true,
+ "waves": 1,
+ "samples": 16,
+ "keys": [
+  {
+   "t": 0,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": 0,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "head": {
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "tail": {
+     "wave": 0.07,
+     "phase": 0,
+     "yaw": 0,
+     "curl": 0,
+     "pitch": 0
+    }
+   }
+  },
+  {
+   "t": 0.1,
+   "hit": true,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": -0.14,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0.3,
+     "roll": 0
+    },
+    "head": {
+     "pitch": -0.9,
+     "yaw": -0.6,
+     "roll": 0.25
+    },
+    "tail": {
+     "wave": 0.14,
+     "phase": 0.12,
+     "yaw": 0.55,
+     "curl": 0,
+     "pitch": 0
+    }
+   }
+  },
+  {
+   "t": 0.24,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": -0.14,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0.2,
+     "roll": 0
+    },
+    "head": {
+     "pitch": -0.55,
+     "yaw": 0.45,
+     "roll": 0
+    },
+    "tail": {
+     "wave": 0.13,
+     "phase": 0.18,
+     "yaw": -0.4,
+     "curl": 0,
+     "pitch": 0
+    }
+   }
+  },
+  {
+   "t": 0.4,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": -0.06,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "head": {
+     "pitch": -0.1,
+     "yaw": -0.2,
+     "roll": 0
+    },
+    "tail": {
+     "wave": 0.09,
+     "phase": 0.08,
+     "yaw": 0.15,
+     "curl": 0,
+     "pitch": 0
+    }
+   }
+  },
+  {
+   "t": 0.65,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": 0,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "head": {
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "tail": {
+     "wave": 0.07,
+     "phase": 0,
+     "yaw": 0,
+     "curl": 0,
+     "pitch": 0
+    }
+   }
+  }
+ ]
+}

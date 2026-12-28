@@ -1,0 +1,113 @@
+{
+ "kind": "pose",
+ "flow": true,
+ "crouch": 0.02,
+ "note": "Knocked back on its legs: the head snaps aside, the wings jerk open in alarm, it settles and clamps them shut.",
+ "samples": 30,
+ "limits": {
+  "fold": 2.6,
+  "hipLimit": 1.6
+ },
+ "keys": [
+  {
+   "t": 0,
+   "pose": {}
+  },
+  {
+   "t": 0.09,
+   "pose": {
+    "root": {
+     "lift": -0.02,
+     "fore": -0.12,
+     "pitch": -0.25,
+     "roll": 0.18
+    },
+    "tail": {
+     "pitch": 0.5
+    },
+    "head": {
+     "pitch": -0.4,
+     "yaw": 0.6,
+     "roll": 0.3
+    },
+    "wings": {
+     "spread": 0.8,
+     "sweep": -0.3
+    },
+    "legs": {
+     "leg1Left": {
+      "fore": 0,
+      "lift": 0.3,
+      "lat": 0,
+      "pitch": 0
+     },
+     "leg1Right": {
+      "fore": 0,
+      "lift": 0.15,
+      "lat": 0,
+      "pitch": 0
+     }
+    }
+   },
+   "hit": true
+  },
+  {
+   "t": 0.3,
+   "pose": {
+    "root": {
+     "lift": -0.12,
+     "pitch": 0.08,
+     "roll": -0.06
+    },
+    "tail": {
+     "pitch": 0
+    },
+    "head": {
+     "pitch": 0.25,
+     "yaw": -0.1,
+     "roll": 0
+    },
+    "wings": {
+     "spread": 0.4
+    },
+    "legs": {
+     "leg1Left": {
+      "fore": 0,
+      "lift": 0,
+      "lat": 0,
+      "pitch": 0
+     },
+     "leg1Right": {
+      "fore": 0,
+      "lift": 0,
+      "lat": 0,
+      "pitch": 0
+     }
+    }
+   }
+  },
+  {
+   "t": 0.5,
+   "pose": {
+    "root": {
+     "lift": -0.03,
+     "fore": -0.05,
+     "pitch": 0,
+     "roll": 0
+    },
+    "head": {
+     "pitch": 0,
+     "yaw": 0.15
+    },
+    "wings": {
+     "spread": 0.55,
+     "sweep": 0
+    }
+   }
+  },
+  {
+   "t": 0.75,
+   "pose": {}
+  }
+ ]
+}

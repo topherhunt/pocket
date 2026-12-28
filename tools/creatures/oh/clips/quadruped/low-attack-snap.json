@@ -1,0 +1,415 @@
+{
+ "kind": "pose",
+ "note": "Snapping turtle strike: draws the head down and back into the shell and holds dead still, then the whole front end shoots out and up, clamps, and wrenches.",
+ "crouch": 0.03,
+ "limits": {
+  "fold": 2.6
+ },
+ "keys": [
+  {
+   "t": 0,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": 0,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "spine": {
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "head": {
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "legs": {
+     "frontLeft": {
+      "fore": 0,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     },
+     "frontRight": {
+      "fore": 0,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     },
+     "hindLeft": {
+      "fore": 0,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     },
+     "hindRight": {
+      "fore": 0,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     }
+    }
+   }
+  },
+  {
+   "t": 0.45,
+   "pose": {
+    "root": {
+     "lift": -0.14,
+     "fore": -0.1,
+     "lat": 0,
+     "pitch": 0.08,
+     "yaw": 0,
+     "roll": 0
+    },
+    "spine": {
+     "pitch": 0.14,
+     "yaw": 0,
+     "roll": 0
+    },
+    "head": {
+     "pitch": 0.35,
+     "yaw": 0.3,
+     "roll": 0.1
+    },
+    "legs": {
+     "frontLeft": {
+      "fore": -0.1,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     },
+     "frontRight": {
+      "fore": -0.1,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     },
+     "hindLeft": {
+      "fore": -0.1,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     },
+     "hindRight": {
+      "fore": -0.1,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     }
+    }
+   }
+  },
+  {
+   "t": 0.68,
+   "pose": {
+    "root": {
+     "lift": -0.15,
+     "fore": -0.11,
+     "lat": 0,
+     "pitch": 0.08,
+     "yaw": 0,
+     "roll": 0
+    },
+    "spine": {
+     "pitch": 0.14,
+     "yaw": 0,
+     "roll": 0
+    },
+    "head": {
+     "pitch": 0.34,
+     "yaw": 0.34,
+     "roll": 0.1
+    },
+    "legs": {
+     "frontLeft": {
+      "fore": -0.11,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     },
+     "frontRight": {
+      "fore": -0.11,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     },
+     "hindLeft": {
+      "fore": -0.11,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     },
+     "hindRight": {
+      "fore": -0.11,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     }
+    }
+   }
+  },
+  {
+   "t": 0.8,
+   "pose": {
+    "root": {
+     "lift": 0.06,
+     "fore": 0.18,
+     "lat": 0,
+     "pitch": -0.14,
+     "yaw": 0,
+     "roll": 0
+    },
+    "spine": {
+     "pitch": -0.18,
+     "yaw": -0.05,
+     "roll": 0
+    },
+    "head": {
+     "pitch": -0.55,
+     "yaw": -0.1,
+     "roll": 0
+    },
+    "legs": {
+     "frontLeft": {
+      "fore": 0.38,
+      "lat": 0.04,
+      "lift": 0,
+      "pitch": 0
+     },
+     "frontRight": {
+      "fore": 0.38,
+      "lat": -0.04,
+      "lift": 0,
+      "pitch": 0
+     },
+     "hindLeft": {
+      "fore": 0.26,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     },
+     "hindRight": {
+      "fore": 0.26,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     }
+    }
+   },
+   "hit": true
+  },
+  {
+   "t": 0.89,
+   "pose": {
+    "root": {
+     "lift": -0.06,
+     "fore": 0.2,
+     "lat": 0,
+     "pitch": 0.02,
+     "yaw": 0,
+     "roll": 0
+    },
+    "head": {
+     "pitch": 0.35,
+     "yaw": 0,
+     "roll": 0.1
+    },
+    "spine": {
+     "pitch": -0.02,
+     "yaw": 0,
+     "roll": 0
+    },
+    "legs": {
+     "frontLeft": {
+      "fore": 0.4,
+      "lat": 0.04,
+      "lift": 0,
+      "pitch": 0
+     },
+     "frontRight": {
+      "fore": 0.4,
+      "lat": -0.04,
+      "lift": 0,
+      "pitch": 0
+     },
+     "hindLeft": {
+      "fore": 0.28,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     },
+     "hindRight": {
+      "fore": 0.28,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     }
+    }
+   },
+   "hit": true
+  },
+  {
+   "t": 1.08,
+   "pose": {
+    "head": {
+     "pitch": 0.1,
+     "yaw": 0.5,
+     "roll": 0.6
+    },
+    "spine": {
+     "pitch": 0,
+     "yaw": 0.14,
+     "roll": 0.08
+    },
+    "root": {
+     "lift": -0.04,
+     "fore": 0.18,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0.08,
+     "roll": 0.1
+    },
+    "legs": {
+     "frontLeft": {
+      "fore": 0.38,
+      "lat": 0.04,
+      "lift": 0,
+      "pitch": 0
+     },
+     "frontRight": {
+      "fore": 0.38,
+      "lat": -0.04,
+      "lift": 0,
+      "pitch": 0
+     },
+     "hindLeft": {
+      "fore": 0.26,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     },
+     "hindRight": {
+      "fore": 0.26,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     }
+    }
+   }
+  },
+  {
+   "t": 1.28,
+   "pose": {
+    "head": {
+     "pitch": 0.1,
+     "yaw": -0.5,
+     "roll": -0.6
+    },
+    "spine": {
+     "pitch": 0,
+     "yaw": -0.14,
+     "roll": -0.08
+    },
+    "root": {
+     "lift": -0.04,
+     "fore": 0.16,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": -0.08,
+     "roll": -0.1
+    },
+    "legs": {
+     "frontLeft": {
+      "fore": 0.36,
+      "lat": 0.04,
+      "lift": 0,
+      "pitch": 0
+     },
+     "frontRight": {
+      "fore": 0.36,
+      "lat": -0.04,
+      "lift": 0,
+      "pitch": 0
+     },
+     "hindLeft": {
+      "fore": 0.22,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     },
+     "hindRight": {
+      "fore": 0.22,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     }
+    }
+   }
+  },
+  {
+   "t": 1.75,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": 0,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "spine": {
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "head": {
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "legs": {
+     "frontLeft": {
+      "fore": 0,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     },
+     "frontRight": {
+      "fore": 0,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     },
+     "hindLeft": {
+      "fore": 0,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     },
+     "hindRight": {
+      "fore": 0,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     }
+    }
+   }
+  }
+ ],
+ "flow": true,
+ "samples": 49,
+ "unweighted": [
+  "frontLeft",
+  "frontRight",
+  "hindLeft",
+  "hindRight"
+ ],
+ "fit": {
+  "returns": true
+ }
+}

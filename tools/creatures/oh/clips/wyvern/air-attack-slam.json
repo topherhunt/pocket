@@ -1,0 +1,145 @@
+{
+ "kind": "pose",
+ "flow": true,
+ "crouch": 0.025,
+ "note": "Gathers low, rears up with wings flung wide and claws high, hangs a beat, then crashes down and forward raking both arms through and snapping, and worries the bite.",
+ "samples": 44,
+ "limits": {
+  "fold": 2.6,
+  "hipLimit": 1.6
+ },
+ "keys": [
+  {
+   "t": 0,
+   "pose": {}
+  },
+  {
+   "t": 0.24,
+   "pose": {
+    "root": {
+     "lift": -0.14,
+     "pitch": 0.2
+    },
+    "spine": {
+     "pitch": 0.2
+    },
+    "head": {
+     "pitch": 0.2
+    },
+    "arms": {
+     "both": {
+      "raise": 0.0,
+      "elbow": 0.9,
+      "spread": 0.3
+     }
+    },
+    "wings": {
+     "spread": 0.2
+    }
+   }
+  },
+  {
+   "t": 0.5,
+   "pose": {
+    "root": {
+     "lift": 0.04,
+     "fore": -0.08,
+     "pitch": -0.4
+    },
+    "spine": {
+     "pitch": -0.3
+    },
+    "head": {
+     "pitch": -0.4
+    },
+    "tail": {
+     "pitch": 1.45
+    },
+    "arms": {
+     "both": {
+      "raise": 2.2,
+      "elbow": 0.6,
+      "spread": 0.75
+     }
+    },
+    "wings": {
+     "spread": 1.1,
+     "sweep": -0.3
+    }
+   }
+  },
+  {
+   "t": 0.6,
+   "pose": {
+    "root": {
+     "pitch": -0.44
+    }
+   }
+  },
+  {
+   "t": 0.76,
+   "pose": {
+    "root": {
+     "lift": -0.16,
+     "fore": 0.2,
+     "pitch": 0.4
+    },
+    "spine": {
+     "pitch": 0.3
+    },
+    "head": {
+     "pitch": 0.45
+    },
+    "tail": {
+     "pitch": 0.1
+    },
+    "arms": {
+     "both": {
+      "raise": 0.6,
+      "elbow": 0.1,
+      "spread": -0.2
+     }
+    },
+    "wings": {
+     "spread": 0.2,
+     "sweep": 0.4
+    }
+   },
+   "hit": true
+  },
+  {
+   "t": 0.9,
+   "pose": {
+    "head": {
+     "yaw": 0.35,
+     "roll": 0.3
+    },
+    "root": {
+     "pitch": 0.34
+    }
+   }
+  },
+  {
+   "t": 1.02,
+   "pose": {
+    "head": {
+     "yaw": -0.35,
+     "roll": -0.3
+    }
+   }
+  },
+  {
+   "t": 1.14,
+   "pose": {
+    "head": {
+     "yaw": 0.15,
+     "roll": 0
+    }
+   }
+  },
+  {
+   "t": 1.6,
+   "pose": {}
+  }
+ ]
+}

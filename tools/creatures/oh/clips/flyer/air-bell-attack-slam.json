@@ -1,0 +1,129 @@
+{
+ "kind": "pose",
+ "flow": true,
+ "crouch": -0.05,
+ "note": "Climbs, then drops its bell on the target like a mallet, the tendrils flaring round it, and springs back up.",
+ "samples": 44,
+ "limits": {
+  "fold": 2.6,
+  "hipLimit": 1.6
+ },
+ "keys": [
+  {
+   "t": 0,
+   "pose": {}
+  },
+  {
+   "t": 0.35,
+   "pose": {
+    "root": {
+     "lift": 0.35,
+     "fore": -0.1,
+     "pitch": -0.3
+    },
+    "tail": {
+     "pitch": -0.3,
+     "curl": 0
+    },
+    "wings": {
+     "spread": 1.2
+    },
+    "head": {
+     "pitch": -0.3
+    }
+   }
+  },
+  {
+   "t": 0.45,
+   "pose": {
+    "root": {
+     "lift": 0.37,
+     "fore": -0.11,
+     "pitch": -0.35
+    },
+    "tail": {
+     "pitch": -0.4,
+     "curl": 0
+    },
+    "wings": {
+     "spread": -0.5
+    }
+   }
+  },
+  {
+   "t": 0.62,
+   "pose": {
+    "root": {
+     "lift": -0.2,
+     "fore": 0.28,
+     "pitch": 1.0
+    },
+    "tail": {
+     "pitch": 0.9,
+     "curl": 0.3
+    },
+    "wings": {
+     "spread": 1.0
+    },
+    "head": {
+     "pitch": 0.4
+    }
+   },
+   "hit": true
+  },
+  {
+   "t": 0.78,
+   "pose": {
+    "root": {
+     "lift": -0.08,
+     "fore": 0.2,
+     "pitch": 0.75
+    },
+    "tail": {
+     "pitch": 0.3,
+     "curl": -0.3
+    },
+    "wings": {
+     "spread": -0.3
+    }
+   }
+  },
+  {
+   "t": 1.05,
+   "pose": {
+    "root": {
+     "lift": 0.1,
+     "fore": 0.06,
+     "pitch": 0.1
+    },
+    "tail": {
+     "pitch": -0.4,
+     "curl": 0
+    },
+    "wings": {
+     "spread": 0.8
+    },
+    "head": {
+     "pitch": 0
+    }
+   }
+  },
+  {
+   "t": 1.4,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": 0,
+     "pitch": 0
+    },
+    "tail": {
+     "pitch": 0,
+     "curl": 0
+    },
+    "wings": {
+     "spread": 0
+    }
+   }
+  }
+ ]
+}

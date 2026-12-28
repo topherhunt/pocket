@@ -1,0 +1,221 @@
+{
+ "kind": "pose",
+ "loops": false,
+ "fit": {
+  "limp": [
+   0.9,
+   1.3
+  ]
+ },
+ "note": "It stretches its head up, sways as the shell grows too heavy, keels over onto the shell, bounces, and the head sags out flat.",
+ "flow": true,
+ "bodyPath": true,
+ "waves": 1,
+ "samples": 60,
+ "floor": false,
+ "keys": [
+  {
+   "t": 0,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": 0,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "head": {
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "tail": {
+     "wave": 0,
+     "phase": 0,
+     "yaw": 0,
+     "curl": 0,
+     "pitch": 0
+    }
+   }
+  },
+  {
+   "t": 0.2,
+   "hit": true,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": -0.1,
+     "lat": 0,
+     "pitch": -0.45,
+     "yaw": 0,
+     "roll": 0
+    },
+    "head": {
+     "pitch": -0.7,
+     "yaw": 0,
+     "roll": 0
+    },
+    "tail": {
+     "wave": 0,
+     "phase": 0,
+     "yaw": 0,
+     "curl": 0,
+     "pitch": 0
+    }
+   }
+  },
+  {
+   "t": 0.6,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": -0.08,
+     "lat": 0,
+     "pitch": -0.3,
+     "yaw": 0,
+     "roll": -0.3
+    },
+    "head": {
+     "pitch": -0.5,
+     "yaw": -0.4,
+     "roll": 0
+    },
+    "tail": {
+     "wave": 0,
+     "phase": 0,
+     "yaw": 0,
+     "curl": 0,
+     "pitch": 0
+    }
+   }
+  },
+  {
+   "t": 1.15,
+   "hit": true,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": -0.1,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0.2,
+     "roll": 1.75
+    },
+    "head": {
+     "pitch": -0.2,
+     "yaw": 0.3,
+     "roll": 0
+    },
+    "tail": {
+     "wave": 0,
+     "phase": 0,
+     "yaw": 0,
+     "curl": 0,
+     "pitch": 0
+    }
+   }
+  },
+  {
+   "t": 1.32,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": -0.1,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0.2,
+     "roll": 1.45
+    },
+    "head": {
+     "pitch": 0.2,
+     "yaw": 0.4,
+     "roll": 0
+    },
+    "tail": {
+     "wave": 0,
+     "phase": 0,
+     "yaw": 0,
+     "curl": 0,
+     "pitch": 0
+    }
+   }
+  },
+  {
+   "t": 1.55,
+   "hit": true,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": -0.1,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0.2,
+     "roll": 1.75
+    },
+    "head": {
+     "pitch": 0.45,
+     "yaw": 0.45,
+     "roll": 0.3
+    },
+    "tail": {
+     "wave": 0,
+     "phase": 0,
+     "yaw": 0,
+     "curl": 0,
+     "pitch": 0
+    }
+   }
+  },
+  {
+   "t": 2.1,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": -0.1,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0.2,
+     "roll": 1.75
+    },
+    "head": {
+     "pitch": 0.75,
+     "yaw": 0.5,
+     "roll": 0.5
+    },
+    "tail": {
+     "wave": 0,
+     "phase": 0,
+     "yaw": 0,
+     "curl": 0,
+     "pitch": 0
+    }
+   }
+  },
+  {
+   "t": 2.5,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": -0.1,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0.2,
+     "roll": 1.75
+    },
+    "head": {
+     "pitch": 0.75,
+     "yaw": 0.5,
+     "roll": 0.5
+    },
+    "tail": {
+     "wave": 0,
+     "phase": 0,
+     "yaw": 0,
+     "curl": 0,
+     "pitch": 0
+    }
+   }
+  }
+ ]
+}

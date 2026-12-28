@@ -1,0 +1,22 @@
+{
+  "kind": "pose",
+  "flow": true,
+  "note": "Scissor: the flayer crouches behind its guard, springs with both scythes flung out wide, and lands shearing them shut across each other through the target, then rips them apart again and hops clear.",
+  "samples": 60,
+  "crouch": 0.03,
+  "limits": {
+    "fold": 2.6
+  },
+  "keys": [
+    {"t": 0, "pose": {}},
+    {"t": 0.24, "pose": {"root": {"lift": -0.15, "fore": -0.14, "pitch": 0.06}, "spine": {"pitch": 0.2}, "head": {"pitch": -0.1}, "arms": {"both": {"raise": 0.5, "elbow": 0.35, "spread": -0.45, "twist": 1.2}}, "legs": {"all": {"lift": 0, "fore": 0, "pitch": 0}}, "tail": {"pitch": 0.2}}},
+    {"t": 0.48, "pose": {"root": {"lift": 0.24, "fore": 0.28, "pitch": -0.22}, "spine": {"pitch": -0.35}, "head": {"pitch": -0.2}, "arms": {"both": {"raise": 1, "spread": 1.2, "elbow": 0.2, "twist": -0.5}}, "legs": {"all": {"lift": 0.24, "fore": 0.22, "pitch": 0.35}}, "tail": {"pitch": -0.15}}},
+    {"t": 0.56, "pose": {"arms": {"both": {"raise": 1, "spread": 0.5, "elbow": -0.1, "twist": 0.6}}}},
+    {"t": 0.64, "hit": true, "pose": {"root": {"lift": -0.09, "fore": 0.66, "pitch": 0.14}, "spine": {"pitch": 0.35}, "head": {"pitch": -0.15}, "arms": {"left": {"raise": 0.3, "spread": -0.6, "elbow": -0.1, "twist": 1.9}, "right": {"raise": 0.75, "spread": -0.6, "elbow": -0.1, "twist": 1.9}}, "legs": {"all": {"lift": 0, "fore": 0.62, "pitch": 0}}, "tail": {"pitch": 0.15}}},
+    {"t": 0.76, "pose": {"root": {"lift": -0.12, "fore": 0.68, "pitch": 0.14}, "spine": {"pitch": 0.42}, "arms": {"left": {"raise": 0.1, "spread": -0.7, "elbow": 0.1, "twist": 2.2}, "right": {"raise": 0.55, "spread": -0.7, "elbow": 0.1, "twist": 2.2}}, "legs": {"all": {"lift": 0, "fore": 0.62, "pitch": 0}}}},
+    {"t": 0.94, "hit": true, "pose": {"root": {"lift": -0.05, "fore": 0.56, "pitch": -0.06}, "spine": {"pitch": -0.2}, "head": {"pitch": -0.4}, "arms": {"both": {"raise": 0.7, "spread": 0.9, "elbow": 0.2, "twist": 0}}, "legs": {"all": {"lift": 0, "fore": 0.62, "pitch": 0}}}},
+    {"t": 1.18, "pose": {"root": {"lift": 0.14, "fore": 0.3, "pitch": -0.08}, "spine": {"pitch": 0}, "head": {"pitch": 0}, "arms": {"both": {"raise": 0.5, "elbow": 0.35, "spread": -0.45, "twist": 1.2}}, "legs": {"all": {"lift": 0.15, "fore": 0.3, "pitch": 0.2}}, "tail": {"pitch": 0}}},
+    {"t": 1.38, "pose": {"root": {"lift": -0.08, "fore": 0, "pitch": 0}, "legs": {"all": {"lift": 0, "fore": 0, "pitch": 0}}}},
+    {"t": 1.65, "pose": {}}
+  ]
+}

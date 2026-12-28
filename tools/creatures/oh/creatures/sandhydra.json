@@ -1,0 +1,11 @@
+{
+ "clips": {
+  "oh_idle": "serpent/idle",
+  "oh_walk": "serpent/move",
+  "oh_flinch": "serpent/serpent-flinch-jolt",
+  "oh_attack": "serpent/serpent-attack-hydra",
+  "oh_knockdown": "serpent/serpent-knockdown-fell",
+  "oh_death": "serpent/serpent-death-fell"
+ },
+ "tweaks": {}
+}

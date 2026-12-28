@@ -1,0 +1,217 @@
+{
+ "kind": "pose",
+ "flow": true,
+ "crouch": 0.025,
+ "note": "Squats and draws back, then launches its whole bulk forward off its feet, claws flung out ahead, and lands on the target with every mouth gaping.",
+ "samples": 50,
+ "limits": {
+  "fold": 2.6,
+  "hipLimit": 1.6
+ },
+ "fit": {
+  "returns": true
+ },
+ "loops": false,
+ "keys": [
+  {
+   "t": 0,
+   "pose": {}
+  },
+  {
+   "t": 0.3,
+   "pose": {
+    "root": {
+     "lift": -0.06,
+     "fore": -0.16,
+     "pitch": -0.12
+    },
+    "spine": {
+     "pitch": -0.15
+    },
+    "head": {
+     "pitch": -0.3
+    },
+    "arms": {
+     "both": {
+      "raise": 0.5,
+      "elbow": 0.3,
+      "spread": 0.7
+     }
+    }
+   }
+  },
+  {
+   "t": 0.42,
+   "pose": {
+    "root": {
+     "fore": -0.18
+    }
+   }
+  },
+  {
+   "t": 0.58,
+   "pose": {
+    "root": {
+     "lift": 0.3,
+     "fore": 0.3,
+     "pitch": 0.05
+    },
+    "head": {
+     "pitch": -0.4
+    },
+    "arms": {
+     "both": {
+      "raise": 1.7,
+      "elbow": 0.1,
+      "spread": 0.8
+     }
+    },
+    "legs": {
+     "hindLeft": {
+      "fore": 0.15,
+      "lift": 0.16,
+      "lat": 0,
+      "pitch": 0
+     },
+     "hindRight": {
+      "fore": 0.15,
+      "lift": 0.16,
+      "lat": 0,
+      "pitch": 0
+     }
+    }
+   }
+  },
+  {
+   "t": 0.74,
+   "pose": {
+    "root": {
+     "lift": -0.04,
+     "fore": 0.55,
+     "pitch": 0.14
+    },
+    "spine": {
+     "pitch": 0.2
+    },
+    "head": {
+     "pitch": 0.3
+    },
+    "arms": {
+     "both": {
+      "raise": 1.0,
+      "elbow": 0.1,
+      "spread": 0.1
+     }
+    },
+    "legs": {
+     "hindLeft": {
+      "fore": 0.5,
+      "lift": 0,
+      "lat": 0,
+      "pitch": 0
+     },
+     "hindRight": {
+      "fore": 0.5,
+      "lift": 0,
+      "lat": 0,
+      "pitch": 0
+     }
+    }
+   },
+   "hit": true
+  },
+  {
+   "t": 0.9,
+   "pose": {
+    "root": {
+     "roll": 0.16,
+     "yaw": 0.15
+    },
+    "head": {
+     "roll": 0.2
+    }
+   }
+  },
+  {
+   "t": 1.04,
+   "pose": {
+    "root": {
+     "roll": -0.16,
+     "yaw": -0.15
+    },
+    "head": {
+     "roll": -0.2
+    }
+   }
+  },
+  {
+   "t": 1.2,
+   "pose": {
+    "root": {
+     "roll": 0,
+     "yaw": 0,
+     "lift": -0.03
+    }
+   }
+  },
+  {
+   "t": 1.42,
+   "pose": {
+    "root": {
+     "lift": 0.16,
+     "fore": 0.25,
+     "pitch": -0.1
+    },
+    "legs": {
+     "hindLeft": {
+      "fore": 0.22,
+      "lift": 0.12,
+      "lat": 0,
+      "pitch": 0
+     },
+     "hindRight": {
+      "fore": 0.22,
+      "lift": 0.12,
+      "lat": 0,
+      "pitch": 0
+     }
+    }
+   }
+  },
+  {
+   "t": 1.62,
+   "pose": {
+    "root": {
+     "lift": -0.04,
+     "fore": 0,
+     "pitch": 0.05
+    },
+    "arms": {
+     "both": {
+      "raise": 0,
+      "elbow": 0,
+      "spread": 0
+     }
+    },
+    "legs": {
+     "hindLeft": {
+      "fore": 0,
+      "lift": 0,
+      "lat": 0,
+      "pitch": 0
+     },
+     "hindRight": {
+      "fore": 0,
+      "lift": 0,
+      "lat": 0,
+      "pitch": 0
+     }
+    }
+   }
+  },
+  {
+   "t": 1.9,
+   "pose": {}
+  }
+ ]
+}

@@ -1,0 +1,163 @@
+{
+ "kind": "pose",
+ "flow": true,
+ "crouch": 0.025,
+ "note": "Two raking slashes: cocked high to one side and torn across, then back the other way, the torso twisting into each.",
+ "samples": 44,
+ "limits": {
+  "fold": 2.6,
+  "hipLimit": 1.6
+ },
+ "keys": [
+  {
+   "t": 0,
+   "pose": {}
+  },
+  {
+   "t": 0.26,
+   "pose": {
+    "root": {
+     "lift": -0.05,
+     "fore": -0.06,
+     "pitch": -0.12
+    },
+    "spine": {
+     "yaw": -0.45,
+     "pitch": -0.1
+    },
+    "head": {
+     "yaw": 0.25
+    },
+    "tail": {
+     "pitch": 0.45
+    },
+    "arms": {
+     "left": {
+      "raise": 1.6,
+      "elbow": 0.8,
+      "spread": -0.5
+     },
+     "right": {
+      "raise": 1.7,
+      "elbow": 0.5,
+      "spread": 1.0
+     }
+    },
+    "wings": {
+     "spread": 0.6
+    }
+   }
+  },
+  {
+   "t": 0.42,
+   "pose": {
+    "root": {
+     "lift": -0.1,
+     "fore": 0.12,
+     "pitch": 0.2
+    },
+    "spine": {
+     "yaw": 0.45,
+     "pitch": 0.15
+    },
+    "head": {
+     "yaw": -0.15,
+     "pitch": 0.15
+    },
+    "arms": {
+     "left": {
+      "raise": 0.6,
+      "elbow": 0.2,
+      "spread": 0.9
+     },
+     "right": {
+      "raise": 0.7,
+      "elbow": 0.2,
+      "spread": -0.5
+     }
+    }
+   },
+   "hit": true
+  },
+  {
+   "t": 0.58,
+   "pose": {
+    "root": {
+     "pitch": 0.0,
+     "fore": 0.02
+    },
+    "spine": {
+     "yaw": 0.55
+    },
+    "arms": {
+     "left": {
+      "raise": 1.7,
+      "elbow": 0.6,
+      "spread": 1.0
+     },
+     "right": {
+      "raise": 1.6,
+      "elbow": 0.8,
+      "spread": -0.5
+     }
+    },
+    "wings": {
+     "spread": 0.7
+    },
+    "tail": {
+     "pitch": 0.35
+    }
+   }
+  },
+  {
+   "t": 0.76,
+   "pose": {
+    "root": {
+     "lift": -0.11,
+     "fore": 0.18,
+     "pitch": 0.26
+    },
+    "spine": {
+     "yaw": -0.5,
+     "pitch": 0.2
+    },
+    "head": {
+     "yaw": 0.15,
+     "pitch": 0.2
+    },
+    "arms": {
+     "left": {
+      "raise": 0.6,
+      "elbow": 0.2,
+      "spread": -0.5
+     },
+     "right": {
+      "raise": 0.7,
+      "elbow": 0.2,
+      "spread": 0.9
+     }
+    }
+   },
+   "hit": true
+  },
+  {
+   "t": 0.92,
+   "pose": {
+    "spine": {
+     "yaw": -0.6
+    },
+    "arms": {
+     "both": {
+      "raise": 0.3,
+      "elbow": 0.5,
+      "spread": 0.2
+     }
+    }
+   }
+  },
+  {
+   "t": 1.35,
+   "pose": {}
+  }
+ ]
+}

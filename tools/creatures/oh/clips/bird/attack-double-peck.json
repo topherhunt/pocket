@@ -1,0 +1,25 @@
+{
+  "kind": "pose",
+  "note": "Double peck: feet planted, the falcon rears up tall and drives its beak into the target with its whole weight, half recovers, then stabs again harder and lower from the other side.",
+  "samples": 60,
+  "loops": false,
+  "crouch": 0.02,
+  "limits": {
+    "fold": 2.6
+  },
+  "hitAt": [
+    0.46,
+    0.95
+  ],
+  "keys": [
+    {"t": 0, "pose": {}},
+    {"t": 0.34, "pose": {"root": {"lift": 0.005, "fore": -0.04, "pitch": -0.24, "yaw": 0.1}, "spine": {"pitch": -0.36, "yaw": 0.1}, "head": {"pitch": -0.12}, "tail": {"pitch": 0.1}}},
+    {"t": 0.46, "pose": {"root": {"lift": -0.05, "fore": 0.5, "pitch": 0.42, "yaw": -0.1}, "spine": {"pitch": 0.46, "yaw": -0.12}, "head": {"pitch": -0.48, "yaw": -0.05, "roll": 0.12}, "tail": {"pitch": -0.1}}},
+    {"t": 0.55, "pose": {"root": {"lift": -0.055, "fore": 0.52, "pitch": 0.45, "yaw": -0.1}, "spine": {"pitch": 0.5, "yaw": -0.12}, "head": {"pitch": -0.32, "yaw": -0.05, "roll": 0.12}, "tail": {"pitch": 0.2}}},
+    {"t": 0.83, "pose": {"root": {"lift": -0.035, "fore": 0.08, "pitch": -0.08, "yaw": -0.14}, "spine": {"pitch": -0.34, "yaw": -0.18}, "head": {"pitch": -0.2, "yaw": 0.08}, "tail": {"pitch": 0}}},
+    {"t": 0.95, "pose": {"root": {"lift": -0.085, "fore": 0.55, "pitch": 0.74, "yaw": 0.12}, "spine": {"pitch": 0.68, "yaw": 0.14}, "head": {"pitch": -0.66, "yaw": 0.08, "roll": -0.14}, "tail": {"pitch": -0.2}}},
+    {"t": 1.06, "pose": {"root": {"lift": -0.095, "fore": 0.57, "pitch": 0.78, "yaw": 0.12}, "spine": {"pitch": 0.72, "yaw": 0.14}, "head": {"pitch": -0.42, "yaw": 0.08, "roll": -0.14}, "tail": {"pitch": 0.25}}},
+    {"t": 1.46, "pose": {"root": {"lift": 0.0, "fore": -0.02, "pitch": -0.06}, "spine": {"pitch": -0.08}, "head": {"pitch": 0.04}, "tail": {"pitch": -0.08}}},
+    {"t": 1.7, "pose": {}}
+  ]
+}

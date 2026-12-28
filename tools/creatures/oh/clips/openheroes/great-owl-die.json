@@ -1,0 +1,33 @@
+{
+  "kind": "ragdoll",
+  "note": "Simulated: struck backward at the head with the wings folded, the owl's legs give out and it falls limp until it settles.",
+  "loops": false,
+  "ragdoll": {
+    "from": "idle",
+    "realHeight": 1.4,
+    "duration": 2.5,
+    "damping": 0.5,
+    "muscle": {
+      "strength": 0.02,
+      "hold": 0.08,
+      "fade": 0.25,
+      "limp": 0.0001
+    },
+    "push": [
+      {
+        "bone": "Head",
+        "fore": -1.1
+      },
+      {
+        "bone": "Chest",
+        "fore": -0.4
+      },
+      {
+        "bone": "Hips",
+        "fore": -0.2,
+        "up": -0.3
+      }
+    ],
+    "jointDamping": 10
+  }
+}

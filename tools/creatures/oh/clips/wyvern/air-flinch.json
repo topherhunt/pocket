@@ -1,0 +1,88 @@
+{
+ "kind": "pose",
+ "flow": true,
+ "crouch": 0.025,
+ "note": "Struck in the chest: snapped back with the head thrown and arms flung out, then it hunches forward off the blow and squares up.",
+ "samples": 30,
+ "limits": {
+  "fold": 2.6,
+  "hipLimit": 1.6
+ },
+ "keys": [
+  {
+   "t": 0,
+   "pose": {}
+  },
+  {
+   "t": 0.09,
+   "pose": {
+    "root": {
+     "fore": -0.14,
+     "pitch": -0.26,
+     "lift": -0.04,
+     "roll": 0.08
+    },
+    "spine": {
+     "pitch": -0.3,
+     "yaw": 0.25
+    },
+    "head": {
+     "pitch": -0.5,
+     "yaw": 0.45
+    },
+    "tail": {
+     "pitch": 1.0,
+     "yaw": -0.4
+    },
+    "arms": {
+     "both": {
+      "raise": -0.2,
+      "elbow": 0.5,
+      "spread": 0.7
+     }
+    },
+    "wings": {
+     "spread": 0.8
+    }
+   },
+   "hit": true
+  },
+  {
+   "t": 0.28,
+   "pose": {
+    "root": {
+     "fore": -0.11,
+     "pitch": 0.12,
+     "lift": -0.09,
+     "roll": 0
+    },
+    "spine": {
+     "pitch": 0.18,
+     "yaw": -0.08
+    },
+    "head": {
+     "pitch": 0.25,
+     "yaw": -0.15
+    },
+    "tail": {
+     "pitch": 0.1,
+     "yaw": 0.2
+    },
+    "arms": {
+     "both": {
+      "raise": 0.5,
+      "elbow": 0.6,
+      "spread": 0.1
+     }
+    },
+    "wings": {
+     "spread": 0.1
+    }
+   }
+  },
+  {
+   "t": 0.72,
+   "pose": {}
+  }
+ ]
+}

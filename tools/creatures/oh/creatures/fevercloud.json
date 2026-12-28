@@ -1,0 +1,13 @@
+{
+ "clips": {
+  "oh_idle": "quadruped/odd-hover",
+  "oh_walk": "quadruped/odd-hover-travel",
+  "oh_flinch": "quadruped/odd-air-flinch",
+  "oh_knockdown": "quadruped/odd-air-knockdown",
+  "oh_fly": "quadruped/fly",
+  "oh_attack": "quadruped/odd-air-sting",
+  "oh_attack2": "quadruped/odd-air-attack",
+  "oh_death": "quadruped/odd-air-die-spiral",
+  "oh_death2": "quadruped/odd-air-die"
+ }
+}

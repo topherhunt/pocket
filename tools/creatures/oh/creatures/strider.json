@@ -1,0 +1,26 @@
+{
+ "clips": {
+  "oh_idle": "wyvern/air-idle",
+  "oh_walk": "wyvern/air-walk",
+  "oh_flinch": "wyvern/air-flinch",
+  "oh_run": "wyvern/air-run",
+  "oh_attack": "bird/attack-talon",
+  "oh_attack2": "bird/attack-double-peck",
+  "oh_knockdown": "wyvern/air-knockdown-topple",
+  "oh_death": "wyvern/air-die-spin",
+  "oh_death2": "wyvern/air-die-knees"
+ },
+ "tweaks": {
+  "oh_run": {
+   "spinePitch": -0.2,
+   "headPitch": 0.05,
+   "crouch": 0.1
+  },
+  "oh_attack2": {
+   "scale": {
+    "head": 0.75,
+    "root": 0.85
+   }
+  }
+ }
+}

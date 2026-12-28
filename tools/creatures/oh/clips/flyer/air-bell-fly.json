@@ -1,0 +1,22 @@
+{
+ "note": "Travelling: tipped into its course, wings hammering, tendrils streaming behind.",
+ "duration": 0.9,
+ "samples": 36,
+ "airborne": true,
+ "stride": 0,
+ "duty": 1,
+ "stepHeight": 0,
+ "toeOff": 0,
+ "crouch": -0.05,
+ "bodyBob": 0.03,
+ "bobFreq": 2,
+ "spinePitch": 0.45,
+ "headPitch": -0.35,
+ "tailPitch": 0.7,
+ "tailSway": 0.3,
+ "tailLift": 0.2,
+ "tailLag": 1.1,
+ "wingBeat": 0.9,
+ "wingTwist": 0.25,
+ "wingFreq": 4
+}

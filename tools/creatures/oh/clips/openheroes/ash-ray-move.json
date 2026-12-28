@@ -1,0 +1,21 @@
+{
+  "airborne": true,
+  "stride": 0,
+  "duty": 1,
+  "stepHeight": 0,
+  "toeOff": 0,
+  "wingOpen": 1,
+  "note": "Flying fast: deep strokes of both fins with the tail streaming and whipping behind.",
+  "duration": 0.9,
+  "samples": 36,
+  "crouch": -0.5,
+  "bodyBob": 0.035,
+  "bobFreq": 1,
+  "bobPhase": 1.57,
+  "wingFreq": 1,
+  "wingBeat": 0.75,
+  "wingTwist": 0.35,
+  "tailSway": 0.3,
+  "tailLift": 0.15,
+  "headPitch": -0.05
+}

@@ -1,0 +1,20 @@
+{
+  "kind": "pose",
+  "note": "Side snap: the basilisk bends its whole body into a C, head and tail swung to its left, then whips round across its front, jaws sweeping through the target as the tail lashes the other way, and straightens.",
+  "flow": true,
+  "samples": 44,
+  "crouch": 0.03,
+  "limits": {
+    "fold": 2.6
+  },
+  "keys": [
+    {"t": 0, "pose": {}},
+    {"t": 0.3, "pose": {"root": {"lift": -0.08, "fore": -0.12, "yaw": 0.12}, "spine": {"yaw": 0.3}, "head": {"pitch": -0.2, "yaw": 0.55, "roll": -0.1}, "tail": {"yaw": -0.8}}},
+    {"t": 0.4, "pose": {"root": {"fore": -0.1}, "head": {"yaw": 0.6}}},
+    {"t": 0.58, "hit": true, "pose": {"root": {"lift": -0.08, "fore": 0.22, "yaw": -0.04, "roll": 0.04}, "spine": {"yaw": -0.1}, "head": {"pitch": 0.28, "yaw": -0.1, "roll": 0.25}, "tail": {"yaw": 0.4}}},
+    {"t": 0.76, "pose": {"root": {"fore": 0.14, "yaw": -0.12, "roll": 0}, "spine": {"yaw": -0.26}, "head": {"pitch": 0.05, "yaw": -0.5, "roll": 0.1}, "tail": {"yaw": 0.8}}},
+    {"t": 0.98, "pose": {"root": {"lift": -0.06, "fore": 0.05, "yaw": -0.05}, "head": {"pitch": 0.25, "yaw": -0.2, "roll": -0.12}, "spine": {"yaw": -0.12}, "tail": {"yaw": 0.2}}},
+    {"t": 1.2, "pose": {"root": {"lift": -0.02, "fore": 0, "yaw": 0.02}, "head": {"pitch": -0.05, "yaw": 0.08, "roll": 0}, "spine": {"yaw": 0.03}, "tail": {"yaw": -0.15}}},
+    {"t": 1.45, "pose": {}}
+  ]
+}

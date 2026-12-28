@@ -1,0 +1,31 @@
+{
+ "note": "Two-legged walk with the weight thrown over each foot in turn and the chest nodding into every step.",
+ "duration": 1.05,
+ "samples": 26,
+ "stride": 0.52,
+ "stepHeight": 0.09,
+ "duty": 0.62,
+ "crouch": 0.05,
+ "toeOff": 0.35,
+ "phases": {
+  "hindLeft": 0,
+  "hindRight": 0.5
+ },
+ "bodyBob": 0.025,
+ "bobFreq": 2,
+ "bodySway": 0.03,
+ "spinePitch": -0.12,
+ "spineYaw": 0.13,
+ "spineRoll": 0.07,
+ "tailPitch": 0.62,
+ "tailSway": 0.4,
+ "tailLift": 0.12,
+ "headPitch": -0.04,
+ "headBob": 0.08,
+ "armPitch": -0.16,
+ "armSwing": 0.3,
+ "wingSpread": -0.14,
+ "wingSweep": 0.16,
+ "wingBeat": 0.05,
+ "wingFreq": 2
+}

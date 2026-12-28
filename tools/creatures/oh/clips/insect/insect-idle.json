@@ -1,0 +1,30 @@
+{
+ "note": "Standing alert: two breaths a loop, the head casting about and the abdomen pumping.",
+ "stride": 0,
+ "stepHeight": 0,
+ "duty": 1,
+ "toeOff": 0,
+ "crouch": 0.02,
+ "duration": 3.4,
+ "samples": 40,
+ "phases": {
+  "leg1Left": 0,
+  "leg1Right": 0,
+  "leg2Left": 0,
+  "leg2Right": 0,
+  "leg3Left": 0,
+  "leg3Right": 0,
+  "leg4Left": 0,
+  "leg4Right": 0,
+  "leg5Left": 0,
+  "leg5Right": 0
+ },
+ "bodyBob": 0.012,
+ "bobFreq": 2,
+ "bodySway": 0.008,
+ "headBob": 0.08,
+ "headYaw": 0.24,
+ "tailLift": 0.1,
+ "tailSway": 0.08,
+ "spineRoll": 0.02
+}

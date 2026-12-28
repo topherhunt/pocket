@@ -3,7 +3,8 @@ import { F } from '../src/v19/field.js'
 import { PATCH } from './v19-solve.mjs'
 import { recall, keep } from './v19-kept.mjs'
 
-const MADE = [...PATCH, new URL('../src/v19/field.js', import.meta.url).href], CONTOUR = [9, 10, 11, 12, 13], ROUGH = 14 // the floats of a wall record (field.js) a mend presses
+const AMENDS = new URL('../src/v19/amends.js', import.meta.url).href // a share is of a cell's wall, whatever the wall is, so a place put right elsewhere leaves it good
+const MADE = [...PATCH.filter((f) => f !== AMENDS), new URL('../src/v19/field.js', import.meta.url).href, `!${AMENDS}`], CONTOUR = [9, 10, 11, 12, 13], ROUGH = 14 // the floats of a wall record (field.js) a mend presses
 export const FULL = 255 // a wall as it was dressed
 export const SHARES = ['overRough', 'overPush', 'underRough', 'underPush', 'floor'] // floor: 0 on the cells that keep the plan's floors alone
 

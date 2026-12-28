@@ -1,0 +1,82 @@
+{
+  "kind": "pose",
+  "note": "Noses down into the ground at its own feet and shoves itself under, rear end still grinding in plain view, then heaves up on the enemy's far side, arches back over it and clamps down.",
+  "flow": true,
+  "duration": 3.6,
+  "samples": 108,
+  "bodyPath": true,
+  "trail": {
+    "home": false,
+    "points": [
+      [
+        0.465,
+        -0.04,
+        -0.12
+      ],
+      [
+        0.545,
+        -0.125,
+        -0.09
+      ],
+      [
+        0.65,
+        -0.135,
+        -0.05
+      ],
+      [
+        0.735,
+        -0.05,
+        -0.02
+      ],
+      [
+        0.765,
+        0.09,
+        0
+      ],
+      [
+        0.755,
+        0.235,
+        0
+      ],
+      [
+        0.69,
+        0.34,
+        0
+      ],
+      [
+        0.585,
+        0.355,
+        0
+      ],
+      [
+        0.495,
+        0.285,
+        0
+      ]
+    ]
+  },
+  "keys": [
+    {"t": 0, "pose": {"tail": {"wave": 0.07, "phase": 0}, "root": {"lift": 0}, "trail": {"run": 0, "roll": 0}}},
+    {"t": 0.28, "pose": {"root": {"fore": -0.1}, "head": {"pitch": -0.42}, "tail": {"wave": 0.09, "phase": 0.04}}},
+    {"t": 0.64, "pose": {"root": {"fore": -0.14}, "head": {"pitch": 1.7}, "tail": {"wave": 0.105, "phase": 0.02}, "trail": {"run": 0, "roll": 0}}},
+    {"t": 0.86, "pose": {"root": {"fore": -0.11}, "tail": {"wave": 0.075, "phase": -0.02}, "trail": {"run": 0.8, "roll": 0.3}}},
+    {"t": 1.0, "pose": {"root": {"fore": -0.14}, "tail": {"wave": 0.105, "phase": 0.01}, "trail": {"run": 0.95, "roll": 0.35}}},
+    {"t": 1.22, "pose": {"root": {"fore": -0.11}, "tail": {"wave": 0.07, "phase": -0.03}, "trail": {"run": 2.05, "roll": 0.75}}},
+    {"t": 1.36, "pose": {"tail": {"wave": 0.1, "phase": 0.02}, "trail": {"run": 2.2, "roll": 0.8}}},
+    {"t": 1.6, "pose": {"head": {"pitch": 1.4}, "root": {"lift": 0}, "trail": {"run": 3.0, "roll": 1.15}}},
+    {"t": 1.86, "pose": {"trail": {"run": 5.7}}},
+    {"t": 1.92, "pose": {"head": {"pitch": 2.25}, "tail": {"wave": 0.06, "phase": 0.0}, "root": {"lift": -0.05}, "trail": {"run": 6.8, "roll": 1.5}}},
+    {"t": 1.93, "hit": true, "pose": {"root": {"fore": -0.12}}},
+    {"t": 2.01, "pose": {"head": {"pitch": 2.15}, "trail": {"run": 6.66, "roll": 1.44}}},
+    {"t": 2.06, "pose": {"root": {"lift": 0.2}}},
+    {"t": 2.09, "pose": {"trail": {"roll": 1.55}}},
+    {"t": 2.19, "pose": {"head": {"pitch": 2.3}, "tail": {"wave": 0.085, "phase": 0.04}, "root": {"lift": -0.12}, "trail": {"run": 7.0, "roll": 1.42}}},
+    {"t": 2.32, "pose": {"head": {"pitch": 2.15}, "root": {"lift": 0}, "trail": {"run": 6.75, "roll": 1.7}}},
+    {"t": 2.45, "pose": {"head": {"pitch": 2.25}, "tail": {"wave": 0.07, "phase": 0.0}, "root": {"lift": -0.1}, "trail": {"run": 7.0, "roll": 1.45}}},
+    {"t": 2.6, "pose": {"head": {"pitch": 1.9}, "trail": {"run": 6.4}}},
+    {"t": 2.88, "pose": {"head": {"pitch": 1.55}, "root": {"lift": 0}, "trail": {"run": 3.4}}},
+    {"t": 3.25, "pose": {"root": {"fore": -0.14, "lift": 0}, "head": {"pitch": 1.4}, "tail": {"wave": 0.1, "phase": 0.04}, "trail": {"run": 0, "roll": 0}}},
+    {"t": 3.48, "pose": {"root": {"fore": -0.02}, "head": {"pitch": -0.11}}},
+    {"t": 3.6, "pose": {"root": {"fore": 0, "lift": 0}, "head": {"pitch": 0, "yaw": 0}, "tail": {"wave": 0.07, "phase": 0}, "trail": {"run": 0, "roll": 0}}}
+  ]
+}

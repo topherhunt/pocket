@@ -1,0 +1,156 @@
+/**
+ * Parts that are never still, whatever the clip: the tongues of a fire, which wave, and a whirl of
+ * smoke, which turns. A rig's `flicker` and `spin` name the joints, and once a clip is solved their
+ * motion is laid over whatever it gave them. A flame is first drawn out of the bend it was modelled
+ * in, to stand straight up off the body: a wave over a hooked tongue only ever looks like a hook. Both are functions of time alone and close over a
+ * clip that ends in the pose it began in, so every clip can cut to the idle without a jump.
+ */
+
+import { type Quat, type Vec3, decompose } from "../glb.ts";
+import type { Ending } from "./dangle.ts";
+import { type Solved, namesOf } from "./gait.ts";
+import type { RigMap } from "./rig-map.ts";
+import { norm, qAxisAngle, qBetween, qConj, qMul, qNorm, qRotate, sub } from "./skeleton.ts";
+
+/** Keys a second the clip is filled out to, since a solved idle has too few to carry a flicker. */
+const KEYS = 30;
+/** Waves a second running up a flame, give or take a fifth from one flame to the next. */
+const RATE = 2.6;
+/** The quicker, smaller wave over it. */
+const QUICK = { rate: 1.7, share: 0.35 };
+/** How far each joint runs behind the one below it, in cycles, which is what makes the tongue snake. */
+const LAG = 0.2;
+/** The share of a death after which the fire dies down and the whirl runs out. */
+const SPENT = 0.6;
+
+const TAU = 2 * Math.PI;
+const IDENTITY: Quat = [0, 0, 0, 1];
+const UP: Vec3 = [0, 1, 0];
+const FORE: Vec3 = [1, 0, 0];
+const SIDE: Vec3 = [0, 0, 1];
+const frac = (v: number) => v - Math.floor(v);
+
+/** The turn `q`, its axis seen from inside a joint. */
+const qAbout = (q: Quat, inside: (v: Vec3) => Vec3): Quat => [...inside([q[0], q[1], q[2]]), q[3]];
+
+/** The same motion with keys added evenly between the solved ones. */
+function filled(solved: Solved): Solved {
+  const { times, tracks, rootTranslations, scales } = solved;
+  const n = times.length - 1;
+  const by = Math.max(1, Math.round((times[n]! / n) * KEYS));
+  if (by === 1) return solved;
+  const spread = (v: readonly number[], size: number, fit: (a: number[]) => number[]) => {
+    const out: number[] = [];
+    for (let i = 0; i < n; i++) {
+      const a = v.slice(i * size, (i + 1) * size);
+      const b = v.slice((i + 1) * size, (i + 2) * size);
+      const s = size === 4 && a.reduce((d, x, k) => d + x * b[k]!, 0) < 0 ? -1 : 1;
+      for (let u = 0; u < by; u++)
+        out.push(...fit(a.map((x, k) => x + ((s * b[k]! - x) * u) / by)));
+    }
+    return [...out, ...v.slice(n * size)];
+  };
+  return {
+    ...solved,
+    times: spread(times, 1, (a) => a),
+    rootTranslations: spread(rootTranslations, 3, (a) => a),
+    ...(scales
+      ? { scales: new Map([...scales].map(([j, s]) => [j, spread(s, 3, (a) => a)])) }
+      : {}),
+    tracks: new Map(
+      [...tracks].map(([j, q]) => [j, spread(q, 4, (a) => qNorm(a as unknown as Quat))]),
+    ),
+  };
+}
+
+/** Lays the rig's flickering flames and spinning whirl over a solved clip. */
+export function stir(solved: Solved, map: RigMap, ending: Ending): Solved {
+  if (!map.flicker?.length && !map.spin) return solved;
+  const out = filled(solved);
+  const { skel, times } = out;
+  const { named } = namesOf(skel);
+  const span = times.at(-1)!;
+  /** `rate` a second, or the nearest whole number of cycles in a clip that must close. */
+  const cycles = (rate: number) =>
+    ending === "stay" ? rate * span : Math.max(1, Math.round(rate * span));
+
+  const bones = (chain: readonly string[], tip: Vec3) => {
+    const joints = named(chain);
+    const ends = [...joints.map((j) => skel.pos(j)), tip];
+    return joints.map((j, k) => ({
+      j,
+      along: norm(sub(ends[k + 1]!, ends[k]!)),
+      /** A direction at rest, seen from inside the joint. */
+      inside: (v: Vec3) => qRotate(qConj(decompose(skel.world(j)).rotation), v),
+    }));
+  };
+  const turn = (j: number, f: (q: Quat, i: number) => Quat) => {
+    const own = out.tracks.get(j);
+    const rest = skel.restRotation(j);
+    out.tracks.set(
+      j,
+      times.flatMap((_, i) => {
+        const q = own ? (own.slice(i * 4, i * 4 + 4) as unknown as Quat) : rest;
+        return qNorm(f(q, i));
+      }),
+    );
+  };
+
+  map.flicker?.forEach(({ chain, tip, sway }, n) => {
+    // Steps of the golden ratio, so no two flames keep time or lean together.
+    const rate = RATE * (0.8 + 0.4 * frac(n * 0.618));
+    const start = (k: number) => frac(n * 0.618 + k * 0.382 + 0.1);
+    const wave = (u: number, k: number, r: number, at: number) =>
+      Math.sin(TAU * (cycles(r) * u - k * LAG + start(at)));
+    const strength = (u: number) => {
+      if (ending !== "stay" || u < SPENT) return 1;
+      return Math.cos(((u - SPENT) / (1 - SPENT)) * (Math.PI / 2)) ** 2;
+    };
+    const list = bones(chain, tip);
+    list.forEach(({ j, along, inside }, k) => {
+      const upright = qBetween(along, UP);
+      // What the joint turns to stand upright, less the turn it inherits.
+      const inherited = k ? qConj(qBetween(list[k - 1]!.along, UP)) : IDENTITY;
+      const straight = qAbout(qMul(inherited, upright), inside);
+      const axes = ([FORE, SIDE] as const).map((v) => inside(qRotate(qConj(upright), v)));
+      const most = (sway * (k + 1)) / list.length;
+      turn(j, (q, i) => {
+        const u = times[i]! / span;
+        const a = [0, 1].map((x) => {
+          const slow = wave(u, k, rate * (x ? 0.8 : 1), x);
+          const quick = wave(u, k, rate * QUICK.rate, x + 2);
+          return most * strength(u) * ((1 - QUICK.share) * slow + QUICK.share * quick);
+        });
+        return qMul(
+          qMul(q, straight),
+          qMul(qAxisAngle(axes[0]!, a[0]!), qAxisAngle(axes[1]!, a[1]!)),
+        );
+      });
+    });
+  });
+
+  if (map.spin) {
+    const { chain, tip, turns } = map.spin;
+    const whole = cycles(Math.abs(turns)) * Math.sign(turns);
+    if (Math.abs(whole) / (times.length - 1) > 0.25)
+      throw new Error(
+        `spin turns ${whole} times in ${times.length} keys, too few to show which way`,
+      );
+    const angle = (u: number) => {
+      if (ending !== "stay" || u < SPENT) return TAU * whole * u;
+      const v = (u - SPENT) / (1 - SPENT);
+      return TAU * whole * (SPENT + (1 - SPENT) * (v - (v * v) / 2));
+    };
+    const list = bones(chain, tip);
+    // Each joint turns about its own bone, less the turn it inherits, so the joints stay where the clip put them.
+    const about = list.map(({ along, inside }) => inside(along));
+    list.forEach(({ j }, k) =>
+      turn(j, (q, i) => {
+        const a = angle(times[i]! / span);
+        const own = qMul(q, qAxisAngle(about[k]!, a));
+        return k ? qMul(qAxisAngle(about[k - 1]!, -a), own) : own;
+      }),
+    );
+  }
+  return out;
+}

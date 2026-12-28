@@ -1,0 +1,174 @@
+{
+ "kind": "pose",
+ "flow": true,
+ "crouch": -0.12,
+ "note": "Rises above the target with its frills flared and drops over it, clenching, and pumps twice as it feeds.",
+ "samples": 48,
+ "limits": {
+  "fold": 2.6,
+  "hipLimit": 1.6
+ },
+ "keys": [
+  {
+   "t": 0,
+   "pose": {}
+  },
+  {
+   "t": 0.38,
+   "pose": {
+    "root": {
+     "lift": 0.35,
+     "fore": -0.05,
+     "pitch": -0.25,
+     "roll": 0,
+     "yaw": 0
+    },
+    "head": {
+     "pitch": -0.3
+    },
+    "tail": {
+     "pitch": -0.4,
+     "curl": -0.3
+    },
+    "wings": {
+     "spread": 1.4
+    }
+   }
+  },
+  {
+   "t": 0.6,
+   "pose": {
+    "root": {
+     "lift": -0.1,
+     "fore": 0.22,
+     "pitch": 0.55,
+     "roll": 0,
+     "yaw": 0
+    },
+    "head": {
+     "pitch": 0.3
+    },
+    "tail": {
+     "pitch": 0.7,
+     "curl": 0.6
+    },
+    "wings": {
+     "spread": 1.2
+    }
+   },
+   "hit": true
+  },
+  {
+   "t": 0.74,
+   "pose": {
+    "root": {
+     "lift": -0.14,
+     "fore": 0.23,
+     "pitch": 0.5,
+     "roll": 0,
+     "yaw": 0
+    },
+    "head": {
+     "pitch": 0.2
+    },
+    "tail": {
+     "pitch": -0.6,
+     "curl": -0.8
+    },
+    "wings": {
+     "spread": -0.9
+    }
+   },
+   "hit": true
+  },
+  {
+   "t": 0.92,
+   "pose": {
+    "root": {
+     "lift": -0.08,
+     "fore": 0.22,
+     "pitch": 0.45,
+     "roll": 0,
+     "yaw": 0
+    },
+    "head": {
+     "pitch": 0.2
+    },
+    "tail": {
+     "pitch": 0.3,
+     "curl": 0.3
+    },
+    "wings": {
+     "spread": 0.7
+    }
+   }
+  },
+  {
+   "t": 1.06,
+   "pose": {
+    "root": {
+     "lift": -0.14,
+     "fore": 0.23,
+     "pitch": 0.5,
+     "roll": 0,
+     "yaw": 0
+    },
+    "head": {
+     "pitch": 0.2
+    },
+    "tail": {
+     "pitch": -0.7,
+     "curl": -0.9
+    },
+    "wings": {
+     "spread": -0.9
+    }
+   },
+   "hit": true
+  },
+  {
+   "t": 1.4,
+   "pose": {
+    "root": {
+     "lift": 0.08,
+     "fore": 0.05,
+     "pitch": 0,
+     "roll": 0,
+     "yaw": 0
+    },
+    "head": {
+     "pitch": 0
+    },
+    "tail": {
+     "pitch": 0.2,
+     "curl": 0
+    },
+    "wings": {
+     "spread": 0.4
+    }
+   }
+  },
+  {
+   "t": 1.75,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": 0,
+     "pitch": 0,
+     "roll": 0,
+     "yaw": 0
+    },
+    "head": {
+     "pitch": 0
+    },
+    "tail": {
+     "pitch": 0,
+     "curl": 0
+    },
+    "wings": {
+     "spread": 0
+    }
+   }
+  }
+ ]
+}

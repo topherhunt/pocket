@@ -1,0 +1,22 @@
+{
+  "kind": "pose",
+  "note": "Pecking on the spot: the long neck swings forward and down, the bill stabs at the ground several times, then the head lifts to swallow and drops again. Feet stay planted. Starts and ends on the same low hold.",
+  "samples": 44,
+  "duration": 3.2,
+  "crouch": 0.02,
+  "limits": {
+    "fold": 2.6
+  },
+  "keys": [
+    {"t": 0, "pose": {"root": {"pitch": 0.3, "lift": -0.04}, "spine": {"pitch": 0.31}, "head": {"pitch": 0.85}, "tail": {"pitch": 0.1}}},
+    {"t": 0.3, "pose": {"root": {"pitch": 0.3, "lift": -0.04}, "spine": {"pitch": 0.38}, "head": {"pitch": 1.25}, "tail": {"pitch": 0.15}}},
+    {"t": 0.55, "pose": {"root": {"pitch": 0.3, "lift": -0.04}, "spine": {"pitch": 0.31}, "head": {"pitch": 0.65}, "tail": {"pitch": 0.1}}},
+    {"t": 0.85, "pose": {"root": {"pitch": 0.3, "lift": -0.04}, "spine": {"pitch": 0.38}, "head": {"pitch": 1.25}, "tail": {"pitch": 0.15}}},
+    {"t": 1.1, "pose": {"root": {"pitch": 0.3, "lift": -0.04}, "spine": {"pitch": 0.31}, "head": {"pitch": 0.65}, "tail": {"pitch": 0.1}}},
+    {"t": 1.4, "pose": {"root": {"pitch": 0.3, "lift": -0.04}, "spine": {"pitch": 0.38}, "head": {"pitch": 1.25}, "tail": {"pitch": 0.15}}},
+    {"t": 1.75, "pose": {"root": {}, "spine": {"pitch": -0.05}, "head": {"pitch": -0.35, "yaw": 0.1}, "tail": {}}},
+    {"t": 2.2, "pose": {"root": {}, "spine": {"pitch": -0.05}, "head": {"pitch": -0.2, "yaw": -0.1}, "tail": {}}},
+    {"t": 2.6, "pose": {"root": {"pitch": 0.3, "lift": -0.04}, "spine": {"pitch": 0.31}, "head": {"pitch": 0.85}, "tail": {"pitch": 0.1}}},
+    {"t": 3.2, "pose": {"root": {"pitch": 0.3, "lift": -0.04}, "spine": {"pitch": 0.31}, "head": {"pitch": 0.85}, "tail": {"pitch": 0.1}}}
+  ]
+}

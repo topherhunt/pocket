@@ -2,7 +2,7 @@
 import { clamp, smoothstep } from '../v16/noise.js'
 import { RES, OUT } from './relief.js'
 import { distances } from './grid.js'
-import { push, most } from './faces.js'
+import { push, beside, most, FAR } from './faces.js'
 import { makeBuilt } from './built.js'
 import { KNOTS } from './profiles.js'
 
@@ -12,12 +12,11 @@ const STEP = [0.25, 1.4] // the least step drawn as a face and not as a slope, a
 const TREAD = 0.45 // the least step (m) within a room drawn as one
 const HALF_WAY = 1.35, LEAST = 0.3 // half the corridor (m) no push may enter, and the push a wall has anywhere
 const CALM = [2, 5, 0.15] // a wall's foot or rim is quiet this near (m) a link's end, and full again this far off; the share of its push left there
-const PLUMB = [1, 5] // a wall this near (m) a slide or its kerb stands plumb and smooth, so nothing eats the rock that keeps a body on it, and has its full push again this far off
 const NARROW = 4.5 // a way between rooms narrower than this (m) has quiet walls
 const DROP = 1.6 // the least drop (m) nobody climbs back up
-export const F = 15 // floats per wall record: distance past the face (m, negative in the rock), rim, foot, way out x, z, room to push out, room to push in, the share of that left near its foot and near its rim, its planned contour (profiles.js), and the share of its roughness kept (v19-form.mjs)
+export const F = 17 // floats per wall record: distance past the face (m, negative in the rock), rim, foot, way out x, z, room to push out, room to push in, the share of that left near its foot and near its rim, its planned contour (profiles.js), the share of its roughness kept (v19-form.mjs), and how far (m) a slide or its kerb is from its foot and from its rim
 
-const W = 14 // those of them dress() works out
+const W = 14, SIDES = 2 // the floats dress() works out before the roughness, and after it
 
 const shared = (T, n) => new T(new SharedArrayBuffer(n * T.BYTES_PER_ELEMENT))
 
@@ -80,6 +79,7 @@ export function dress(solved) {
 
   // Each cell takes the mean of the walls near it, the nearest counting most by far: a smooth distance across the line, and the floor on the far side.
   const over = shared(Int32Array, n).fill(-1), under = shared(Int32Array, n).fill(-1), step = shared(Int32Array, n).fill(-1)
+  const { d: off } = distances(G.slide, w, h), clear = (k) => Math.min(FAR, Math.sqrt(off[k]) * RES), N = W + SIDES
   const pass = (idx, wants, reach, rec) => {
     const sum = []
     for (const list of cell.values()) for (const e of list) {
@@ -97,18 +97,16 @@ export function dress(solved) {
         // No wall reaches the ground behind it across a gully or round a corner.
         if (idx.length > 1 && (side ? s : -s) > 2.5) continue
         let o = idx[side][k]
-        if (o < 0) { o = idx[side][k] = sum.length / (W + 1); for (let q = 0; q <= W; q++) sum.push(0) }
-        const g = 1 / (d2 + 0.4) ** 3, p = o * (W + 1)
-        sum[p] += g * s * RES; sum[p + 1] += g * yu; sum[p + 2] += g * yd; sum[p + 3] += g * NX[e]; sum[p + 4] += g * NZ[e]; sum[p + 5] += g * out[e]; sum[p + 6] += g * inn[e]; sum[p + 7] += g * Math.max(CALM[2], calm[dn[e]]); sum[p + 8] += g * Math.max(CALM[2], calm[up[e]]); for (let q = 0; q < KNOTS; q++) sum[p + 9 + q] += g * (tall[e] > WALL ? bend[b5 + q] : 0); sum[p + W] += g
+        if (o < 0) { o = idx[side][k] = sum.length / (N + 1); for (let q = 0; q <= N; q++) sum.push(0) }
+        const g = 1 / (d2 + 0.4) ** 3, p = o * (N + 1)
+        sum[p] += g * s * RES; sum[p + 1] += g * yu; sum[p + 2] += g * yd; sum[p + 3] += g * NX[e]; sum[p + 4] += g * NZ[e]; sum[p + 5] += g * out[e]; sum[p + 6] += g * inn[e]; sum[p + 7] += g * Math.max(CALM[2], calm[dn[e]]); sum[p + 8] += g * Math.max(CALM[2], calm[up[e]]); for (let q = 0; q < KNOTS; q++) sum[p + 9 + q] += g * (tall[e] > WALL ? bend[b5 + q] : 0); sum[p + W] += g * clear(dn[e]); sum[p + W + 1] += g * clear(up[e]); sum[p + N] += g
       }
     }
-    const c = sum.length / (W + 1), r = shared(Float32Array, c * F)
-    for (let q = 0; q < c; q++) { const g = sum[q * (W + 1) + W]; for (let t = 0; t < W; t++) r[q * F + t] = sum[q * (W + 1) + t] / g; const l = Math.hypot(r[q * F + 3], r[q * F + 4]) || 1; r[q * F + 3] /= l; r[q * F + 4] /= l; r[q * F + 14] = 1 }
+    const c = sum.length / (N + 1), r = shared(Float32Array, c * F)
+    for (let q = 0; q < c; q++) { const g = sum[q * (N + 1) + N]; for (let t = 0; t < N; t++) r[q * F + (t < W ? t : t + 1)] = sum[q * (N + 1) + t] / g; const l = Math.hypot(r[q * F + 3], r[q * F + 4]) || 1; r[q * F + 3] /= l; r[q * F + 4] /= l; r[q * F + W] = 1 }
     return r
   }
   const walls = pass([over, under], (e) => tall[e] > WALL, (e) => { let r = most(tall[e]); for (let q = 0; q < KNOTS; q++) r = Math.max(r, Math.abs(bend[dn[e] * KNOTS + q])); return r + REACH }, (k, yu, yd) => { const v = y[k], half = Math.min(3, (yu - yd) / 2); return yu - v > WALL && v > yd - 2.5 && v < yd + half ? 0 : v - yd > WALL && v < yu + 2.5 && v > yu - half ? 1 : -1 })
-  const { d: off } = distances(G.slide, w, h)
-  for (let k = 0; k < n; k++) if (off[k] < (PLUMB[1] / RES) ** 2) for (const o of [over[k], under[k]]) if (o >= 0) { const f = smoothstep(...PLUMB, Math.sqrt(off[k]) * RES); for (let t = 9; t < F; t++) walls[o * F + t] *= f }
   const steps = pass([step], (e) => tall[e] <= WALL, () => STEP[1], (k, yu, yd) => (y[k] > yd - 1.2 && y[k] < yu + 1.2 ? 0 : -1))
   const Y = shared(Float32Array, n), bio = shared(Uint8Array, n), kind = shared(Uint8Array, n), wl = shared(Float32Array, n)
   Y.set(y); wl.set(G.wl)
@@ -137,7 +135,7 @@ export function makeField(D) {
   const deep = 512, kept = Array.from({ length: 256 }, () => ({ p: new Float32Array(deep), o: -1, r: 0, top: 0, n: 0 }))
   const face = (o, k, yy) => {
     const c = kept[o & 255], q = o * F
-    if (c.o !== o || c.r !== walls[q + 14]) { c.o = o; c.r = walls[q + 14]; const d = walls[q], x = x0 + (k % w) * RES, z = z0 + Math.floor(k / w) * RES, b = bio[k] === 255 ? 0 : bio[k]; c.top = Math.ceil(walls[q + 1] / RES) + 2; c.n = Math.min(deep, c.top - Math.floor(walls[q + 2] / RES) + 4); push(c.p, c.n, c.top * RES, RES, x - d * walls[q + 3], z - d * walls[q + 4], walls[q + 1], walls[q + 2], walls[q + 5], walls[q + 6], walls[q + 7], walls[q + 8], walls.subarray(q + 9, q + 14), walls[q + 14], b, S, D.plain) }
+    if (c.o !== o || c.r !== walls[q + 14]) { c.o = o; c.r = walls[q + 14]; const d = walls[q], x = x0 + (k % w) * RES, z = z0 + Math.floor(k / w) * RES, b = bio[k] === 255 ? 0 : bio[k]; c.top = Math.ceil(walls[q + 1] / RES) + 2; c.n = Math.min(deep, c.top - Math.floor(walls[q + 2] / RES) + 4); push(c.p, c.n, c.top * RES, RES, x - d * walls[q + 3], z - d * walls[q + 4], walls[q + 1], walls[q + 2], walls[q + 5], walls[q + 6], walls[q + 7], walls[q + 8], walls.subarray(q + 9, q + 14), walls[q + 14], b, S, D.plain); beside(c.p, c.n, c.top * RES, RES, walls[q + 1], walls[q + 2], walls[q + 15], walls[q + 16]) }
     const t = clamp(c.top - yy / RES, 0, c.n - 1), i = Math.floor(t), f = t - i
     return f > 0 ? c.p[i] + (c.p[i + 1] - c.p[i]) * f : c.p[i]
   }

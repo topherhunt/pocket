@@ -23,10 +23,12 @@ function readPack(dir, level = 0) {
 
 /** The ground of a baked pack: what walker() returns, with the pack's { index, walk }. */
 export function makeGround(dir) {
-  const { index, P, I } = readPack(dir), n = index.map.w * index.map.h, plan = inflateRawSync(readFileSync(`${dir}/walk.bin`)), b = readFileSync(`${dir}/water.bin`)
+  const { index, P, I } = readPack(dir), n = index.map.w * index.map.h, plan = inflateRawSync(readFileSync(`${dir}/walk.bin`)), b = readFileSync(`${dir}/water.bin`), water = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length))
   const of = new Int16Array(plan.buffer.slice(plan.byteOffset, plan.byteOffset + n * 2)), kind = new Uint8Array(plan.buffer.slice(plan.byteOffset + n * 2, plan.byteOffset + n * 3))
-  return { index, walk: JSON.parse(readFileSync(`${dir}/walk.json`)), of, ...walker({ P, I, map: index.map, kind, water: new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)) }) }
+  return { index, walk: JSON.parse(readFileSync(`${dir}/walk.json`)), of, ...walker({ P, I, map: index.map, kind, water }), WL: levels(still(water, index.water), index.map) }
 }
+/** The water that stands or runs level, of a pack's sheets and their kinds: a fall and its lip cover no rock behind them. */
+export const still = (sheets, kinds) => Float32Array.from(kinds.filter(({ kind }) => kind !== 'lip' && kind !== 'fall').flatMap(({ at, n }) => Array.from(sheets.slice(at / 4, at / 4 + n))))
 
 /**
  * The floors of every column of a mesh { P, I }, top down, and how a walker moves over them.

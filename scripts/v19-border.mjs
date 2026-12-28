@@ -37,7 +37,7 @@ export async function border({ near, M }, { s, seed, world, J, D, kind, walk, of
   return { near, M }
 }
 
-/** The drawing itself. still: the sheets of standing water and river alone; a fall's top drops too little for levels() to tell it from them, and would let off the wall under it. A place at fault keeps its own shape, further round it each time, until nothing is wrong. */
+/** The drawing itself. still: the sheets of standing water and river alone. A place at fault keeps its own shape, further round it each time, until nothing is wrong. */
 export function draw(was, { s, world, others, tight, ...on }, lap) {
   const { map, kind, still } = on, { free, held } = unheld({ kind, N: map.w, NZ: map.h, n: map.w * map.h, x0: map.x0, z0: map.z0, WL: levels(still, map) }), all = { ...on, free, held }, spare = []
   for (let i = 0; ; i++) {

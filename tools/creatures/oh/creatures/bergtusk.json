@@ -1,0 +1,30 @@
+{
+ "clips": {
+  "oh_idle": "quadruped/idle",
+  "oh_walk": "quadruped/walk",
+  "oh_flinch": "quadruped/hoof-flinch-recoil",
+  "oh_attack": "quadruped/hoof-attack-tusk-slam",
+  "oh_attack2": "openheroes/hall-mammoth-attack",
+  "oh_knockdown": "quadruped/hoof-knockdown-kneel",
+  "oh_death": "quadruped/die-stagger",
+  "oh_death2": "quadruped/hoof-death-kneel"
+ },
+ "tweaks": {
+  "oh_walk": {
+   "stride": 0.34,
+   "crouch": 0.07,
+   "duration": 1.5
+  },
+  "oh_idle": {
+   "bodyBob": 0.018,
+   "headBob": 0.1,
+   "tailSway": 0.4,
+   "headYaw": 0.18
+  },
+  "oh_knockdown": {
+   "fit": {
+    "returns": true
+   }
+  }
+ }
+}

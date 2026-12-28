@@ -1,0 +1,290 @@
+{
+ "kind": "pose",
+ "flow": true,
+ "crouch": 0.025,
+ "note": "Felled like a wall: rocked back, it teeters on one foot, crashes onto its left side with a bounce, lies stunned, then shoves itself up and shakes its head.",
+ "samples": 60,
+ "limits": {
+  "fold": 2.6,
+  "hipLimit": 1.6
+ },
+ "loops": false,
+ "floor": false,
+ "fit": {
+  "limp": [
+   0.55,
+   0.72,
+   1.4,
+   1.95
+  ],
+  "returns": true
+ },
+ "keys": [
+  {
+   "t": 0,
+   "pose": {}
+  },
+  {
+   "t": 0.1,
+   "pose": {
+    "root": {
+     "fore": -0.12,
+     "pitch": -0.25,
+     "roll": 0.12
+    },
+    "spine": {
+     "pitch": -0.3
+    },
+    "head": {
+     "pitch": -0.45
+    },
+    "arms": {
+     "both": {
+      "raise": 0.5,
+      "elbow": 0.3,
+      "spread": 0.8
+     }
+    },
+    "tail": {
+     "pitch": 0.4
+    }
+   },
+   "hit": true
+  },
+  {
+   "t": 0.34,
+   "pose": {
+    "root": {
+     "fore": -0.2,
+     "roll": -0.35,
+     "lat": 0.08,
+     "lift": -0.03
+    },
+    "spine": {
+     "roll": 0.2
+    },
+    "head": {
+     "roll": 0.3
+    },
+    "legs": {
+     "hindLeft": {
+      "fore": 0,
+      "lift": 0,
+      "lat": 0,
+      "pitch": 0
+     },
+     "hindRight": {
+      "fore": 0.05,
+      "lift": 0.18,
+      "lat": 0.08,
+      "pitch": 0
+     }
+    }
+   }
+  },
+  {
+   "t": 0.66,
+   "pose": {
+    "root": {
+     "lift": -0.4,
+     "lat": 0.32,
+     "roll": -1.48,
+     "pitch": 0,
+     "fore": -0.25
+    },
+    "spine": {
+     "pitch": 0.05,
+     "roll": 0
+    },
+    "head": {
+     "pitch": 0.1,
+     "roll": -0.2
+    },
+    "arms": {
+     "left": {
+      "raise": 1.3,
+      "elbow": 0.3,
+      "spread": 0.0
+     },
+     "right": {
+      "raise": 0.5,
+      "elbow": 0.9,
+      "spread": 0.1
+     }
+    },
+    "legs": {
+     "hindLeft": {
+      "fore": 0.1,
+      "lift": 0.1,
+      "lat": 0,
+      "pitch": 0
+     },
+     "hindRight": {
+      "fore": -0.05,
+      "lift": 0.3,
+      "lat": 0.1,
+      "pitch": 0
+     }
+    }
+   },
+   "hit": true
+  },
+  {
+   "t": 0.78,
+   "pose": {
+    "root": {
+     "roll": -1.3,
+     "lift": -0.34
+    },
+    "head": {
+     "roll": 0.15
+    }
+   }
+  },
+  {
+   "t": 0.92,
+   "pose": {
+    "root": {
+     "roll": -1.48,
+     "lift": -0.4
+    },
+    "head": {
+     "roll": -0.3
+    },
+    "legs": {
+     "hindLeft": {
+      "fore": 0.1,
+      "lift": 0.06,
+      "lat": 0,
+      "pitch": 0
+     },
+     "hindRight": {
+      "fore": -0.05,
+      "lift": 0.15,
+      "lat": 0.05,
+      "pitch": 0
+     }
+    }
+   }
+  },
+  {
+   "t": 1.4,
+   "pose": {
+    "root": {
+     "roll": -1.46
+    },
+    "head": {
+     "roll": -0.3,
+     "yaw": 0.2
+    }
+   }
+  },
+  {
+   "t": 1.75,
+   "pose": {
+    "root": {
+     "roll": -0.75,
+     "lift": -0.3,
+     "lat": 0.18,
+     "fore": -0.15
+    },
+    "spine": {
+     "roll": 0.25,
+     "pitch": 0.2
+    },
+    "head": {
+     "roll": 0.2
+    },
+    "arms": {
+     "left": {
+      "raise": 1.0,
+      "elbow": 0.2,
+      "spread": 0.4
+     },
+     "right": {
+      "raise": 0.6,
+      "elbow": 0.7,
+      "spread": 0.3
+     }
+    }
+   }
+  },
+  {
+   "t": 2.05,
+   "pose": {
+    "root": {
+     "roll": 0,
+     "lift": -0.2,
+     "lat": 0,
+     "fore": -0.06,
+     "pitch": 0.25
+    },
+    "spine": {
+     "roll": 0,
+     "pitch": 0.25
+    },
+    "head": {
+     "roll": 0,
+     "pitch": 0.3
+    },
+    "arms": {
+     "both": {
+      "raise": 0.6,
+      "elbow": 0.4,
+      "spread": 0.2
+     }
+    },
+    "legs": {
+     "hindLeft": {
+      "fore": 0,
+      "lift": 0,
+      "lat": 0,
+      "pitch": 0
+     },
+     "hindRight": {
+      "fore": 0,
+      "lift": 0,
+      "lat": 0,
+      "pitch": 0
+     }
+    }
+   }
+  },
+  {
+   "t": 2.25,
+   "pose": {
+    "root": {
+     "lift": -0.05,
+     "pitch": 0
+    },
+    "spine": {
+     "pitch": 0
+    },
+    "head": {
+     "yaw": 0.45,
+     "pitch": 0
+    }
+   }
+  },
+  {
+   "t": 2.38,
+   "pose": {
+    "head": {
+     "yaw": -0.4
+    }
+   }
+  },
+  {
+   "t": 2.5,
+   "pose": {
+    "head": {
+     "yaw": 0.25
+    }
+   }
+  },
+  {
+   "t": 2.75,
+   "pose": {}
+  }
+ ]
+}

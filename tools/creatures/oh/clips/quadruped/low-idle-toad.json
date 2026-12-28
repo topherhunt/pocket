@@ -1,0 +1,219 @@
+{
+ "kind": "pose",
+ "note": "Squatting frog at rest: quick throat-pumping breaths, then a sudden cock of the head one way and a slow settle back.",
+ "crouch": 0.03,
+ "limits": {
+  "fold": 2.6
+ },
+ "keys": [
+  {
+   "t": 0,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": 0,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "spine": {
+     "pitch": 0
+    },
+    "head": {
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    }
+   }
+  },
+  {
+   "t": 0.35,
+   "pose": {
+    "root": {
+     "lift": 0.012,
+     "fore": 0,
+     "lat": 0,
+     "pitch": -0.02,
+     "yaw": 0,
+     "roll": 0
+    },
+    "spine": {
+     "pitch": -0.07
+    },
+    "head": {
+     "pitch": -0.1,
+     "yaw": 0,
+     "roll": 0
+    }
+   }
+  },
+  {
+   "t": 0.7,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": 0,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "spine": {
+     "pitch": 0
+    },
+    "head": {
+     "pitch": 0.02,
+     "yaw": 0,
+     "roll": 0
+    }
+   }
+  },
+  {
+   "t": 1.05,
+   "pose": {
+    "root": {
+     "lift": 0.012,
+     "fore": 0,
+     "lat": 0,
+     "pitch": -0.02,
+     "yaw": 0,
+     "roll": 0
+    },
+    "spine": {
+     "pitch": -0.07
+    },
+    "head": {
+     "pitch": -0.1,
+     "yaw": 0,
+     "roll": 0
+    }
+   }
+  },
+  {
+   "t": 1.4,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": 0,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "spine": {
+     "pitch": 0
+    },
+    "head": {
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    }
+   }
+  },
+  {
+   "t": 1.55,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": 0,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0.04,
+     "roll": 0
+    },
+    "head": {
+     "pitch": -0.1,
+     "yaw": 0.32,
+     "roll": 0.14
+    }
+   }
+  },
+  {
+   "t": 1.95,
+   "pose": {
+    "root": {
+     "lift": 0.02,
+     "fore": 0,
+     "lat": 0,
+     "pitch": -0.03,
+     "yaw": 0.05,
+     "roll": 0
+    },
+    "spine": {
+     "pitch": -0.07
+    },
+    "head": {
+     "pitch": -0.16,
+     "yaw": 0.34,
+     "roll": 0.15
+    }
+   }
+  },
+  {
+   "t": 2.4,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": 0,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0.04,
+     "roll": 0
+    },
+    "spine": {
+     "pitch": 0
+    },
+    "head": {
+     "pitch": -0.05,
+     "yaw": 0.3,
+     "roll": 0.12
+    }
+   }
+  },
+  {
+   "t": 2.75,
+   "pose": {
+    "root": {
+     "lift": 0.012,
+     "fore": 0,
+     "lat": 0,
+     "pitch": -0.02,
+     "yaw": 0,
+     "roll": 0
+    },
+    "spine": {
+     "pitch": -0.07
+    },
+    "head": {
+     "pitch": -0.12,
+     "yaw": -0.06,
+     "roll": -0.04
+    }
+   }
+  },
+  {
+   "t": 3.2,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": 0,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "spine": {
+     "pitch": 0
+    },
+    "head": {
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    }
+   }
+  }
+ ],
+ "flow": true,
+ "samples": 89
+}

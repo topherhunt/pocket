@@ -1,0 +1,76 @@
+{
+ "kind": "pose",
+ "flow": true,
+ "crouch": -0.4,
+ "note": "Struck in the flank: it kinks double and is bumped sideways and back, fins flaring, then flicks itself straight.",
+ "samples": 30,
+ "keys": [
+  {
+   "t": 0,
+   "pose": {}
+  },
+  {
+   "t": 0.09,
+   "pose": {
+    "root": {
+     "fore": -0.18,
+     "lat": 0.08,
+     "roll": 0.55,
+     "yaw": -0.25,
+     "pitch": -0.15
+    },
+    "head": {
+     "yaw": -0.55,
+     "pitch": -0.3
+    },
+    "tail": {
+     "yaw": -1.2
+    },
+    "wings": {
+     "spread": 1.0
+    }
+   },
+   "hit": true
+  },
+  {
+   "t": 0.3,
+   "pose": {
+    "root": {
+     "roll": -0.2,
+     "yaw": 0.1,
+     "fore": -0.12,
+     "pitch": 0.05
+    },
+    "head": {
+     "yaw": 0.2,
+     "pitch": 0
+    },
+    "tail": {
+     "yaw": 0.8
+    },
+    "wings": {
+     "spread": 0.2
+    }
+   }
+  },
+  {
+   "t": 0.5,
+   "pose": {
+    "root": {
+     "roll": 0.08,
+     "yaw": 0
+    },
+    "head": {
+     "yaw": -0.05
+    },
+    "tail": {
+     "yaw": -0.4
+    }
+   }
+  },
+  {
+   "t": 0.75,
+   "pose": {}
+  }
+ ]
+}

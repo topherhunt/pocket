@@ -1,0 +1,21 @@
+{
+  "note": "Deliberate two-legged stride: the feet half a cycle apart, a double-support overlap (duty above 0.5), the body rising over each stance leg and swaying onto it, the head bobbing fore and aft.",
+  "duration": 1.2,
+  "samples": 24,
+  "stride": 0.85,
+  "stepHeight": 0.1,
+  "duty": 0.62,
+  "crouch": 0.06,
+  "toeOff": 0.35,
+  "phases": {
+    "hindLeft": 0,
+    "hindRight": 0.5
+  },
+  "bodyBob": 0.015,
+  "bodySway": 0.02,
+  "spineYaw": 0.06,
+  "headPitch": -0.05,
+  "headBob": 0.3,
+  "tailLift": 0.12,
+  "tailSway": 0.2
+}

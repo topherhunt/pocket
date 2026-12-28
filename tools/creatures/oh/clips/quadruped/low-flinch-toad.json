@@ -1,0 +1,247 @@
+{
+ "kind": "pose",
+ "note": "Smacked frog: squashes flat and blinks its head down, pops back up indignant and resettles.",
+ "crouch": 0.03,
+ "limits": {
+  "fold": 2.6
+ },
+ "keys": [
+  {
+   "t": 0,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": 0,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "spine": {
+     "pitch": 0
+    },
+    "head": {
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "legs": {
+     "frontLeft": {
+      "fore": 0,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     },
+     "frontRight": {
+      "fore": 0,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     },
+     "hindLeft": {
+      "fore": 0,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     },
+     "hindRight": {
+      "fore": 0,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     }
+    }
+   }
+  },
+  {
+   "t": 0.1,
+   "pose": {
+    "root": {
+     "lift": -0.2,
+     "fore": -0.08,
+     "lat": 0,
+     "pitch": -0.12,
+     "yaw": 0.06,
+     "roll": 0.12
+    },
+    "spine": {
+     "pitch": 0.16
+    },
+    "head": {
+     "pitch": 0.4,
+     "yaw": 0.45,
+     "roll": 0.4
+    },
+    "legs": {
+     "frontLeft": {
+      "fore": -0.04,
+      "lat": 0.06,
+      "lift": 0.16,
+      "pitch": 0.2
+     },
+     "frontRight": {
+      "fore": -0.04,
+      "lat": -0.06,
+      "lift": 0.16,
+      "pitch": 0.2
+     },
+     "hindLeft": {
+      "fore": -0.02,
+      "lat": 0.04,
+      "lift": 0,
+      "pitch": 0
+     },
+     "hindRight": {
+      "fore": -0.02,
+      "lat": -0.04,
+      "lift": 0,
+      "pitch": 0
+     }
+    }
+   },
+   "hit": true
+  },
+  {
+   "t": 0.3,
+   "pose": {
+    "root": {
+     "lift": -0.14,
+     "fore": -0.08,
+     "lat": 0,
+     "pitch": -0.06,
+     "yaw": 0,
+     "roll": 0.06
+    },
+    "spine": {
+     "pitch": 0.1
+    },
+    "head": {
+     "pitch": 0.2,
+     "yaw": 0.2,
+     "roll": 0.15
+    }
+   }
+  },
+  {
+   "t": 0.45,
+   "pose": {
+    "root": {
+     "lift": 0.09,
+     "fore": -0.07,
+     "lat": 0,
+     "pitch": -0.1,
+     "yaw": 0,
+     "roll": -0.06
+    },
+    "spine": {
+     "pitch": -0.14
+    },
+    "head": {
+     "pitch": -0.35,
+     "yaw": -0.15,
+     "roll": -0.2
+    }
+   }
+  },
+  {
+   "t": 0.62,
+   "pose": {
+    "root": {
+     "lift": -0.03,
+     "fore": -0.02,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "spine": {
+     "pitch": 0.03
+    },
+    "head": {
+     "pitch": 0.06,
+     "yaw": 0.05,
+     "roll": 0.06
+    },
+    "legs": {
+     "frontLeft": {
+      "fore": 0,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     },
+     "frontRight": {
+      "fore": 0,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     },
+     "hindLeft": {
+      "fore": 0,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     },
+     "hindRight": {
+      "fore": 0,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     }
+    }
+   }
+  },
+  {
+   "t": 0.85,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": 0,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "spine": {
+     "pitch": 0
+    },
+    "head": {
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "legs": {
+     "frontLeft": {
+      "fore": 0,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     },
+     "frontRight": {
+      "fore": 0,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     },
+     "hindLeft": {
+      "fore": 0,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     },
+     "hindRight": {
+      "fore": 0,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     }
+    }
+   }
+  }
+ ],
+ "flow": true,
+ "samples": 30,
+ "fit": {
+  "returns": true
+ },
+ "skids": true
+}

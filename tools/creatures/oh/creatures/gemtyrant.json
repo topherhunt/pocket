@@ -1,0 +1,34 @@
+{
+ "clips": {
+  "oh_attack": "quadruped/odd-attack-rearstomp",
+  "oh_attack2": "quadruped/attack-ram",
+  "oh_flinch": "quadruped/flinch",
+  "oh_knockdown": "quadruped/odd-knockdown-flop",
+  "oh_death": "quadruped/odd-die-flop",
+  "oh_sleep": "quadruped/sleep",
+  "oh_eat": "quadruped/eat",
+  "oh_fly": "quadruped/fly",
+  "oh_idle": "quadruped/idle",
+  "oh_walk": "quadruped/walk"
+ },
+ "tweaks": {
+  "oh_attack2": {
+   "fit": {},
+   "scale": {
+    "root": 0.6,
+    "legs": 0.6
+   }
+  },
+  "oh_flinch": {
+   "fit": {}
+  },
+  "oh_walk": {
+   "stride": 0.2,
+   "crouch": 0.06
+  },
+  "oh_idle": {
+   "wingBeat": 0.09,
+   "wingFreq": 1
+  }
+ }
+}

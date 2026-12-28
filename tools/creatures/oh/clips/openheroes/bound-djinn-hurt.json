@@ -1,0 +1,13 @@
+{
+  "kind": "pose",
+  "flow": true,
+  "crouch": -0.06,
+  "note": "Struck: the torso snaps back and the smoke is blown out ahead of it, then it swings level.",
+  "samples": 32,
+  "keys": [
+    {"t": 0, "pose": {}},
+    {"t": 0.1, "hit": true, "pose": {"root": {"lift": -0.03, "fore": -0.22, "pitch": -0.35}, "spine": {"pitch": 0.35, "yaw": 0.2}, "head": {"pitch": 0.4}, "tail": {"pitch": -0.45}, "arms": {"both": {"raise": 0.5, "elbow": 0.5, "spread": 0.2}}}},
+    {"t": 0.4, "pose": {"root": {"fore": -0.16, "pitch": 0.1}, "spine": {"pitch": 0.15}, "head": {"pitch": 0.1}, "tail": {"pitch": 0.25}, "arms": {"both": {"raise": 0.2, "elbow": 0.2, "spread": 0.1}}}},
+    {"t": 0.75, "pose": {}}
+  ]
+}

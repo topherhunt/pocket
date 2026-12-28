@@ -181,10 +181,15 @@ const FRAGMENT = /* glsl */ `
     refl += vec3(1.0, 0.94, 0.82) * (lobe(uSun, V, N, nv, var + 0.0004) * GAIN * sunSeen());
 
     float x = 1.0 - nv, x2 = x * x;
-    vec3 c = mix(uBody, refl, mix(uMirror, 1.0, x2 * x2 * x / (1.0 + 10.0 * var)));
     #ifdef INLAND
-    // A fall is white, streaked by the waves already read.
-    c = mix(c, vec3(0.62, 0.7, 0.74), clamp(vLeft.a * (0.62 + 0.3 * streak), 0.0, 1.0));
+    float mirror = uMirror + 1.4 * vLeft.a * (1.0 - vLeft.a);
+    #else
+    float mirror = uMirror;
+    #endif
+    vec3 c = mix(uBody, refl, mix(mirror, 1.0, x2 * x2 * x / (1.0 + 10.0 * var)));
+    #ifdef INLAND
+    // A fall is white, streaked by the waves already read. Down its top band the white comes in late, over water that mirrors strongly.
+    c = mix(c, vec3(0.62, 0.7, 0.74), clamp(smoothstep(0.5, 1.0, vLeft.a) * (0.62 + 0.3 * streak), 0.0, 1.0));
     #endif
     c = haze(c, vPos, cameraPosition, uHaze);
     if (dist > MELT) c = mix(c, skyColor(-V, uSun, uZenith, uHorizon), smoothstep(MELT, MELTED, dist));

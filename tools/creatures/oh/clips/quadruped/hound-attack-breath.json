@@ -1,0 +1,102 @@
+{
+ "kind": "pose",
+ "flow": true,
+ "note": "Fire breath: rears its heads far back on sunk haunches, then slams forward with the muzzles low and sweeps the blast side to side.",
+ "samples": 60,
+ "crouch": 0.03,
+ "limits": {
+  "fold": 2.6
+ },
+ "keys": [
+  {
+   "t": 0,
+   "pose": {}
+  },
+  {
+   "t": 0.5,
+   "pose": {
+    "root": {
+     "lift": -0.15,
+     "fore": -0.15,
+     "pitch": -0.13
+    },
+    "spine": {
+     "pitch": -0.32
+    },
+    "head": {
+     "pitch": -1.15
+    },
+    "tail": {
+     "pitch": 0.6
+    }
+   }
+  },
+  {
+   "t": 0.68,
+   "hit": true,
+   "pose": {
+    "root": {
+     "lift": -0.19,
+     "fore": 0.11,
+     "pitch": 0.14
+    },
+    "spine": {
+     "pitch": 0.26,
+     "yaw": 0.14
+    },
+    "head": {
+     "pitch": 0.45,
+     "yaw": 0.45
+    },
+    "tail": {
+     "pitch": -0.4
+    }
+   }
+  },
+  {
+   "t": 1,
+   "pose": {
+    "spine": {
+     "yaw": -0.14
+    },
+    "head": {
+     "pitch": 0.38,
+     "yaw": -0.45
+    },
+    "root": {
+     "fore": 0.11
+    }
+   }
+  },
+  {
+   "t": 1.25,
+   "pose": {
+    "head": {
+     "pitch": 0.36,
+     "yaw": 0.2
+    },
+    "spine": {
+     "yaw": 0.06
+    }
+   }
+  },
+  {
+   "t": 1.45,
+   "pose": {
+    "root": {
+     "lift": -0.05,
+     "fore": 0,
+     "pitch": 0
+    },
+    "head": {
+     "pitch": -0.15,
+     "yaw": 0
+    }
+   }
+  },
+  {
+   "t": 1.75,
+   "pose": {}
+  }
+ ]
+}

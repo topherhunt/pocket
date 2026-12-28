@@ -1,0 +1,18 @@
+{
+  "kind": "pose",
+  "note": "Battle strike, in place: the body bunches its S tighter and the neck draws back, then the body straightens as the head lunges forward and down to bite, holds, and recoils.",
+  "samples": 40,
+  "bodyPath": true,
+  "waves": 1,
+  "hitAt": [
+    0.48
+  ],
+  "keys": [
+    {"t": 0, "pose": {"tail": {"wave": 0.07}}},
+    {"t": 0.35, "pose": {"root": {"fore": -0.08}, "head": {"pitch": -0.7}, "tail": {"wave": 0.13}}},
+    {"t": 0.48, "pose": {"root": {"fore": 0.35}, "head": {"pitch": 0.7}, "tail": {"wave": 0.03}}},
+    {"t": 0.62, "pose": {"root": {"fore": 0.33}, "head": {"pitch": 0.65}, "tail": {"wave": 0.035}}},
+    {"t": 0.95, "pose": {"root": {"fore": 0.06}, "head": {"pitch": 0.1}, "tail": {"wave": 0.065}}},
+    {"t": 1.2, "pose": {"tail": {"wave": 0.07}}}
+  ]
+}

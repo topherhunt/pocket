@@ -1,0 +1,38 @@
+{
+  "note": "Flying in place, for a winged biped's battle move: the body held up off the ground, leaning into the flight, the wings beating twice per clip with the twist a quarter beat ahead, rising through each downstroke, the legs drawn up behind with the talons hanging. A wing bound spread like a sail needs the creature's `wingRoll` to show the air its flat face.",
+  "duration": 1.0,
+  "samples": 40,
+  "airborne": true,
+  "stride": 0,
+  "duty": 1,
+  "stepHeight": 0,
+  "toeOff": 0,
+  "phases": {
+    "hindLeft": 0,
+    "hindRight": 0
+  },
+  "crouch": -0.3,
+  "bodyBob": 0.03,
+  "bobFreq": 2,
+  "bobPhase": 1.57,
+  "spinePitch": 0.3,
+  "headPitch": -0.25,
+  "wingOpen": 1,
+  "wingFreq": 2,
+  "wingBeat": 1.1,
+  "wingTwist": 0.2,
+  "legHold": {
+    "hindLeft": {
+      "fore": -0.15,
+      "lift": 0.12,
+      "pitch": 0.5
+    },
+    "hindRight": {
+      "fore": -0.15,
+      "lift": 0.12,
+      "pitch": 0.5
+    }
+  },
+  "legDangle": 0.04,
+  "dangleFreq": 1
+}

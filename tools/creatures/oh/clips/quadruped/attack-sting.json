@@ -1,0 +1,22 @@
+{
+  "kind": "pose",
+  "note": "Battle sting, in place (`styles: { attack: \"sting\" }`) for a tail that arches forward over the back: the body braces and the tail rears back, then the tail whips forward from its base and its arch opens to drive the sting past the head, which ducks aside to clear it; a second short jab, then the recoil. Feet stay planted.",
+  "samples": 44,
+  "crouch": 0.03,
+  "limits": {
+    "fold": 2.6
+  },
+  "hitAt": [
+    0.46,
+    0.66
+  ],
+  "keys": [
+    {"t": 0, "pose": {}},
+    {"t": 0.3, "pose": {"root": {"lift": -0.05, "fore": -0.05, "pitch": -0.06}, "spine": {"pitch": -0.08}, "head": {"pitch": -0.1}, "tail": {"swing": -0.45, "pitch": -0.5}, "wings": {"spread": 0.25}}},
+    {"t": 0.46, "pose": {"root": {"lift": -0.07, "fore": 0.02, "pitch": 0.04}, "head": {"pitch": 0.2, "yaw": 0.5}, "tail": {"swing": 1.5, "pitch": -1.0}, "wings": {"spread": -0.1}}},
+    {"t": 0.56, "pose": {"root": {"lift": -0.07, "fore": 0.02, "pitch": 0.04}, "head": {"pitch": 0.2, "yaw": 0.5}, "tail": {"swing": 1.0499999999999998, "pitch": -0.4}, "wings": {"spread": -0.05}}},
+    {"t": 0.66, "pose": {"root": {"lift": -0.07, "fore": 0.03, "pitch": 0.05}, "head": {"pitch": 0.2, "yaw": 0.5}, "tail": {"swing": 1.5750000000000002, "pitch": -1.05}, "wings": {"spread": -0.1}}},
+    {"t": 0.9, "pose": {"root": {"lift": -0.03}, "head": {"yaw": 0.15}, "tail": {"swing": 0.1}}},
+    {"t": 1.15, "pose": {}}
+  ]
+}

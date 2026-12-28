@@ -1,0 +1,18 @@
+{
+  "kind": "pose",
+  "note": "Side lash: the neck and forebody draw back and cock off to one side, rearing a little with the head aimed, while the coils swing the other way; then the head whips across the centre line and down into the bite as the body's S flips sides, follows through past centre, and settles back to its rest S.",
+  "flow": true,
+  "samples": 48,
+  "bodyPath": true,
+  "waves": 1,
+  "keys": [
+    {"t": 0, "pose": {"tail": {"wave": 0.07}}},
+    {"t": 0.16, "pose": {"root": {"fore": 0.02, "yaw": -0.04}, "head": {"pitch": 0.1, "yaw": -0.06}, "tail": {"wave": 0.08, "phase": -0.04}}},
+    {"t": 0.45, "pose": {"root": {"fore": -0.12, "yaw": 0.2}, "head": {"pitch": -0.6, "yaw": 0.3}, "tail": {"wave": 0.14, "phase": 0.22}}},
+    {"t": 0.57, "pose": {"root": {"fore": -0.15, "yaw": 0.24}, "head": {"pitch": -0.66, "yaw": 0.36}, "tail": {"wave": 0.15, "phase": 0.25}}},
+    {"t": 0.71, "hit": true, "pose": {"root": {"fore": 0.32, "yaw": -0.05}, "head": {"pitch": 0.7, "yaw": -0.1}, "tail": {"wave": 0.04, "phase": 0}}},
+    {"t": 0.86, "pose": {"root": {"fore": 0.3, "yaw": -0.2}, "head": {"pitch": 0.58, "yaw": -0.3}, "tail": {"wave": 0.11, "phase": -0.18}}},
+    {"t": 1.1, "pose": {"root": {"fore": 0.12, "yaw": 0.04}, "head": {"pitch": 0.18, "yaw": 0.06}, "tail": {"wave": 0.075, "phase": 0.03}}},
+    {"t": 1.5, "pose": {"root": {"fore": 0, "yaw": 0}, "head": {"pitch": 0, "yaw": 0}, "tail": {"wave": 0.07, "phase": 0}}}
+  ]
+}

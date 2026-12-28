@@ -1,0 +1,22 @@
+{
+  "kind": "pose",
+  "note": "Battle claw rake, in place (`styles: { attack: \"claw\" }`): weight rocks back onto the hind legs with the head held clear, one forepaw lifts and rakes down and across the target, then the other, and both land back on their rest spots. The hind feet never move; a raking forefoot is airborne from lift to landing.",
+  "samples": 40,
+  "crouch": 0.03,
+  "limits": {
+    "fold": 2.6
+  },
+  "hitAt": [
+    0.36,
+    0.66
+  ],
+  "keys": [
+    {"t": 0, "pose": {}},
+    {"t": 0.2, "pose": {"root": {"lift": -0.06, "fore": -0.06, "pitch": -0.15}, "head": {"pitch": -0.3}, "spine": {"pitch": -0.08}, "legs": {"frontLeft": {"lift": 0.35, "fore": 0.05, "lat": 0.06}}}},
+    {"t": 0.36, "pose": {"root": {"lift": -0.08, "fore": 0.08, "pitch": 0.05, "roll": -0.1}, "head": {"pitch": -0.15, "yaw": -0.2}, "legs": {"frontLeft": {"lift": 0.08, "fore": 0.32, "lat": -0.08}}}},
+    {"t": 0.5, "pose": {"root": {"lift": -0.06, "fore": -0.04, "pitch": -0.15}, "head": {"pitch": -0.3}, "spine": {"pitch": -0.08}, "legs": {"frontRight": {"lift": 0.35, "fore": 0.05, "lat": -0.06}}}},
+    {"t": 0.66, "pose": {"root": {"lift": -0.08, "fore": 0.08, "pitch": 0.05, "roll": 0.1}, "head": {"pitch": -0.15, "yaw": 0.2}, "legs": {"frontRight": {"lift": 0.08, "fore": 0.32, "lat": 0.08}}}},
+    {"t": 0.9, "pose": {"root": {"lift": -0.04, "fore": 0.02}, "head": {"pitch": 0.05}}},
+    {"t": 1.2, "pose": {}}
+  ]
+}

@@ -1,0 +1,240 @@
+{
+ "kind": "pose",
+ "loops": false,
+ "fit": {
+  "returns": true
+ },
+ "note": "The grub squashes back, heaves its front up and hops, then comes down head first with all its weight, jiggles and drags back.",
+ "flow": true,
+ "bodyPath": true,
+ "waves": 1,
+ "samples": 43,
+ "keys": [
+  {
+   "t": 0,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": 0,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "head": {
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "tail": {
+     "wave": 0.07,
+     "phase": 0,
+     "yaw": 0,
+     "curl": 0,
+     "pitch": 0
+    }
+   }
+  },
+  {
+   "t": 0.35,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": -0.14,
+     "lat": 0,
+     "pitch": -0.3,
+     "yaw": 0,
+     "roll": 0
+    },
+    "head": {
+     "pitch": -0.4,
+     "yaw": 0,
+     "roll": 0
+    },
+    "tail": {
+     "wave": 0.14,
+     "phase": 0,
+     "yaw": 0,
+     "curl": 0,
+     "pitch": 0
+    }
+   }
+  },
+  {
+   "t": 0.58,
+   "pose": {
+    "root": {
+     "lift": 0.3,
+     "fore": -0.12,
+     "lat": 0,
+     "pitch": -0.95,
+     "yaw": 0,
+     "roll": 0
+    },
+    "head": {
+     "pitch": -0.6,
+     "yaw": 0,
+     "roll": 0
+    },
+    "tail": {
+     "wave": 0.05,
+     "phase": 0,
+     "yaw": 0,
+     "curl": 0,
+     "pitch": 0
+    }
+   }
+  },
+  {
+   "t": 0.74,
+   "pose": {
+    "root": {
+     "lift": 2.2,
+     "fore": 0.2,
+     "lat": 0,
+     "pitch": -0.45,
+     "yaw": 0,
+     "roll": 0
+    },
+    "head": {
+     "pitch": -0.2,
+     "yaw": 0,
+     "roll": 0
+    },
+    "tail": {
+     "wave": 0.03,
+     "phase": 0,
+     "yaw": 0,
+     "curl": 0,
+     "pitch": 0
+    }
+   }
+  },
+  {
+   "t": 0.88,
+   "hit": true,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": 0.45,
+     "lat": 0,
+     "pitch": 0.3,
+     "yaw": 0,
+     "roll": 0
+    },
+    "head": {
+     "pitch": 0.5,
+     "yaw": 0,
+     "roll": 0
+    },
+    "tail": {
+     "wave": 0.1,
+     "phase": 0,
+     "yaw": 0,
+     "curl": 0,
+     "pitch": 0
+    }
+   }
+  },
+  {
+   "t": 1,
+   "pose": {
+    "root": {
+     "lift": 0.5,
+     "fore": 0.46,
+     "lat": 0,
+     "pitch": -0.12,
+     "yaw": 0,
+     "roll": 0
+    },
+    "head": {
+     "pitch": -0.2,
+     "yaw": 0,
+     "roll": 0
+    },
+    "tail": {
+     "wave": 0.04,
+     "phase": 0,
+     "yaw": 0,
+     "curl": 0,
+     "pitch": 0
+    }
+   }
+  },
+  {
+   "t": 1.14,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": 0.46,
+     "lat": 0,
+     "pitch": 0.14,
+     "yaw": 0,
+     "roll": 0
+    },
+    "head": {
+     "pitch": 0.25,
+     "yaw": 0,
+     "roll": 0
+    },
+    "tail": {
+     "wave": 0.09,
+     "phase": 0,
+     "yaw": 0,
+     "curl": 0,
+     "pitch": 0
+    }
+   }
+  },
+  {
+   "t": 1.45,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": 0.12,
+     "lat": 0,
+     "pitch": -0.15,
+     "yaw": 0,
+     "roll": 0
+    },
+    "head": {
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "tail": {
+     "wave": 0.1,
+     "phase": 0.05,
+     "yaw": 0,
+     "curl": 0,
+     "pitch": 0
+    }
+   }
+  },
+  {
+   "t": 1.8,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": 0,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "head": {
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "tail": {
+     "wave": 0.07,
+     "phase": 0,
+     "yaw": 0,
+     "curl": 0,
+     "pitch": 0
+    }
+   }
+  }
+ ]
+}

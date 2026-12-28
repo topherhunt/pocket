@@ -1,0 +1,742 @@
+{
+ "clips": {},
+ "tweaks": {},
+ "own": {
+  "oh_idle": {
+   "airborne": true,
+   "stride": 0,
+   "duty": 1,
+   "stepHeight": 0,
+   "toeOff": 0,
+   "wingOpen": 1,
+   "note": "Hovering: slow rolling beats of its fins hold it in the air as the long tail sways.",
+   "duration": 2.4,
+   "samples": 40,
+   "crouch": -4.0,
+   "bodyBob": 0.15,
+   "bobFreq": 1,
+   "bobPhase": 1.57,
+   "wingFreq": 1,
+   "wingBeat": 0.4,
+   "wingTwist": 0.2,
+   "tailSway": 0.35,
+   "tailLift": 0.1,
+   "headYaw": 0.06
+  },
+  "oh_walk": {
+   "airborne": true,
+   "stride": 0,
+   "duty": 1,
+   "stepHeight": 0,
+   "toeOff": 0,
+   "wingOpen": 1,
+   "note": "Flying fast: deep strokes of both fins with the tail streaming and whipping behind.",
+   "duration": 0.9,
+   "samples": 36,
+   "crouch": -4.0,
+   "bodyBob": 0.17500000000000002,
+   "bobFreq": 1,
+   "bobPhase": 1.57,
+   "wingFreq": 1,
+   "wingBeat": 0.75,
+   "wingTwist": 0.35,
+   "tailSway": 0.3,
+   "tailLift": 0.15,
+   "headPitch": -0.05
+  },
+  "oh_attack": {
+   "kind": "pose",
+   "flow": true,
+   "crouch": -4.0,
+   "note": "Swooping bite: it beats up and back, then dives down onto the target with its fins swept, latches on with the mouth under it and shudders as it drains, then peels away.",
+   "samples": 60,
+   "keys": [
+    {
+     "t": 0,
+     "pose": {}
+    },
+    {
+     "t": 0.3,
+     "pose": {
+      "root": {
+       "lift": 2.75,
+       "fore": -0.35,
+       "pitch": -0.35
+      },
+      "head": {
+       "pitch": -0.2
+      },
+      "tail": {
+       "pitch": 0.755
+      },
+      "wings": {
+       "spread": -0.7
+      }
+     }
+    },
+    {
+     "t": 0.42,
+     "pose": {
+      "wings": {
+       "spread": 0.6
+      }
+     }
+    },
+    {
+     "t": 0.6,
+     "hit": true,
+     "pose": {
+      "root": {
+       "lift": 2.0,
+       "fore": 0.75,
+       "pitch": 0.5
+      },
+      "head": {
+       "pitch": 0.35
+      },
+      "tail": {
+       "pitch": -0.4
+      },
+      "wings": {
+       "spread": 0.4,
+       "sweep": 0.35
+      }
+     }
+    },
+    {
+     "t": 0.7,
+     "pose": {
+      "root": {
+       "roll": 0.18,
+       "fore": 0.78
+      }
+     }
+    },
+    {
+     "t": 0.8,
+     "pose": {
+      "root": {
+       "roll": -0.18
+      }
+     }
+    },
+    {
+     "t": 0.9,
+     "pose": {
+      "root": {
+       "roll": 0.15,
+       "lift": -0.4,
+       "fore": 0.76
+      }
+     }
+    },
+    {
+     "t": 1,
+     "pose": {
+      "root": {
+       "roll": 0,
+       "lift": -0.25
+      },
+      "wings": {
+       "spread": 0.6,
+       "sweep": 0.3
+      }
+     }
+    },
+    {
+     "t": 1.22,
+     "pose": {
+      "root": {
+       "lift": 2.0,
+       "fore": 0.25,
+       "pitch": -0.25
+      },
+      "head": {
+       "pitch": -0.1
+      },
+      "tail": {
+       "pitch": 0.575
+      },
+      "wings": {
+       "spread": -0.7,
+       "sweep": 0
+      }
+     }
+    },
+    {
+     "t": 1.6,
+     "pose": {}
+    }
+   ]
+  },
+  "oh_attack2": {
+   "kind": "pose",
+   "flow": true,
+   "crouch": -4.0,
+   "note": "Tail lash: the ray rears and spins half round, and the barbed tail comes over and whips down across the target.",
+   "samples": 56,
+   "keys": [
+    {
+     "t": 0,
+     "pose": {}
+    },
+    {
+     "t": 0.32,
+     "pose": {
+      "root": {
+       "lift": 2.1,
+       "fore": -0.2,
+       "pitch": -0.3
+      },
+      "tail": {
+       "pitch": -0.11
+      },
+      "wings": {
+       "spread": -0.5
+      }
+     }
+    },
+    {
+     "t": 0.62,
+     "hit": true,
+     "pose": {
+      "root": {
+       "lift": 4.0,
+       "fore": 0.45,
+       "pitch": 0.9
+      },
+      "head": {
+       "pitch": -0.5
+      },
+      "tail": {
+       "swing": -1.1,
+       "pitch": -1.3
+      },
+      "wings": {
+       "spread": 0.6
+      }
+     }
+    },
+    {
+     "t": 0.8,
+     "pose": {
+      "root": {
+       "lift": 3.8,
+       "fore": 0.4,
+       "pitch": 0.75
+      },
+      "tail": {
+       "swing": -0.9,
+       "pitch": -0.9
+      }
+     }
+    },
+    {
+     "t": 1.05,
+     "pose": {
+      "root": {
+       "lift": 0.4,
+       "fore": 0.05,
+       "pitch": -0.1
+      },
+      "head": {
+       "pitch": 0
+      },
+      "tail": {
+       "swing": 0,
+       "pitch": 0.33
+      },
+      "wings": {
+       "spread": -0.6
+      }
+     }
+    },
+    {
+     "t": 1.45,
+     "pose": {}
+    }
+   ]
+  },
+  "oh_flinch": {
+   "kind": "pose",
+   "flow": true,
+   "crouch": -4.0,
+   "note": "Struck: it is knocked back and up with its fins thrown forward, rocks, and steadies.",
+   "samples": 30,
+   "keys": [
+    {
+     "t": 0,
+     "pose": {}
+    },
+    {
+     "t": 0.1,
+     "hit": true,
+     "pose": {
+      "root": {
+       "lift": 2.45,
+       "fore": -0.35,
+       "pitch": -0.45,
+       "roll": 0.25
+      },
+      "head": {
+       "pitch": 0.3
+      },
+      "tail": {
+       "pitch": 0.085
+      },
+      "wings": {
+       "spread": 0.6,
+       "sweep": -0.4
+      }
+     }
+    },
+    {
+     "t": 0.4,
+     "pose": {
+      "root": {
+       "lift": -0.3,
+       "fore": -0.2,
+       "pitch": 0.12,
+       "roll": -0.12
+      },
+      "tail": {
+       "pitch": 0.2
+      },
+      "wings": {
+       "spread": -0.4,
+       "sweep": 0
+      }
+     }
+    },
+    {
+     "t": 0.8,
+     "pose": {}
+    }
+   ]
+  },
+  "oh_death": {
+   "kind": "pose",
+   "flow": true,
+   "crouch": -4.0,
+   "note": "Shot down in flight: its fins go slack, the nose drops, and it ploughs into the ground and slews to a stop.",
+   "samples": 52,
+   "loops": false,
+   "floor": false,
+   "fit": {
+    "limp": [
+     0.6,
+     1.1
+    ]
+   },
+   "keys": [
+    {
+     "t": 0,
+     "pose": {}
+    },
+    {
+     "t": 0.12,
+     "hit": true,
+     "pose": {
+      "root": {
+       "lift": 0.15,
+       "fore": -0.1,
+       "pitch": -0.2
+      },
+      "wings": {
+       "spread": 0.4
+      }
+     }
+    },
+    {
+     "t": 0.6,
+     "hit": true,
+     "pose": {
+      "root": {
+       "lift": -1.8,
+       "fore": 0.3,
+       "pitch": 0.6
+      },
+      "head": {
+       "pitch": -0.2
+      },
+      "tail": {
+       "pitch": -0.4
+      },
+      "wings": {
+       "spread": 1
+      }
+     }
+    },
+    {
+     "t": 0.85,
+     "pose": {
+      "root": {
+       "lift": -2.2,
+       "fore": 0.6,
+       "pitch": 0.15,
+       "yaw": 0.35,
+       "roll": 0.1
+      },
+      "tail": {
+       "pitch": 0.2,
+       "yaw": -0.5
+      },
+      "wings": {
+       "spread": 0.5
+      }
+     }
+    },
+    {
+     "t": 1.2,
+     "pose": {
+      "root": {
+       "lift": -2.5,
+       "fore": 0.8,
+       "pitch": 0,
+       "yaw": 0.6,
+       "roll": 0
+      },
+      "head": {
+       "pitch": 0
+      },
+      "tail": {
+       "pitch": 0,
+       "yaw": -0.8
+      },
+      "wings": {
+       "spread": 0
+      }
+     }
+    }
+   ]
+  },
+  "oh_death2": {
+   "kind": "pose",
+   "flow": true,
+   "crouch": -4.0,
+   "note": "A fin torn: it rolls over onto that side and spirals down, the tail lashing round after it.",
+   "samples": 52,
+   "loops": false,
+   "floor": false,
+   "fit": {
+    "limp": [
+     0.6,
+     1.1
+    ]
+   },
+   "keys": [
+    {
+     "t": 0,
+     "pose": {}
+    },
+    {
+     "t": 0.15,
+     "pose": {
+      "root": {
+       "lift": 0.2,
+       "roll": 0.6,
+       "yaw": 0.3
+      },
+      "wings": {
+       "left": {
+        "spread": 0.8
+       },
+       "right": {
+        "spread": -0.3
+       }
+      },
+      "tail": {
+       "yaw": -0.5
+      }
+     }
+    },
+    {
+     "t": 0.5,
+     "pose": {
+      "root": {
+       "lift": -0.7,
+       "roll": 1.5,
+       "yaw": 1.8
+      },
+      "tail": {
+       "yaw": -0.9
+      }
+     }
+    },
+    {
+     "t": 0.95,
+     "hit": true,
+     "pose": {
+      "root": {
+       "lift": -2.5,
+       "roll": 3,
+       "yaw": 3.6
+      },
+      "tail": {
+       "yaw": -0.5
+      },
+      "wings": {
+       "left": {
+        "spread": 0
+       },
+       "right": {
+        "spread": 0
+       }
+      }
+     }
+    },
+    {
+     "t": 1.07,
+     "pose": {
+      "root": {
+       "lift": -2.3
+      }
+     }
+    },
+    {
+     "t": 1.25,
+     "pose": {
+      "root": {
+       "lift": -2.5,
+       "roll": 3.14,
+       "yaw": 3.8
+      },
+      "tail": {
+       "yaw": -0.9
+      }
+     }
+    }
+   ]
+  },
+  "oh_fly": {
+   "airborne": true,
+   "stride": 0,
+   "duty": 1,
+   "stepHeight": 0,
+   "toeOff": 0,
+   "wingOpen": 1,
+   "note": "Flying fast: deep strokes of both fins with the tail streaming and whipping behind.",
+   "duration": 0.9,
+   "samples": 36,
+   "crouch": -4.0,
+   "bodyBob": 0.17500000000000002,
+   "bobFreq": 1,
+   "bobPhase": 1.57,
+   "wingFreq": 1,
+   "wingBeat": 0.75,
+   "wingTwist": 0.35,
+   "tailSway": 0.3,
+   "tailLift": 0.15,
+   "headPitch": -0.05
+  },
+  "oh_knockdown": {
+   "kind": "pose",
+   "flow": true,
+   "crouch": -4.0,
+   "note": "Swatted out of the air: it flips end over wing, slaps flat on the ground, lies stunned, then ripples its wings and peels back up to hover.",
+   "samples": 64,
+   "loops": false,
+   "floor": false,
+   "fit": {
+    "limp": [
+     0.55,
+     0.7,
+     1.5,
+     1.95
+    ],
+    "returns": true
+   },
+   "keys": [
+    {
+     "t": 0,
+     "pose": {}
+    },
+    {
+     "t": 0.12,
+     "pose": {
+      "root": {
+       "lift": 1.2,
+       "fore": -0.25,
+       "pitch": -0.6,
+       "roll": 0.4
+      },
+      "head": {
+       "pitch": 0.3
+      },
+      "tail": {
+       "pitch": -0.5
+      },
+      "wings": {
+       "spread": 0.8,
+       "sweep": -0.4
+      }
+     },
+     "hit": true
+    },
+    {
+     "t": 0.36,
+     "pose": {
+      "root": {
+       "lift": 3.5,
+       "fore": -0.5,
+       "pitch": -0.4,
+       "roll": 3.6,
+       "yaw": 0.5
+      },
+      "tail": {
+       "pitch": 0.4,
+       "yaw": 0.8
+      },
+      "wings": {
+       "spread": -0.5,
+       "sweep": 0.2
+      }
+     }
+    },
+    {
+     "t": 0.66,
+     "pose": {
+      "root": {
+       "lift": -4.6,
+       "fore": -0.6,
+       "pitch": 0,
+       "roll": 6.2832,
+       "yaw": 0.6
+      },
+      "head": {
+       "pitch": 0
+      },
+      "tail": {
+       "pitch": -0.2,
+       "yaw": -0.5
+      },
+      "wings": {
+       "spread": 0,
+       "sweep": 0
+      }
+     },
+     "hit": true
+    },
+    {
+     "t": 0.8,
+     "pose": {
+      "root": {
+       "lift": -2.8,
+       "pitch": -0.15
+      },
+      "wings": {
+       "spread": 0.5
+      },
+      "tail": {
+       "pitch": 0.4
+      }
+     }
+    },
+    {
+     "t": 0.95,
+     "pose": {
+      "root": {
+       "lift": -4.6,
+       "pitch": 0
+      },
+      "wings": {
+       "spread": -0.1
+      },
+      "tail": {
+       "pitch": 0,
+       "yaw": 0.3
+      }
+     }
+    },
+    {
+     "t": 1.45,
+     "pose": {
+      "tail": {
+       "yaw": -0.3
+      },
+      "head": {
+       "yaw": 0.2
+      }
+     }
+    },
+    {
+     "t": 1.65,
+     "pose": {
+      "wings": {
+       "spread": 0.6
+      }
+     }
+    },
+    {
+     "t": 1.82,
+     "pose": {
+      "root": {
+       "lift": -3.0,
+       "pitch": -0.2
+      },
+      "wings": {
+       "spread": -0.6
+      },
+      "head": {
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "t": 2.05,
+     "pose": {
+      "root": {
+       "lift": 1.0,
+       "fore": -0.25,
+       "pitch": -0.3
+      },
+      "wings": {
+       "spread": 0.7
+      },
+      "tail": {
+       "pitch": -0.4,
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "t": 2.25,
+     "pose": {
+      "root": {
+       "lift": -0.7,
+       "pitch": 0.1
+      },
+      "wings": {
+       "spread": -0.3
+      }
+     }
+    },
+    {
+     "t": 2.55,
+     "pose": {
+      "root": {
+       "lift": 0,
+       "fore": 0,
+       "pitch": 0,
+       "roll": 6.2832,
+       "yaw": 0
+      },
+      "head": {
+       "pitch": 0,
+       "yaw": 0
+      },
+      "tail": {
+       "pitch": 0,
+       "yaw": 0
+      },
+      "wings": {
+       "spread": 0,
+       "sweep": 0
+      }
+     }
+    }
+   ],
+   "wingOpen": 1
+  }
+ }
+}

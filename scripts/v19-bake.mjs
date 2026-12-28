@@ -11,6 +11,7 @@ import { kept } from './v19-kept.mjs'
 import { ask, asksOf, SHARES } from './v19-asks.mjs'
 import { form } from './v19-form.mjs'
 import { crew } from './v19-crew.mjs'
+import { still } from './v19-mesh.mjs'
 import { planned } from './v19-lean.mjs'
 import { dress, makeField } from '../src/v19/field.js'
 import { survey, makePaint, soilMap } from '../src/v19/paint.js'
@@ -77,6 +78,8 @@ const water = [], flow = []
   if (dams.length) throw new Error(`the river's bed dams it: ${told(dams, 'high')}`)
 }
 
+const level = still(sheets, water)
+
 // A pack is held to the ground it draws; the rest of its margin is a neighbour's, drawn and checked in that one's pack.
 const drawn = (x, z) => [[0, 0], [OVER, 0], [-OVER, 0], [0, OVER], [0, -OVER]].some(([a, b]) => sectors.includes(world.sectorAt(x + a, z + b)))
 const kind = Uint8Array.from(G.room, (r, k) => (!drawn(D.x0 + (k % G.w) * RES, D.z0 + Math.floor(k / G.w) * RES) ? (r === OUT ? 5 : 4) : r === OUT ? 3 : G.slide[k] ? 2 : r >= 0 ? 1 : 0)), s = graph.nodes[graph.of[J.start]] ?? graph.nodes[0]
@@ -86,7 +89,7 @@ const beyond = [...graph.nodes.reduce((m, d) => ((J.far[d.zone] || (d.kept && !d
 const walk = { nodes: graph.nodes.map((d) => [...r2([d.x, d.y, d.z]), d.home, d.kept, Math.round(d.area)]), ways: graph.ways.map(way), drops: graph.drops.map(way), slides: graph.slides.map((s) => [...way(s), r2(s.leg)]), built: graph.built.map(way), beyond: beyond.map((d) => r2([d.x, d.y, d.z])) }
 // The sector is one mesh, so a level of it has no crack anywhere; it is cut into tiles only once it is decimated. It is kept between bakes, so that how it is drawn can be changed and looked at in seconds. It is known by the ground, the code that makes it and all else form() is given, rounded, since the last digit differs from one kind of machine to another.
 const given = JSON.stringify([walk, graph.corners.map(way), J.links, sheets, [s.x, s.y, s.z]], (_, v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v))
-const [shape, was] = await kept(`s${sectors.join('-')}-mesh`, ['./v19-form.mjs', './v19-former.mjs', './v19-narrow.mjs', '../src/v19/graph.js'].map((f) => new URL(f, import.meta.url).href), [...Object.values(G).filter(ArrayBuffer.isView), graph.of, kind, past, given, readFileSync(new URL(import.meta.url), 'utf8').split('await kept(')[0], ...(asks ? [asks.at, ask.toString(), ...SHARES.map((n) => asks[n])] : [])], async () => (asks && ask(D, asks), { ...await form(J, D, { past, kind, walk, corners: graph.corners.map(way), of: graph.of, start: [s.x, s.y, s.z], sheets }, lap), walls: D.walls, over: D.over, under: D.under, step: D.step }))
+const [shape, was] = await kept(`s${sectors.join('-')}-mesh`, ['./v19-form.mjs', './v19-former.mjs', './v19-narrow.mjs', '../src/v19/graph.js'].map((f) => new URL(f, import.meta.url).href), [...Object.values(G).filter(ArrayBuffer.isView), graph.of, kind, past, given, readFileSync(new URL(import.meta.url), 'utf8').split('await kept(')[0], ...(asks ? [asks.at, ask.toString(), ...SHARES.map((n) => asks[n])] : [])], async () => (asks && ask(D, asks), { ...await form(J, D, { past, kind, walk, corners: graph.corners.map(way), of: graph.of, start: [s.x, s.y, s.z], sheets, still: level }, lap), walls: D.walls, over: D.over, under: D.under, step: D.step }))
 if (was) { for (const k of ['walls', 'over', 'under', 'step']) D[k].set(shape[k]); lap(`mesh kept: ${(shape.near.idx.length / 3000).toFixed(0)}k triangles`) }
 let { M, near } = shape
 // A corner the mesh is walked across is a way like any other, and brings the ground past it home.
@@ -95,7 +98,7 @@ for (const [a, b, pts] of shape.met) {
   if (graph.nodes[a].home !== graph.nodes[b].home) { const zone = graph.nodes[graph.nodes[a].home ? b : a].zone; graph.nodes.forEach((d, i) => { if (d.zone === zone) d.home = walk.nodes[i][3] = 1 }) }
 }
 // Imported here, as everything above the mesh is part of what it is known by.
-if (sectors.length === 1) ({ near, M } = await (await import('./v19-border.mjs')).border({ near, M }, { s: sectors[0], seed, world, J, D, kind, walk, of: graph.of, start: [s.x, s.y, s.z], sheets, still: water.filter(({ kind }) => kind !== 'lip' && kind !== 'fall').flatMap(({ at, n }) => sheets.slice(at / 4, at / 4 + n)) }, lap))
+if (sectors.length === 1) ({ near, M } = await (await import('./v19-border.mjs')).border({ near, M }, { s: sectors[0], seed, world, J, D, kind, walk, of: graph.of, start: [s.x, s.y, s.z], sheets, still: level }, lap))
 const cuts = LEVELS.map(({ size, err, cap = Infinity }, l) => { if (l) M = lighten(decimate(M, err, false), size, cap, CAPS.map((c) => c * err)); return cut(shade(l ? M : near, err, D), size, X0, Z0) })
 hang(cuts, LEVELS.map((L) => L.size), SIDES)
 const jobs = cuts.flatMap((list, l) => list.map((t) => ['tile', t, { l, s: LEVELS[l].size }]))

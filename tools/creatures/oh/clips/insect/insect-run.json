@@ -1,0 +1,24 @@
+{
+ "note": "Scurry: fast tripod, body low and head held forward.",
+ "stride": 0.2,
+ "stepHeight": 0.24,
+ "duty": 0.46,
+ "toeOff": 0,
+ "crouch": 0.06,
+ "duration": 0.44,
+ "samples": 22,
+ "phases": {
+  "leg1Left": 0,
+  "leg2Right": 0.04,
+  "leg3Left": 0.08,
+  "leg1Right": 0.5,
+  "leg2Left": 0.54,
+  "leg3Right": 0.58
+ },
+ "bodyBob": 0.024,
+ "bobFreq": 2,
+ "bodySway": 0.014,
+ "spineYaw": 0.05,
+ "headPitch": 0.12,
+ "headBob": 0.02
+}

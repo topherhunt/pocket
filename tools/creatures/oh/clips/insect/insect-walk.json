@@ -1,0 +1,25 @@
+{
+ "note": "Alternating tripod with a weighty roll over each set and a nodding head.",
+ "stride": 0.16,
+ "stepHeight": 0.2,
+ "duty": 0.6,
+ "toeOff": 0,
+ "crouch": 0.04,
+ "duration": 0.9,
+ "samples": 28,
+ "phases": {
+  "leg1Left": 0,
+  "leg2Right": 0.04,
+  "leg3Left": 0.08,
+  "leg1Right": 0.5,
+  "leg2Left": 0.54,
+  "leg3Right": 0.58
+ },
+ "bodyBob": 0.018,
+ "bobFreq": 2,
+ "bodySway": 0.014,
+ "spineYaw": 0.05,
+ "spineRoll": 0.03,
+ "headPitch": 0.04,
+ "headBob": 0.06
+}

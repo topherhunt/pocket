@@ -1,0 +1,22 @@
+{
+  "kind": "pose",
+  "flow": true,
+  "crouch": -0.5,
+  "note": "Shot down in flight: its fins go slack, the nose drops, and it ploughs into the ground and slews to a stop.",
+  "samples": 52,
+  "loops": false,
+  "floor": false,
+  "fit": {
+    "limp": [
+      0.6,
+      1.1
+    ]
+  },
+  "keys": [
+    {"t": 0, "pose": {}},
+    {"t": 0.12, "hit": true, "pose": {"root": {"lift": 0.03, "fore": -0.1, "pitch": -0.2}, "wings": {"spread": 0.4}}},
+    {"t": 0.6, "hit": true, "pose": {"root": {"lift": -0.36, "fore": 0.3, "pitch": 0.6}, "head": {"pitch": -0.2}, "tail": {"pitch": -0.4}, "wings": {"spread": 1}}},
+    {"t": 0.85, "pose": {"root": {"lift": -0.44, "fore": 0.6, "pitch": 0.15, "yaw": 0.35, "roll": 0.1}, "tail": {"pitch": 0.2, "yaw": -0.5}, "wings": {"spread": 0.5}}},
+    {"t": 1.2, "pose": {"root": {"lift": -0.5, "fore": 0.8, "pitch": 0, "yaw": 0.6, "roll": 0}, "head": {"pitch": 0}, "tail": {"pitch": 0, "yaw": -0.8}, "wings": {"spread": 0}}}
+  ]
+}

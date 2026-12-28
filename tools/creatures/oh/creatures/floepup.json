@@ -1,0 +1,33 @@
+{
+ "clips": {
+  "oh_walk": "quadruped/odd-walk-galumph",
+  "oh_attack": "quadruped/odd-attack-bellyslam",
+  "oh_flinch": "quadruped/flinch",
+  "oh_knockdown": "quadruped/odd-knockdown-flop",
+  "oh_death": "quadruped/odd-die-flop",
+  "oh_idle": "quadruped/idle"
+ },
+ "tweaks": {
+  "oh_flinch": {
+   "fit": {},
+   "scale": {
+    "root": 0.6
+   }
+  },
+  "oh_idle": {
+   "headBob": 0.07,
+   "headYaw": 0.16,
+   "bodyBob": 0.012
+  },
+  "oh_death": {
+   "scale": {
+    "legs": 0.4
+   }
+  },
+  "oh_knockdown": {
+   "scale": {
+    "legs": 0.6
+   }
+  }
+ }
+}

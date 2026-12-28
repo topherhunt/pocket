@@ -1,0 +1,21 @@
+{
+ "note": "Cruising: a strong travelling tail beat with the head countering it and the body rolling into each stroke.",
+ "duration": 0.9,
+ "samples": 36,
+ "airborne": true,
+ "stride": 0,
+ "duty": 1,
+ "stepHeight": 0,
+ "toeOff": 0,
+ "crouch": -0.4,
+ "bodyBob": 0.06,
+ "bodySway": 0.025,
+ "tailSway": 1.0,
+ "tailLag": 0.65,
+ "headYaw": 0.16,
+ "headYawPhase": 3.1416,
+ "spineRoll": 0.09,
+ "wingSweep": -0.4,
+ "wingBeat": 0.2,
+ "wingFreq": 2
+}

@@ -1,0 +1,137 @@
+{
+ "kind": "pose",
+ "loops": false,
+ "note": "The head snaps back and ducks toward the shell, which rocks, then it peeks out again.",
+ "flow": true,
+ "bodyPath": true,
+ "waves": 1,
+ "samples": 18,
+ "keys": [
+  {
+   "t": 0,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": 0,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "head": {
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "tail": {
+     "wave": 0,
+     "phase": 0,
+     "yaw": 0,
+     "curl": 0,
+     "pitch": 0
+    }
+   }
+  },
+  {
+   "t": 0.1,
+   "hit": true,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": -0.2,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0.08
+    },
+    "head": {
+     "pitch": 0.7,
+     "yaw": 0.35,
+     "roll": 0
+    },
+    "tail": {
+     "wave": 0,
+     "phase": 0,
+     "yaw": 0,
+     "curl": 0,
+     "pitch": 0
+    }
+   }
+  },
+  {
+   "t": 0.3,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": -0.18,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0,
+     "roll": -0.05
+    },
+    "head": {
+     "pitch": 0.75,
+     "yaw": 0.2,
+     "roll": 0
+    },
+    "tail": {
+     "wave": 0,
+     "phase": 0,
+     "yaw": 0,
+     "curl": 0,
+     "pitch": 0
+    }
+   }
+  },
+  {
+   "t": 0.52,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": -0.05,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "head": {
+     "pitch": -0.3,
+     "yaw": -0.25,
+     "roll": 0
+    },
+    "tail": {
+     "wave": 0,
+     "phase": 0,
+     "yaw": 0,
+     "curl": 0,
+     "pitch": 0
+    }
+   }
+  },
+  {
+   "t": 0.75,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": 0,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "head": {
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "tail": {
+     "wave": 0,
+     "phase": 0,
+     "yaw": 0,
+     "curl": 0,
+     "pitch": 0
+    }
+   }
+  }
+ ]
+}

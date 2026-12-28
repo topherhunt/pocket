@@ -1,0 +1,30 @@
+{
+ "clips": {
+  "oh_attack": "openheroes/gloomwing-attack",
+  "oh_attack2": "quadruped/attack-tail",
+  "oh_flinch": "quadruped/odd-flinch-flare",
+  "oh_knockdown": "quadruped/odd-knockdown-flop",
+  "oh_death": "quadruped/odd-die-flop",
+  "oh_sleep": "quadruped/sleep",
+  "oh_fly": "quadruped/fly",
+  "oh_idle": "quadruped/idle",
+  "oh_walk": "quadruped/walk"
+ },
+ "tweaks": {
+  "oh_attack": {
+   "fit": {}
+  },
+  "oh_attack2": {
+   "fit": {}
+  },
+  "oh_walk": {
+   "stride": 0.3,
+   "crouch": 0.06,
+   "stepHeight": 0.07
+  },
+  "oh_idle": {
+   "wingBeat": 0.09,
+   "wingFreq": 1
+  }
+ }
+}

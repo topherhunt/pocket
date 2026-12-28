@@ -1,0 +1,597 @@
+{
+ "clips": {
+  "oh_idle": "fish/air-idle",
+  "oh_walk": "fish/air-swim",
+  "oh_run": "fish/air-dart",
+  "oh_attack": "fish/air-attack",
+  "oh_attack2": "fish/air-attack-tailslap",
+  "oh_flinch": "fish/air-flinch"
+ },
+ "tweaks": {
+  "oh_idle": {
+   "duration": 3.6,
+   "wingFreq": 1,
+   "tailSway": 0.3
+  },
+  "oh_walk": {
+   "duration": 1.4,
+   "tailSway": 0.7,
+   "wingBeat": 0.4,
+   "wingSweep": -0.1
+  },
+  "oh_run": {
+   "duration": 0.7,
+   "tailSway": 1
+  },
+  "oh_attack": {
+   "scale": {
+    "tail": 0.8
+   }
+  }
+ },
+ "own": {
+  "oh_knockdown": {
+   "kind": "pose",
+   "flow": true,
+   "crouch": -0.4,
+   "note": "Blasted out of the water-air: hurled up and back tumbling, it slaps down on its side, flaps twice on the ground, then rights itself and swims back up.",
+   "samples": 64,
+   "loops": false,
+   "floor": false,
+   "keys": [
+    {
+     "t": 0,
+     "pose": {}
+    },
+    {
+     "t": 0.12,
+     "pose": {
+      "root": {
+       "lift": 0.18433333333333338,
+       "fore": -0.2,
+       "roll": 0.5,
+       "pitch": -0.3
+      },
+      "head": {
+       "yaw": -0.5
+      },
+      "tail": {
+       "yaw": -1.2
+      },
+      "wings": {
+       "spread": 1,
+       "sweep": 0,
+       "tuck": 0
+      }
+     },
+     "hit": true
+    },
+    {
+     "t": 0.34,
+     "pose": {
+      "root": {
+       "lift": 0.6144444444444446,
+       "fore": -0.45,
+       "roll": 3.4,
+       "pitch": -0.6,
+       "yaw": 0.15
+      },
+      "tail": {
+       "yaw": 0.8
+      },
+      "wings": {
+       "spread": -0.8800000000000001,
+       "sweep": 0.2,
+       "tuck": -0.6400000000000001
+      }
+     }
+    },
+    {
+     "t": 0.64,
+     "pose": {
+      "root": {
+       "lift": -1.019994007911947,
+       "fore": -0.6,
+       "roll": 4.81,
+       "pitch": 0,
+       "yaw": 0
+      },
+      "head": {
+       "yaw": 0.25
+      },
+      "tail": {
+       "yaw": -0.5
+      },
+      "wings": {
+       "spread": -2.2,
+       "sweep": 0.5,
+       "tuck": -1.6
+      }
+     },
+     "hit": true
+    },
+    {
+     "t": 0.76,
+     "pose": {
+      "root": {
+       "lift": -0.5199940079119469,
+       "roll": 4.7
+      },
+      "tail": {
+       "yaw": 0.6
+      }
+     }
+    },
+    {
+     "t": 0.9,
+     "pose": {
+      "root": {
+       "lift": -1.019994007911947,
+       "roll": 4.81
+      },
+      "tail": {
+       "yaw": -0.2
+      },
+      "head": {
+       "yaw": 0
+      }
+     },
+     "hit": true
+    },
+    {
+     "t": 1.2,
+     "pose": {
+      "tail": {
+       "yaw": 0.1,
+       "pitch": 0
+      },
+      "wings": {
+       "spread": -2.2,
+       "sweep": 0.5,
+       "tuck": -1.6
+      }
+     }
+    },
+    {
+     "t": 1.34,
+     "pose": {
+      "root": {
+       "lift": -0.11999400791194692,
+       "pitch": -0.15
+      },
+      "head": {
+       "yaw": -0.45
+      },
+      "tail": {
+       "yaw": 1.3
+      }
+     }
+    },
+    {
+     "t": 1.48,
+     "pose": {
+      "root": {
+       "lift": -1.019994007911947,
+       "pitch": 0
+      },
+      "head": {
+       "yaw": 0.3
+      },
+      "tail": {
+       "yaw": -1.1
+      },
+      "wings": {
+       "spread": -2.2,
+       "sweep": 0.5,
+       "tuck": -1.6
+      }
+     },
+     "hit": true
+    },
+    {
+     "t": 1.66,
+     "pose": {
+      "root": {
+       "lift": -0.2,
+       "roll": 5.6,
+       "pitch": -0.3,
+       "fore": -0.35
+      },
+      "head": {
+       "yaw": -0.2
+      },
+      "tail": {
+       "yaw": 1.2
+      },
+      "wings": {
+       "spread": 0.8,
+       "sweep": 0,
+       "tuck": 0
+      }
+     }
+    },
+    {
+     "t": 1.95,
+     "pose": {
+      "root": {
+       "lift": 0.3,
+       "roll": 6.2832,
+       "fore": -0.2,
+       "pitch": -0.2,
+       "yaw": 0
+      },
+      "head": {
+       "yaw": 0.2
+      },
+      "tail": {
+       "yaw": -1
+      }
+     }
+    },
+    {
+     "t": 2.1,
+     "pose": {
+      "head": {
+       "yaw": -0.3
+      },
+      "tail": {
+       "yaw": 0.7
+      }
+     }
+    },
+    {
+     "t": 2.45,
+     "pose": {
+      "root": {
+       "lift": 0,
+       "roll": 6.2832,
+       "fore": 0,
+       "pitch": 0
+      },
+      "head": {
+       "yaw": 0
+      },
+      "tail": {
+       "yaw": 0
+      },
+      "wings": {
+       "spread": 0,
+       "sweep": 0,
+       "tuck": 0
+      }
+     }
+    }
+   ]
+  },
+  "oh_death": {
+   "kind": "pose",
+   "flow": true,
+   "crouch": -0.4,
+   "note": "Stunned: it rolls belly-over, sinks in a slow wobble, hits the ground on its side, gives one weak flop and a twitch, and goes slack.",
+   "samples": 60,
+   "loops": false,
+   "floor": false,
+   "keys": [
+    {
+     "t": 0,
+     "pose": {}
+    },
+    {
+     "t": 0.12,
+     "pose": {
+      "root": {
+       "lift": 0.24577777777777784,
+       "fore": -0.2,
+       "pitch": -0.35
+      },
+      "head": {
+       "yaw": -0.5,
+       "pitch": -0.3
+      },
+      "tail": {
+       "yaw": -1.2
+      },
+      "wings": {
+       "spread": 1,
+       "sweep": 0,
+       "tuck": 0
+      }
+     },
+     "hit": true
+    },
+    {
+     "t": 0.4,
+     "pose": {
+      "root": {
+       "roll": -1.3,
+       "pitch": 0.15,
+       "fore": -0.25,
+       "lift": 0.18433333333333338
+      },
+      "head": {
+       "yaw": 0.3,
+       "pitch": 0
+      },
+      "tail": {
+       "yaw": 0.7
+      }
+     }
+    },
+    {
+     "t": 0.7,
+     "pose": {
+      "root": {
+       "roll": -3,
+       "lift": -0.3,
+       "pitch": 0.25,
+       "yaw": 0.2
+      },
+      "tail": {
+       "yaw": -0.6
+      },
+      "wings": {
+       "spread": -1.1,
+       "sweep": 0.25,
+       "tuck": -0.8
+      }
+     }
+    },
+    {
+     "t": 1.1,
+     "pose": {
+      "root": {
+       "roll": -1.5,
+       "yaw": 0,
+       "lift": -1.019994007911947,
+       "pitch": 0.1,
+       "fore": -0.3
+      },
+      "head": {
+       "yaw": 0
+      },
+      "tail": {
+       "yaw": 0.4
+      },
+      "wings": {
+       "spread": -2.2,
+       "sweep": 0.5,
+       "tuck": -1.6
+      }
+     },
+     "hit": true
+    },
+    {
+     "t": 1.3,
+     "pose": {
+      "root": {
+       "lift": -0.9699940079119471
+      },
+      "tail": {
+       "yaw": -0.2
+      }
+     }
+    },
+    {
+     "t": 1.55,
+     "pose": {
+      "root": {
+       "lift": -0.1939061419169108,
+       "pitch": -0.2
+      },
+      "head": {
+       "yaw": -0.45
+      },
+      "tail": {
+       "yaw": 1.4
+      }
+     }
+    },
+    {
+     "t": 1.72,
+     "pose": {
+      "root": {
+       "lift": -1.019994007911947,
+       "pitch": 0
+      },
+      "head": {
+       "yaw": 0.2
+      },
+      "tail": {
+       "yaw": -0.7
+      }
+     },
+     "hit": true
+    },
+    {
+     "t": 2,
+     "pose": {
+      "head": {
+       "yaw": 0
+      },
+      "tail": {
+       "yaw": 0.35
+      }
+     }
+    },
+    {
+     "t": 2.12,
+     "pose": {
+      "tail": {
+       "yaw": 0.6
+      }
+     }
+    },
+    {
+     "t": 2.4,
+     "pose": {
+      "head": {
+       "yaw": 0.15,
+       "pitch": 0.15
+      },
+      "tail": {
+       "yaw": 0.25
+      },
+      "wings": {
+       "spread": -2.2,
+       "sweep": 0.5,
+       "tuck": -1.6
+      }
+     }
+    }
+   ]
+  },
+  "oh_death2": {
+   "kind": "pose",
+   "flow": true,
+   "crouch": -0.4,
+   "note": "Its fins fail: it noses over and spirals down, ploughs in snout first, the tail stands a moment and then keels over flat.",
+   "samples": 60,
+   "loops": false,
+   "floor": false,
+   "keys": [
+    {
+     "t": 0,
+     "pose": {}
+    },
+    {
+     "t": 0.14,
+     "pose": {
+      "root": {
+       "lift": 0.18433333333333338,
+       "pitch": -0.2
+      },
+      "head": {
+       "pitch": -0.4
+      },
+      "tail": {
+       "yaw": 0.8,
+       "pitch": 0
+      },
+      "wings": {
+       "spread": 1,
+       "sweep": 0,
+       "tuck": 0
+      }
+     },
+     "hit": true
+    },
+    {
+     "t": 0.6,
+     "pose": {
+      "root": {
+       "lift": 0.2,
+       "pitch": 0.7,
+       "yaw": 1.6,
+       "roll": -0.5
+      },
+      "head": {
+       "pitch": 0.2
+      },
+      "tail": {
+       "yaw": -0.9,
+       "pitch": 0.2
+      },
+      "wings": {
+       "spread": 0,
+       "sweep": -0.6,
+       "tuck": 0
+      }
+     }
+    },
+    {
+     "t": 1.05,
+     "pose": {
+      "root": {
+       "lift": -1.0482318765607974,
+       "pitch": 1.15,
+       "yaw": 2.9,
+       "roll": -0.9,
+       "fore": 0.2
+      },
+      "tail": {
+       "yaw": 0.7,
+       "pitch": 0.4
+      },
+      "wings": {
+       "spread": -1.54,
+       "sweep": 0.35,
+       "tuck": -1.1199999999999999
+      }
+     },
+     "hit": true
+    },
+    {
+     "t": 1.3,
+     "pose": {
+      "root": {
+       "pitch": 1,
+       "roll": -0.9
+      },
+      "tail": {
+       "yaw": -0.3
+      }
+     }
+    },
+    {
+     "t": 1.7,
+     "pose": {
+      "root": {
+       "lift": -1.1482318765607975,
+       "pitch": 0.05,
+       "roll": -1.5,
+       "yaw": 3.14
+      },
+      "head": {
+       "pitch": 0
+      },
+      "tail": {
+       "yaw": 0.5,
+       "pitch": 0
+      },
+      "wings": {
+       "spread": -2.2,
+       "sweep": 0.5,
+       "tuck": -1.6
+      }
+     },
+     "hit": true
+    },
+    {
+     "t": 1.85,
+     "pose": {
+      "root": {
+       "lift": -0.8982318765607975
+      }
+     }
+    },
+    {
+     "t": 2,
+     "pose": {
+      "root": {
+       "lift": -1.1482318765607975
+      },
+      "tail": {
+       "yaw": -0.25
+      }
+     }
+    },
+    {
+     "t": 2.3,
+     "pose": {
+      "tail": {
+       "yaw": 0.2
+      },
+      "head": {
+       "yaw": 0.2
+      },
+      "wings": {
+       "spread": -2.2,
+       "sweep": 0.5,
+       "tuck": -1.6
+      }
+     }
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,23 @@
+{
+  "kind": "pose",
+  "flow": true,
+  "note": "Scythe over scythe: the flayer springs off its four legs with the right scythe thrown out wide behind it, lands reaping that blade across the target, then swings its whole body back the other way behind the left, and hops clear.",
+  "samples": 64,
+  "crouch": 0.03,
+  "limits": {
+    "fold": 2.6
+  },
+  "keys": [
+    {"t": 0, "pose": {}},
+    {"t": 0.2, "pose": {"root": {"lift": -0.12, "fore": -0.12, "pitch": 0.04}, "spine": {"yaw": -0.3, "pitch": 0.1}, "head": {"yaw": 0.2}, "arms": {"right": {"raise": 0.4, "spread": 0.5, "elbow": 0.3, "twist": -0.3}, "left": {"raise": 0.5, "elbow": 0.35, "spread": -0.45, "twist": 1.2}}, "legs": {"all": {"lift": 0, "fore": 0, "pitch": 0}}, "tail": {"pitch": 0.15, "yaw": 0.2}}},
+    {"t": 0.42, "pose": {"root": {"lift": 0.14, "fore": 0.28, "pitch": -0.14, "yaw": -0.12}, "spine": {"yaw": -0.75, "pitch": -0.2}, "head": {"yaw": 0.6, "pitch": 0}, "arms": {"right": {"raise": 1.1, "spread": 1.2, "elbow": 0.2, "twist": -0.5}, "left": {"raise": 0.6, "elbow": 0.35, "spread": -0.5, "twist": 1.5}}, "legs": {"all": {"lift": 0.14, "fore": 0.28, "pitch": 0.3}}, "tail": {"pitch": -0.1, "yaw": 0.4}}},
+    {"t": 0.56, "hit": true, "pose": {"root": {"lift": -0.08, "fore": 0.55, "pitch": 0.12, "yaw": 0.12}, "spine": {"yaw": 0.55, "pitch": 0.3}, "head": {"yaw": -0.4, "pitch": -0.2}, "arms": {"right": {"raise": 0.9, "spread": -0.5, "elbow": -0.5, "twist": 1.2}, "left": {"raise": 0.5, "spread": 0.4, "elbow": 0.3, "twist": 0.2}}, "legs": {"all": {"lift": 0, "fore": 0.55, "pitch": 0}}, "tail": {"pitch": 0.1, "yaw": -0.3}}},
+    {"t": 0.68, "pose": {"root": {"lift": -0.09, "fore": 0.58, "yaw": 0.2}, "spine": {"yaw": 0.85, "pitch": 0.3}, "head": {"yaw": -0.65}, "arms": {"right": {"raise": 0.3, "spread": -0.6, "elbow": -0.2, "twist": 1.8}, "left": {"raise": 0.9, "spread": 1, "elbow": 0.2, "twist": -0.4}}, "legs": {"all": {"lift": 0, "fore": 0.55, "pitch": 0}}, "tail": {"yaw": -0.5}}},
+    {"t": 0.82, "pose": {"root": {"lift": -0.04, "fore": 0.62, "pitch": 0.02, "yaw": 0.16}, "spine": {"yaw": 0.75, "pitch": -0.05}, "arms": {"left": {"raise": 1.2, "spread": 1.2, "elbow": 0.2, "twist": -0.5}, "right": {"raise": 0.4, "spread": -0.45, "elbow": 0.35, "twist": 1.5}}, "legs": {"frontLeft": {"lift": 0.1, "fore": 0.68, "pitch": 0.3}}}},
+    {"t": 0.95, "hit": true, "pose": {"root": {"lift": -0.1, "fore": 0.74, "pitch": 0.14, "yaw": -0.14}, "spine": {"yaw": -0.55, "pitch": 0.3}, "head": {"yaw": 0.4}, "arms": {"left": {"raise": 0.9, "spread": -0.5, "elbow": -0.5, "twist": 1.2}, "right": {"raise": 0.5, "spread": 0.1, "elbow": 0.3, "twist": 0.6}}, "legs": {"frontLeft": {"lift": 0, "fore": 0.8, "pitch": 0}, "frontRight": {"lift": 0, "fore": 0.55, "pitch": 0}, "hindLeft": {"lift": 0, "fore": 0.55, "pitch": 0}, "hindRight": {"lift": 0, "fore": 0.55, "pitch": 0}}, "tail": {"yaw": 0.4}}},
+    {"t": 1.08, "pose": {"root": {"lift": -0.11, "yaw": -0.2}, "spine": {"yaw": -0.85, "pitch": 0.32}, "head": {"yaw": 0.65}, "arms": {"left": {"raise": 0.3, "spread": -0.6, "elbow": -0.2, "twist": 1.8}}, "legs": {"frontLeft": {"lift": 0, "fore": 0.8, "pitch": 0}, "frontRight": {"lift": 0, "fore": 0.55, "pitch": 0}, "hindLeft": {"lift": 0, "fore": 0.55, "pitch": 0}, "hindRight": {"lift": 0, "fore": 0.55, "pitch": 0}}, "tail": {"yaw": 0.55}}},
+    {"t": 1.32, "pose": {"root": {"lift": 0.12, "fore": 0.3, "pitch": -0.1, "yaw": 0}, "spine": {"yaw": 0, "pitch": 0}, "head": {"yaw": 0, "pitch": 0}, "arms": {"left": {"raise": 0.5, "elbow": 0.35, "spread": -0.45, "twist": 1.2}, "right": {"raise": 0.5, "elbow": 0.35, "spread": -0.45, "twist": 1.2}}, "legs": {"all": {"lift": 0.14, "fore": 0.3, "pitch": 0.2}}, "tail": {"yaw": 0, "pitch": 0}}},
+    {"t": 1.52, "pose": {"root": {"lift": -0.08, "fore": 0, "pitch": 0}, "legs": {"all": {"lift": 0, "fore": 0, "pitch": 0}}}},
+    {"t": 1.8, "pose": {}}
+  ]
+}

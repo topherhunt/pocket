@@ -1,0 +1,21 @@
+{
+  "airborne": true,
+  "stride": 0,
+  "duty": 1,
+  "stepHeight": 0,
+  "toeOff": 0,
+  "wingOpen": 1,
+  "note": "Hovering: slow rolling beats of its fins hold it in the air as the long tail sways.",
+  "duration": 2.4,
+  "samples": 40,
+  "crouch": -0.5,
+  "bodyBob": 0.03,
+  "bobFreq": 1,
+  "bobPhase": 1.57,
+  "wingFreq": 1,
+  "wingBeat": 0.4,
+  "wingTwist": 0.2,
+  "tailSway": 0.35,
+  "tailLift": 0.1,
+  "headYaw": 0.06
+}

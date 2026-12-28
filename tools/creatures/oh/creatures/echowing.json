@@ -1,0 +1,30 @@
+{
+ "clips": {
+  "oh_idle": "wyvern/air-idle",
+  "oh_walk": "wyvern/air-walk",
+  "oh_flinch": "wyvern/air-flinch",
+  "oh_fly": "wyvern/air-fly",
+  "oh_attack": "wyvern/air-attack-slam",
+  "oh_attack2": "wyvern/air-attack-cross",
+  "oh_knockdown": "wyvern/air-knockdown-faceplant",
+  "oh_death": "wyvern/air-die-knees",
+  "oh_death2": "wyvern/air-die-spin"
+ },
+ "tweaks": {
+  "oh_death2": {
+   "scale": {
+    "wings": 0.2
+   }
+  },
+  "oh_knockdown": {
+   "scale": {
+    "root": 0.9
+   }
+  },
+  "oh_death": {
+   "scale": {
+    "root": 0.9
+   }
+  }
+ }
+}

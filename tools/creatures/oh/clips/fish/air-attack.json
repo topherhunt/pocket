@@ -1,0 +1,134 @@
+{
+ "kind": "pose",
+ "flow": true,
+ "crouch": -0.4,
+ "note": "Coils into an S with the head drawn back, one tail stroke fires it forward into a bite, it wrenches the mouthful side to side and backs off.",
+ "samples": 40,
+ "keys": [
+  {
+   "t": 0,
+   "pose": {}
+  },
+  {
+   "t": 0.3,
+   "pose": {
+    "root": {
+     "fore": -0.3,
+     "yaw": 0.15,
+     "pitch": -0.08
+    },
+    "head": {
+     "yaw": 0.35,
+     "pitch": -0.3
+    },
+    "tail": {
+     "yaw": 1.6
+    },
+    "wings": {
+     "spread": 0.9
+    }
+   }
+  },
+  {
+   "t": 0.4,
+   "pose": {
+    "root": {
+     "fore": -0.33
+    }
+   }
+  },
+  {
+   "t": 0.55,
+   "pose": {
+    "root": {
+     "fore": 0.55,
+     "yaw": -0.08,
+     "pitch": 0.1
+    },
+    "head": {
+     "yaw": -0.1,
+     "pitch": 0.4
+    },
+    "tail": {
+     "yaw": -1.0
+    },
+    "wings": {
+     "spread": 0,
+     "sweep": -1.0
+    }
+   },
+   "hit": true
+  },
+  {
+   "t": 0.68,
+   "pose": {
+    "root": {
+     "yaw": 0.4,
+     "roll": 0.4
+    },
+    "head": {
+     "yaw": 0.35
+    },
+    "tail": {
+     "yaw": 0.9
+    }
+   }
+  },
+  {
+   "t": 0.82,
+   "pose": {
+    "root": {
+     "yaw": -0.4,
+     "roll": -0.4
+    },
+    "head": {
+     "yaw": -0.35
+    },
+    "tail": {
+     "yaw": -0.9
+    }
+   }
+  },
+  {
+   "t": 0.96,
+   "pose": {
+    "root": {
+     "yaw": 0.22,
+     "roll": 0.2
+    },
+    "head": {
+     "yaw": 0.2
+    },
+    "tail": {
+     "yaw": 0.5
+    }
+   }
+  },
+  {
+   "t": 1.15,
+   "pose": {
+    "root": {
+     "fore": 0.15,
+     "yaw": 0,
+     "roll": 0,
+     "pitch": 0
+    },
+    "head": {
+     "yaw": 0,
+     "pitch": 0
+    },
+    "tail": {
+     "yaw": -0.35
+    },
+    "wings": {
+     "sweep": 0,
+     "spread": 0.6
+    }
+   }
+  },
+  {
+   "t": 1.45,
+   "pose": {}
+  }
+ ]
+}

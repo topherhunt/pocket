@@ -1,0 +1,25 @@
+{
+ "note": "Lizard scuttle: fast diagonal trot, back thrashing into an S with each step.",
+ "samples": 28,
+ "toeOff": 0.25,
+ "duration": 0.46,
+ "stride": 0.3,
+ "stepHeight": 0.12,
+ "duty": 0.55,
+ "crouch": 0.07,
+ "phases": {
+  "hindLeft": 0,
+  "frontRight": 0.05,
+  "hindRight": 0.5,
+  "frontLeft": 0.55
+ },
+ "bodyBob": 0.014,
+ "bodySway": 0.02,
+ "spineYaw": 0.3,
+ "spineRoll": 0.05,
+ "headBob": 0.05,
+ "tailSway": 0.6,
+ "tailPitch": 0.12,
+ "tailLift": 0.05,
+ "headPitch": -0.1
+}

@@ -1,0 +1,194 @@
+{
+ "kind": "pose",
+ "note": "Sprawled rest: deep slow breaths, the head lifts and swings to look one way then the other, the tail sweeps lazily along the ground.",
+ "crouch": 0.03,
+ "limits": {
+  "fold": 2.6
+ },
+ "keys": [
+  {
+   "t": 0,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": 0,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "spine": {
+     "pitch": 0,
+     "yaw": 0
+    },
+    "head": {
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "tail": {
+     "pitch": 0,
+     "yaw": 0
+    }
+   }
+  },
+  {
+   "t": 0.9,
+   "pose": {
+    "root": {
+     "lift": 0.013,
+     "fore": 0,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "spine": {
+     "pitch": -0.03,
+     "yaw": 0.03
+    },
+    "head": {
+     "pitch": -0.12,
+     "yaw": 0.05,
+     "roll": 0
+    },
+    "tail": {
+     "pitch": 0.02,
+     "yaw": 0.2
+    }
+   }
+  },
+  {
+   "t": 1.7,
+   "pose": {
+    "root": {
+     "lift": -0.008,
+     "fore": 0,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "spine": {
+     "pitch": 0.02,
+     "yaw": 0.06
+    },
+    "head": {
+     "pitch": -0.2,
+     "yaw": 0.34,
+     "roll": 0.06
+    },
+    "tail": {
+     "pitch": 0,
+     "yaw": 0.34
+    }
+   }
+  },
+  {
+   "t": 2.6,
+   "pose": {
+    "root": {
+     "lift": 0.013,
+     "fore": 0,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "spine": {
+     "pitch": -0.03,
+     "yaw": 0
+    },
+    "head": {
+     "pitch": -0.18,
+     "yaw": 0.3,
+     "roll": 0.05
+    },
+    "tail": {
+     "pitch": 0.04,
+     "yaw": 0.05
+    }
+   }
+  },
+  {
+   "t": 3.5,
+   "pose": {
+    "root": {
+     "lift": -0.008,
+     "fore": 0,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "spine": {
+     "pitch": 0.02,
+     "yaw": -0.06
+    },
+    "head": {
+     "pitch": -0.06,
+     "yaw": -0.26,
+     "roll": -0.05
+    },
+    "tail": {
+     "pitch": 0,
+     "yaw": -0.32
+    }
+   }
+  },
+  {
+   "t": 4.3,
+   "pose": {
+    "root": {
+     "lift": 0.011,
+     "fore": 0,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "spine": {
+     "pitch": -0.025,
+     "yaw": -0.02
+    },
+    "head": {
+     "pitch": 0.06,
+     "yaw": -0.14,
+     "roll": 0
+    },
+    "tail": {
+     "pitch": 0.02,
+     "yaw": -0.15
+    }
+   }
+  },
+  {
+   "t": 5.0,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": 0,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "spine": {
+     "pitch": 0,
+     "yaw": 0
+    },
+    "head": {
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "tail": {
+     "pitch": 0,
+     "yaw": 0
+    }
+   }
+  }
+ ],
+ "flow": true,
+ "samples": 140
+}

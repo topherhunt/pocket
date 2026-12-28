@@ -5,7 +5,7 @@ import { unfold, sharp } from './folds.js'
 
 export const FIRST = 0.2 // the error (m) of the nearest level
 export const ROCK = 0.3 // the error (m) of the nearest level's walls, whose lips and feet stay as its floors have them
-export const HEAVY = { cap: 4500, errs: [0.4, 0.5, 0.65, 0.8, 1] } // the most triangles a chunk should hold of the finest level, and the errors (m) its walls are let go by to get there
+export const HEAVY = { cap: 4500, errs: [0.4, 0.5, 0.65, 0.8, 1] } // the most triangles 64 metres square should hold of the finest level, and the errors (m) its walls are let go by to get there
 export const FINE = 0.05 // the error (m) the sector's chunks may lose before they are joined
 const UNFOLD = { err: 2.5, rounds: 3 } // how far a fold's corner may move, in errors of the level, and how often the mesh is simplified again round the folds left
 const SHORE = [0.6, 3] // the waterline is held by the height within this of the sea (m), so many times over

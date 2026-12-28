@@ -1,0 +1,34 @@
+{
+ "clips": {
+  "oh_idle": "quadruped/idle",
+  "oh_walk": "quadruped/walk",
+  "oh_flinch": "quadruped/flinch",
+  "oh_run": "quadruped/run",
+  "oh_attack": "quadruped/hoof-attack-gore",
+  "oh_knockdown": "quadruped/knockdown-broadside",
+  "oh_death": "quadruped/die-reel",
+  "oh_death2": "quadruped/hoof-death-kneel"
+ },
+ "tweaks": {
+  "oh_walk": {
+   "stride": 0.4,
+   "crouch": 0.08,
+   "duration": 1.2
+  },
+  "oh_run": {
+   "stride": 0.4,
+   "crouch": 0.08
+  },
+  "oh_idle": {
+   "bodyBob": 0.01,
+   "headBob": 0.055,
+   "tailSway": 0.4,
+   "headYaw": 0.1
+  },
+  "oh_attack": {
+   "scale": {
+    "root": 0.75
+   }
+  }
+ }
+}

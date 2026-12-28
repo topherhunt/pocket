@@ -1,0 +1,299 @@
+{
+ "kind": "pose",
+ "flow": true,
+ "crouch": 0.025,
+ "note": "A squat heavy sack: bowled over backwards onto its rump, legs and claws kicking at the sky, it rocks twice and heaves itself forward onto its feet.",
+ "samples": 60,
+ "limits": {
+  "fold": 2.6,
+  "hipLimit": 1.6
+ },
+ "loops": false,
+ "floor": false,
+ "fit": {
+  "limp": [
+   0.5,
+   0.65,
+   1.5,
+   1.9
+  ],
+  "returns": true
+ },
+ "keys": [
+  {
+   "t": 0,
+   "pose": {}
+  },
+  {
+   "t": 0.1,
+   "pose": {
+    "root": {
+     "fore": -0.1,
+     "pitch": -0.25
+    },
+    "head": {
+     "pitch": -0.35
+    },
+    "arms": {
+     "both": {
+      "raise": 0.4,
+      "elbow": 0.2,
+      "spread": 0.6
+     }
+    }
+   },
+   "hit": true
+  },
+  {
+   "t": 0.3,
+   "pose": {
+    "root": {
+     "lift": 0.12,
+     "fore": -0.35,
+     "pitch": -0.9
+    },
+    "arms": {
+     "both": {
+      "raise": 0.9,
+      "elbow": 0.4,
+      "spread": 0.7
+     }
+    },
+    "legs": {
+     "hindLeft": {
+      "fore": 0.15,
+      "lift": 0.18,
+      "lat": 0,
+      "pitch": 0
+     },
+     "hindRight": {
+      "fore": 0.2,
+      "lift": 0.25,
+      "lat": 0,
+      "pitch": 0
+     }
+    }
+   }
+  },
+  {
+   "t": 0.55,
+   "pose": {
+    "root": {
+     "lift": -0.08,
+     "fore": -0.5,
+     "pitch": -1.35
+    },
+    "arms": {
+     "both": {
+      "raise": 0.5,
+      "elbow": 0.2,
+      "spread": 1.0
+     }
+    },
+    "legs": {
+     "hindLeft": {
+      "fore": 0.3,
+      "lift": 0.3,
+      "lat": 0,
+      "pitch": 0
+     },
+     "hindRight": {
+      "fore": 0.35,
+      "lift": 0.4,
+      "lat": 0,
+      "pitch": 0
+     }
+    }
+   },
+   "hit": true
+  },
+  {
+   "t": 0.75,
+   "pose": {
+    "root": {
+     "pitch": -1.0
+    },
+    "legs": {
+     "hindLeft": {
+      "fore": 0.35,
+      "lift": 0.4,
+      "lat": 0,
+      "pitch": 0
+     },
+     "hindRight": {
+      "fore": 0.2,
+      "lift": 0.2,
+      "lat": 0,
+      "pitch": 0
+     }
+    }
+   }
+  },
+  {
+   "t": 0.98,
+   "pose": {
+    "root": {
+     "pitch": -1.42
+    },
+    "arms": {
+     "both": {
+      "raise": 0.2,
+      "elbow": 0.1,
+      "spread": 1.1
+     }
+    },
+    "legs": {
+     "hindLeft": {
+      "fore": 0.2,
+      "lift": 0.25,
+      "lat": 0,
+      "pitch": 0
+     },
+     "hindRight": {
+      "fore": 0.35,
+      "lift": 0.4,
+      "lat": 0,
+      "pitch": 0
+     }
+    }
+   }
+  },
+  {
+   "t": 1.25,
+   "pose": {
+    "root": {
+     "pitch": -1.2
+    },
+    "legs": {
+     "hindLeft": {
+      "fore": 0.3,
+      "lift": 0.3,
+      "lat": 0,
+      "pitch": 0
+     },
+     "hindRight": {
+      "fore": 0.25,
+      "lift": 0.3,
+      "lat": 0,
+      "pitch": 0
+     }
+    }
+   }
+  },
+  {
+   "t": 1.55,
+   "pose": {
+    "root": {
+     "pitch": -1.45
+    },
+    "arms": {
+     "both": {
+      "raise": 0.6,
+      "elbow": 0.5,
+      "spread": 0.7
+     }
+    }
+   }
+  },
+  {
+   "t": 1.85,
+   "pose": {
+    "root": {
+     "pitch": -0.3,
+     "lift": 0.0,
+     "fore": -0.2
+    },
+    "arms": {
+     "both": {
+      "raise": 1.2,
+      "elbow": 0.3,
+      "spread": 0.3
+     }
+    },
+    "legs": {
+     "hindLeft": {
+      "fore": 0.05,
+      "lift": 0.03,
+      "lat": 0,
+      "pitch": 0
+     },
+     "hindRight": {
+      "fore": 0.05,
+      "lift": 0.03,
+      "lat": 0,
+      "pitch": 0
+     }
+    }
+   }
+  },
+  {
+   "t": 2.08,
+   "pose": {
+    "root": {
+     "pitch": 0.25,
+     "lift": -0.1,
+     "fore": -0.02
+    },
+    "arms": {
+     "both": {
+      "raise": 0.4,
+      "elbow": 0.3,
+      "spread": 0.2
+     }
+    },
+    "legs": {
+     "hindLeft": {
+      "fore": 0,
+      "lift": 0,
+      "lat": 0,
+      "pitch": 0
+     },
+     "hindRight": {
+      "fore": 0,
+      "lift": 0,
+      "lat": 0,
+      "pitch": 0
+     }
+    }
+   }
+  },
+  {
+   "t": 2.3,
+   "pose": {
+    "root": {
+     "pitch": 0,
+     "lift": 0,
+     "fore": 0
+    },
+    "head": {
+     "yaw": 0.4
+    },
+    "spine": {
+     "yaw": 0.2
+    },
+    "arms": {
+     "both": {
+      "raise": 0,
+      "elbow": 0,
+      "spread": 0
+     }
+    }
+   }
+  },
+  {
+   "t": 2.45,
+   "pose": {
+    "head": {
+     "yaw": -0.4
+    },
+    "spine": {
+     "yaw": -0.2
+    }
+   }
+  },
+  {
+   "t": 2.75,
+   "pose": {}
+  }
+ ]
+}

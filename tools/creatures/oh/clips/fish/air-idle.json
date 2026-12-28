@@ -1,0 +1,20 @@
+{
+ "note": "Holding station: a lazy tail beat against a current, the body rising and falling with it, fins sculling.",
+ "duration": 2.6,
+ "samples": 36,
+ "airborne": true,
+ "stride": 0,
+ "duty": 1,
+ "stepHeight": 0,
+ "toeOff": 0,
+ "crouch": -0.4,
+ "bodyBob": 0.09,
+ "bobFreq": 1,
+ "tailSway": 0.4,
+ "tailLag": 0.8,
+ "headYaw": 0.06,
+ "spineRoll": 0.05,
+ "wingBeat": 0.45,
+ "wingFreq": 2,
+ "tailLift": 0.04
+}

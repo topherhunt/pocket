@@ -1,11 +1,13 @@
 // Bakes what v19's water reflects (src/v19/skyline.js) off the ten packs as they ship, into public/world-v19/skyline.bin. Run it after any pack is baked again: node scripts/v19-skyline.mjs [prefix, default s] [name, default skyline]
-// A probe marches the ground (HEIGHT m cells, POOL m past NEAR) outward along each direction, trees and boulders among it nearest first. What a direction holds is the mean colour of all that shows on the way out, each part weighted by the slice of view it fills.
+// A probe marches the ground (HEIGHT m cells, POOL m past NEAR) outward along each direction, trees and boulders among it nearest first. What a direction holds is the mean colour of all that shows on the way out, each part weighted by the slice of view it fills, and darkened as far as other ground keeps the sun off it.
+// Beside it goes <name>-probes.bin, where the probes float: x, y, z and 1 for a far one, as Float32. The viewer shows them with the paths.
 import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { HALF } from '../src/v19/world.js'
 import { FAR, NEAR, diamondDir, diamondOf, gridTransform, packSkyline } from '../src/v19/skyline.js'
 
-const EYE = 0.2, CELL = 2, POOL = 8, OFF = -100
+const EYE = 0.2, AMBIENT = 0.36, DIRECT = 0.99, // of water.js's light on the land, by brightness
+   CELL = 2, POOL = 8, OFF = -100
 // Metres between probes, over an inland sheet and over the sea, and half the square the sea's fill.
 const LAYERS = { near: { az: 128, inland: 12, sea: 50, from: 3, to: NEAR, step: 2 }, far: { az: 512, inland: 30, sea: 100, from: NEAR, to: FAR, step: 8 } }
 const SEA = 2350, TREES = 1400 // no tree further off than this is baked
@@ -17,14 +19,16 @@ const pre = process.argv[2] ?? 's', t0 = performance.now(), dir = 'public/world-
 const owners = readFileSync(`${dir}/sectors.bin`), on = Math.sqrt(owners.length), ownerAt = (x, z) => owners[Math.max(0, Math.min(on - 1, Math.floor(((z + HALF) / (2 * HALF)) * on))) * on + Math.max(0, Math.min(on - 1, Math.floor(((x + HALF) / (2 * HALF)) * on)))]
 
 const n = (2 * HALF) / CELL, H = new Float32Array(n * n).fill(OFF), C = new Float32Array(n * n * 3), W = new Float32Array(n * n * 4) // W: the rock of the faces in a cell, summed, and how many
-const things = [], quads = [], REACH = 64 // a river, which lies at no one level, is cut into sheets this wide (m)
+const things = [], quads = [], probes = [], REACH = 64 // a river, which lies at no one level, is cut into sheets this wide (m)
 /** A lossy picture's pixels, by dwebp. */
 function pixels(file) {
   const ppm = execFileSync('dwebp', ['-quiet', '-ppm', file, '-o', '-'], { maxBuffer: 2 ** 28 }), m = /^P6\s+(\d+)\s+(\d+)\s+255\s/.exec(ppm.subarray(0, 40).toString('latin1'))
   return { w: +m[1], h: +m[2], px: ppm.subarray(m[0].length) }
 }
+let sun
 for (let s = 0; s < 10; s++) {
   const at = `${dir}/${pre}${s}`, index = JSON.parse(readFileSync(`${at}/index.json`, 'utf8')), M = index.map, floor = pixels(`${at}/floor.webp`), land = readFileSync(`${at}/land.bin`), buf = land.buffer.slice(land.byteOffset, land.byteOffset + land.byteLength), me = index.sectors[0]
+  sun = index.sun
   if (floor.w !== M.w || floor.h !== M.h) throw new Error(`${at}: floor.webp is ${floor.w}x${floor.h}, index.json says ${M.w}x${M.h}`)
   for (const t of index.tiles) {
     if (t.l !== 1) continue
@@ -61,17 +65,28 @@ for (let s = 0; s < 10; s++) {
   }
   const water = new Float32Array(new Uint8Array(readFileSync(`${at}/water.bin`)).buffer)
   // Two triangles a quad: x, z of its first corner and of its last but one's opposite, and the lowest and highest it lies.
-  const runs = index.water.filter((w) => ['river', 'lip', 'fall'].includes(w.kind)), reach = (i, x, z) => (runs.some((w) => i * 4 >= w.at && i < w.at / 4 + w.n) ? `${s}:${Math.floor(x / REACH)}:${Math.floor(z / REACH)}` : null)
-  for (let i = 0; i < water.length; i += 18) { const X = [], Y = [], Z = []; for (let v = 0; v < 18; v += 3) { X.push(water[i + v]); Y.push(water[i + v + 1]); Z.push(water[i + v + 2]) } quads.push({ reach: reach(i, X[0], Z[0]), x0: Math.min(...X), x1: Math.max(...X), y0: Math.min(...Y), y1: Math.max(...Y), z0: Math.min(...Z), z1: Math.max(...Z) }) }
+  const runs = index.water.filter((w) => ['river', 'lip', 'fall'].includes(w.kind)), run = (i) => runs.find((w) => i * 4 >= w.at && i < w.at / 4 + w.n)?.kind, reach = (i, x, z) => (run(i) ? `${s}:${Math.floor(x / REACH)}:${Math.floor(z / REACH)}` : null)
+  for (let i = 0; i < water.length; i += 18) { const X = [], Y = [], Z = []; for (let v = 0; v < 18; v += 3) { X.push(water[i + v]); Y.push(water[i + v + 1]); Z.push(water[i + v + 2]) } quads.push({ kind: run(i), reach: reach(i, X[0], Z[0]), x0: Math.min(...X), x1: Math.max(...X), y0: Math.min(...Y), y1: Math.max(...Y), z0: Math.min(...Z), z1: Math.max(...Z) }) }
 }
 const read = performance.now()
 
+// S: how high over each cell the shadow of the ground toward the sun reaches, carried from cell to cell away from it.
+const S = new Float32Array(n * n).fill(OFF), flat = Math.hypot(sun[0], sun[2]), toSun = [sun[0] / flat, sun[2] / flat]
+{
+  const alongX = Math.abs(toSun[0]) >= Math.abs(toSun[1]), [lead, side] = alongX ? toSun : [toSun[1], toSun[0]], way = Math.sign(lead), slant = side / Math.abs(lead), drop = (CELL * Math.hypot(1, slant) * sun[1]) / flat
+  const cell = (a, b) => (alongX ? b * n + a : a * n + b), top = (k) => Math.max(H[k], S[k])
+  for (let q = 1; q < n; q++) {
+    const a = way > 0 ? n - 1 - q : q
+    for (let b = 0; b < n; b++) { const c = b + slant, lo = Math.floor(c), f = c - lo; if (lo >= 0 && lo + 1 < n) S[cell(a, b)] = top(cell(a + way, lo)) * (1 - f) + top(cell(a + way, lo + 1)) * f - drop }
+  }
+}
+
 // The far march's ground: the highest of each POOL m square, with the colour there and the rock of all its faces.
-const m = n / (POOL / CELL), PH = new Float32Array(m * m).fill(OFF), PC = new Float32Array(m * m * 3), PW = new Float32Array(m * m * 4)
+const m = n / (POOL / CELL), PH = new Float32Array(m * m).fill(OFF), PC = new Float32Array(m * m * 3), PS = new Float32Array(m * m), PW = new Float32Array(m * m * 4)
 for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
   const k = j * n + i, o = Math.floor(j / 4) * m + Math.floor(i / 4)
   for (let e = 0; e < 4; e++) PW[o * 4 + e] += W[k * 4 + e]
-  if (H[k] > PH[o]) { PH[o] = H[k]; for (let e = 0; e < 3; e++) PC[o * 3 + e] = C[k * 3 + e] }
+  if (H[k] > PH[o]) { PH[o] = H[k]; PS[o] = S[k]; for (let e = 0; e < 3; e++) PC[o * 3 + e] = C[k * 3 + e] }
 }
 
 // Inland sheets: water at one level whose squares lie within JOIN m of each other, over every pack, and each reach of a river by itself.
@@ -82,13 +97,25 @@ for (const q of quads) {
   sheets.push(one)
 }
 
+// A river's probes stand on one lattice over the whole island, each moved to the nearest of its water, so two reaches agree where they meet.
+const flows = quads.filter((q) => q.kind === 'river').map((q) => ({ x: (q.x0 + q.x1) / 2, y: q.y1, z: (q.z0 + q.z1) / 2 })).filter((p) => heightAt(p.x, p.z) < p.y)
+const nearest = (x, z) => flows.reduce((a, b) => ((b.x - x) ** 2 + (b.z - z) ** 2 < (a.x - x) ** 2 + (a.z - z) ** 2 ? b : a))
+
 const volumes = {}
 for (const [name, L] of Object.entries(LAYERS)) {
-  const grids = [{ sea: true, x0: -SEA, x1: SEA, z0: -SEA, z1: SEA }, ...sheets].map((s) => { const p = s.sea ? L.sea : L.inland; return { x0: s.x0, x1: s.x1, z0: s.z0, z1: s.z1, sheet: s, nx: Math.ceil((s.x1 - s.x0) / p) + 1, nz: Math.ceil((s.z1 - s.z0) / p) + 1 } })
+  const grids = [{ sea: true, x0: -SEA, x1: SEA, z0: -SEA, z1: SEA }, ...sheets].map((s) => { const p = s.sea ? L.sea : L.inland; if (s.reach) { const [x0, x1, z0, z1] = [Math.floor(s.x0 / p), Math.ceil(s.x1 / p), Math.floor(s.z0 / p), Math.ceil(s.z1 / p)]; return { x0: x0 * p, x1: x1 * p, z0: z0 * p, z1: z1 * p, sheet: s, nx: x1 - x0 + 1, nz: z1 - z0 + 1 } } return { x0: s.x0, x1: s.x1, z0: s.z0, z1: s.z1, sheet: s, nx: Math.ceil((s.x1 - s.x0) / p) + 1, nz: Math.ceil((s.z1 - s.z0) / p) + 1 } })
   const { W: vw, H: vh } = shelve(grids), data = new Uint8Array(vw * vh * L.az * 4)
   let afloat = 0
+  const made = new Map() // where in the volume each of the rivers' probes is
   for (const g of grids) {
-    const wet = []
+    const wet = [], fill = (to, from) => { for (let a = 0; a < L.az; a++) { const o = a * vw * vh; data.copyWithin((o + to) * 4, (o + from) * 4, (o + from) * 4 + 4) } }
+    if (g.sheet.reach) {
+      for (let j = 0; j < g.nz; j++) for (let i = 0; i < g.nx; i++) {
+        const p = nearest(g.x0 + ((g.x1 - g.x0) * i) / (g.nx - 1), g.z0 + ((g.z1 - g.z0) * j) / (g.nz - 1)), to = (g.v0 + j) * vw + g.u0 + i
+        if (made.has(p)) fill(to, made.get(p)); else { probe(L, name === 'far', data, vw, vh, g.u0 + i, g.v0 + j, p.x, p.y, p.z); made.set(p, to); afloat++ }
+      }
+      continue
+    }
     for (let j = 0; j < g.nz; j++) for (let i = 0; i < g.nx; i++) {
       const x = g.x0 + ((g.x1 - g.x0) * i) / (g.nx - 1), z = g.z0 + ((g.z1 - g.z0) * j) / (g.nz - 1), y = g.sheet.sea ? (heightAt(x, z) < 0 ? 0 : null) : (g.sheet.quads.find((q) => x >= q.x0 - 1 && x <= q.x1 + 1 && z >= q.z0 - 1 && z <= q.z1 + 1 && heightAt(x, z) < q.y1)?.y1 ?? null)
       if (y !== null) wet.push([i, j, x, y, z])
@@ -103,7 +130,7 @@ for (const [name, L] of Object.entries(LAYERS)) {
       let best = null, off = Infinity
       for (const p of wet) { const d = (p[0] - i) ** 2 + (p[1] - j) ** 2; if (d < off) { off = d; best = p } }
       const from = (g.v0 + best[1]) * vw + g.u0 + best[0], to = (g.v0 + j) * vw + g.u0 + i
-      for (let a = 0; a < L.az; a++) { const o = a * vw * vh; data.copyWithin((o + to) * 4, (o + from) * 4, (o + from) * 4 + 4) }
+      fill(to, from)
     }
   }
   volumes[name] = { W: vw, H: vh, D: L.az, grids, data, afloat }
@@ -113,6 +140,7 @@ const { near, far } = volumes, r2 = (v) => +v.toFixed(2), dims = ({ W, H, D }) =
 const header = { near: dims(near), far: dims(far), sea: both(0), sheets: sheets.map((s, i) => ({ x0: r2(s.x0), x1: r2(s.x1), y0: r2(s.y0), y1: r2(s.y1), z0: r2(s.z0), z1: r2(s.z1), ...both(i + 1) })) }
 const bytes = await packSkyline(header, near.data, far.data)
 writeFileSync(`${dir}/${process.argv[3] ?? 'skyline'}.bin`, bytes)
+writeFileSync(`${dir}/${process.argv[3] ?? 'skyline'}-probes.bin`, Float32Array.from(probes))
 const say = (v) => `${v.W}x${v.H}x${v.D}, ${(v.data.length / 2 ** 20).toFixed(1)} MB, ${v.afloat} probes afloat`
 console.log(`skyline.bin: ${(bytes.length / 2 ** 20).toFixed(1)} MB, ${((performance.now() - t0) / 1000).toFixed(0)} s (${((read - t0) / 1000).toFixed(0)} s reading packs ${pre}0 to ${pre}9), ${sheets.length} inland sheets, ${things.length} trees and boulders\n  near ${say(near)}\n  far ${say(far)}`)
 
@@ -122,24 +150,26 @@ function heightAt(x, z) {
 }
 
 function probe(L, distant, data, vw, vh, u, v, x, y, z) {
-  const { az, from, to, step } = L, eye = y + EYE, grid = distant ? PH : H, top = new Float64Array(az), dist = new Float64Array(az), sum = new Float64Array(az * 4), cell = distant ? POOL : CELL, side = distant ? m : n, ground = distant ? PC : C, rock = distant ? PW : W
+  const { az, from, to, step } = L, eye = y + EYE, grid = distant ? PH : H, top = new Float64Array(az), dist = new Float64Array(az), sum = new Float64Array(az * 4), cell = distant ? POOL : CELL, side = distant ? m : n, ground = distant ? PC : C, rock = distant ? PW : W, shadow = distant ? PS : S
+  probes.push(x, y, z, distant ? 1 : 0)
   L.dirs ??= Array.from({ length: az }, (_, a) => diamondDir((a + 0.5) / az))
   const seen = [], reach = Math.min(to, TREES)
   for (const t of things) { const r = Math.hypot(t.x - x, t.z - z); if (r >= from && r < reach) seen.push([r, t]) }
   seen.sort((a, b) => a[0] - b[0])
   // A thing's own slice is laid in before the ground beyond it is met: the marches below stop at each one's distance.
-  const rise = (a, e, r, g, b, d) => { const w = e - top[a]; top[a] = e; dist[a] += d * w; sum[a * 4] += r * w; sum[a * 4 + 1] += g * w; sum[a * 4 + 2] += b * w; sum[a * 4 + 3] += w }
-  const at = Float64Array.from({ length: az }, () => from), was = new Float64Array(az).fill(OFF)
+  // dark: how high the shadow reaches there.
+  const rise = (a, e, r, g, b, d, dark) => { const w = e - top[a], lit = Math.max(0, Math.min(1, (eye + e * d - dark) / (w * d))), direct = DIRECT * (0.6 - 0.4 * (L.dirs[a][0] * toSun[0] + L.dirs[a][1] * toSun[1])), f = (AMBIENT + direct * lit) / (AMBIENT + direct); r *= f; g *= f; b *= f; top[a] = e; dist[a] += d * w; sum[a * 4] += r * w; sum[a * 4 + 1] += g * w; sum[a * 4 + 2] += b * w; sum[a * 4 + 3] += w }
+  const at = Float64Array.from({ length: az }, () => from), was = new Float64Array(az).fill(distant ? OFF : y) // near, the march starts from the water, or a bank that stands straight out of it would pass for the ground on its top
   const march = (a, until) => {
     let r = at[a], h0 = was[a]
     const [dx, dz] = L.dirs[a]
     for (; r < until; r += step) {
       const i = Math.floor((x + dx * r + HALF) / cell), j = Math.floor((z + dz * r + HALF) / cell)
       if (i < 0 || j < 0 || i >= side || j >= side) { h0 = OFF; continue }
-      const k = j * side + i, h = grid[k], e = (h - eye) / r
+      const k = j * side + i, h = grid[k], e = (h - eye) / r // before: the cell the march comes from, which may hold a plumb wall's faces and its shadow
       if (e > top[a]) {
-        const c = h0 > OFF && h - h0 > STEEP * step && rock[k * 4 + 3] ? 1 / rock[k * 4 + 3] : 0
-        if (c) rise(a, e, rock[k * 4] * c, rock[k * 4 + 1] * c, rock[k * 4 + 2] * c, r); else rise(a, e, ground[k * 3], ground[k * 3 + 1], ground[k * 3 + 2], r)
+        const before = Math.floor((z + dz * (r - step) + HALF) / cell) * side + Math.floor((x + dx * (r - step) + HALF) / cell), w = rock[k * 4 + 3] ? k : before, c = h0 > OFF && h - h0 > STEEP * step && rock[w * 4 + 3] ? 1 / rock[w * 4 + 3] : 0
+        if (c) rise(a, e, rock[w * 4] * c, rock[w * 4 + 1] * c, rock[w * 4 + 2] * c, r, shadow[before]); else rise(a, e, ground[k * 3], ground[k * 3 + 1], ground[k * 3 + 2], r, shadow[k])
       }
       h0 = Math.max(h, 0)
     }
@@ -152,7 +182,7 @@ function probe(L, distant, data, vw, vh, u, v, x, y, z) {
       if (off > cover || ex * L.dirs[a][0] + ez * L.dirs[a][1] < 0) continue
       march(a, r)
       const e = (t.base - eye + t.tall * (1 - t.spike * (off / cover))) / r
-      if (e > top[a]) rise(a, e, ...t.rgb, r)
+      if (e > top[a]) rise(a, e, ...t.rgb, r, S[Math.floor((t.z + HALF) / CELL) * n + Math.floor((t.x + HALF) / CELL)])
     }
   }
   const byte = (q) => Math.max(0, Math.min(255, Math.round(q * 255)))

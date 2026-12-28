@@ -1,0 +1,12 @@
+{
+ "clips": {
+  "oh_idle": "serpent/idle",
+  "oh_walk": "serpent/move",
+  "oh_flinch": "serpent/serpent-flinch-jolt",
+  "oh_attack": "serpent/serpent-attack-flop",
+  "oh_knockdown": "serpent/serpent-knockdown-toss",
+  "oh_death": "serpent/serpent-death-rollover",
+  "oh_death2": "serpent/serpent-death-thrash"
+ },
+ "tweaks": {}
+}

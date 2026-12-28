@@ -1,0 +1,23 @@
+{
+  "kind": "pose",
+  "note": "Flying lunge: the gloomwing crouches with its wings thrown up, beats itself off the ground, surges forward on a second beat into a snapping bite, snaps again, then beats back and settles with its wings folding.",
+  "flow": true,
+  "samples": 48,
+  "crouch": 0.03,
+  "limits": {
+    "fold": 2.6
+  },
+  "keys": [
+    {"t": 0, "pose": {}},
+    {"t": 0.18, "pose": {"root": {"lift": -0.12, "fore": -0.08, "pitch": -0.1}, "head": {"pitch": -0.45}, "tail": {"pitch": 0.1}, "wings": {"open": 1, "spread": 0.5}, "legs": {"all": {"lift": 0, "fore": 0, "pitch": 0}}}},
+    {"t": 0.38, "pose": {"root": {"lift": 0.7, "fore": -0.02, "pitch": -0.2}, "head": {"pitch": -0.3}, "wings": {"spread": -1.1}, "legs": {"all": {"lift": 0.52, "fore": -0.1, "pitch": 0.5}}}},
+    {"t": 0.56, "pose": {"root": {"lift": 0.55, "fore": 0.55, "pitch": 0.35}, "head": {"pitch": -0.5}, "wings": {"spread": 0.7, "sweep": 0.3}, "legs": {"all": {"lift": 0.4, "fore": 0.4, "pitch": -0.3}}}},
+    {"t": 0.66, "hit": true, "pose": {"root": {"lift": 0.4, "fore": 0.75, "pitch": 0.45}, "head": {"pitch": 0.7}, "wings": {"spread": -0.6}}},
+    {"t": 0.76, "pose": {"root": {"fore": 0.7}, "head": {"pitch": -0.1}}},
+    {"t": 0.84, "hit": true, "pose": {"head": {"pitch": 0.6, "yaw": 0.2}}},
+    {"t": 1.0, "pose": {"root": {"lift": 0.55, "fore": 0.3, "pitch": -0.15}, "head": {"pitch": -0.1, "yaw": 0}, "wings": {"spread": -1.0, "sweep": 0}, "legs": {"all": {"lift": 0.5, "fore": 0.1, "pitch": 0.2}}}},
+    {"t": 1.2, "pose": {"root": {"lift": 0.25, "fore": 0.05, "pitch": -0.1}, "wings": {"spread": 0.6}, "legs": {"all": {"lift": 0.2, "fore": 0, "pitch": 0}}}},
+    {"t": 1.38, "pose": {"root": {"lift": -0.06, "fore": 0, "pitch": 0.05}, "head": {"pitch": 0.05}, "wings": {"open": 0.4, "spread": 0}, "legs": {"all": {"lift": 0}}}},
+    {"t": 1.6, "pose": {}}
+  ]
+}

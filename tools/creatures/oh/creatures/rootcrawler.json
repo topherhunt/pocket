@@ -1,0 +1,60 @@
+{
+ "clips": {
+  "oh_idle": "serpent/idle",
+  "oh_walk": "serpent/move",
+  "oh_flinch": "serpent/serpent-flinch-jolt",
+  "oh_attack": "serpent/attack-side-lash",
+  "oh_attack2": "serpent/serpent-attack-rear-slam",
+  "oh_knockdown": "serpent/serpent-knockdown-onside",
+  "oh_death": "serpent/serpent-death-legcurl",
+  "oh_death2": "serpent/serpent-death-thrash"
+ },
+ "tweaks": {
+  "oh_idle": {
+   "rippleSwing": 0.07,
+   "rippleLift": 0.08,
+   "rippleFreq": 2
+  },
+  "oh_walk": {
+   "rippleSwing": 0.6,
+   "rippleLift": 0.35,
+   "rippleFreq": 3
+  },
+  "oh_flinch": {
+   "rippleSwing": 0.3,
+   "rippleLift": 0.3,
+   "rippleFreq": 2
+  },
+  "oh_attack": {
+   "loops": false,
+   "fit": {
+    "returns": true
+   },
+   "rippleSwing": 0.35,
+   "rippleLift": 0.3,
+   "rippleFreq": 3
+  },
+  "oh_attack2": {
+   "rippleSwing": 0.3,
+   "rippleLift": 0.35,
+   "rippleFreq": 3
+  },
+  "oh_knockdown": {
+   "rippleSwing": 0.7,
+   "rippleLift": 0.55,
+   "rippleFreq": 7
+  },
+  "oh_death": {
+   "rippleSwing": 0.7,
+   "rippleLift": 0.5,
+   "rippleFreq": 6,
+   "rippleTuck": 1.2
+  },
+  "oh_death2": {
+   "rippleSwing": 0.7,
+   "rippleLift": 0.5,
+   "rippleFreq": 7,
+   "rippleTuck": 0.8
+  }
+ }
+}

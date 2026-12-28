@@ -1,0 +1,13 @@
+{
+  "kind": "pose",
+  "flow": true,
+  "crouch": -0.06,
+  "note": "Struck across the shoulder: it is spun half round to its left and drops, then climbs back.",
+  "samples": 34,
+  "keys": [
+    {"t": 0, "pose": {}},
+    {"t": 0.12, "hit": true, "pose": {"root": {"lift": -0.05, "fore": -0.12, "roll": 0.25, "yaw": 0.25}, "spine": {"yaw": 0.5, "pitch": 0.2}, "head": {"yaw": 0.3, "pitch": 0.2}, "tail": {"yaw": -0.6}, "arms": {"right": {"raise": 0.2, "spread": 0.5}, "left": {"raise": 0.7, "elbow": 0.6, "spread": -0.1}}}},
+    {"t": 0.45, "pose": {"root": {"lift": -0.04, "roll": -0.08, "yaw": 0}, "spine": {"yaw": -0.1, "pitch": 0.05}, "head": {"yaw": 0}, "tail": {"yaw": 0.25}}},
+    {"t": 0.85, "pose": {}}
+  ]
+}

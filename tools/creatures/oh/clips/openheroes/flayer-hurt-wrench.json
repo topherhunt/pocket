@@ -1,0 +1,17 @@
+{
+  "kind": "pose",
+  "flow": true,
+  "crouch": 0.03,
+  "limits": {
+    "fold": 2.6
+  },
+  "note": "Wrenched: the blow spins its upper body half away, one scythe arm folded across the chest and the other thrown up as a guard, and the head snaps round after it.",
+  "samples": 42,
+  "keys": [
+    {"t": 0, "pose": {}},
+    {"t": 0.13, "hit": true, "pose": {"root": {"lift": -0.07, "fore": -0.2, "pitch": -0.14, "roll": 0.14}, "spine": {"pitch": -0.3, "yaw": -0.7}, "head": {"pitch": -0.7, "yaw": -0.45}, "arms": {"left": {"raise": 0.3, "elbow": 0.4, "spread": -0.55, "twist": 1.9}, "right": {"raise": 1.1, "elbow": 0.4, "spread": -0.3, "twist": 1.4}}, "tail": {"pitch": -0.1, "yaw": 0.5}}},
+    {"t": 0.32, "pose": {"root": {"lift": -0.12, "fore": -0.24, "roll": 0.08, "pitch": -0.06}, "spine": {"pitch": 0.1, "yaw": -0.55}, "head": {"pitch": 0.3, "yaw": 0.2}}},
+    {"t": 0.58, "pose": {"root": {"lift": -0.07, "fore": -0.14, "roll": 0}, "spine": {"yaw": 0.12, "pitch": 0.1}, "head": {"pitch": 0.05, "yaw": -0.05}, "tail": {"yaw": -0.15}}},
+    {"t": 1, "pose": {}}
+  ]
+}

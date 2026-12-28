@@ -1,0 +1,27 @@
+{
+  "kind": "pose",
+  "note": "Battle death, played once and held on its last frame (`loops: false`): jolted back by the blow, the forelegs buckle forward and the chest drops, the hindquarters sink after it, and the body rolls onto its right side with the legs laid out loose to the left and the head down on the ground. The feet carry nothing once the roll starts (`unweighted`), and `floor: false` lets the slack legs touch down where they fall.",
+  "samples": 40,
+  "loops": false,
+  "floor": false,
+  "crouch": 0.03,
+  "limits": {
+    "hipLimit": 1.6,
+    "fold": 2.9,
+    "give": false
+  },
+  "unweighted": [
+    "frontLeft",
+    "frontRight",
+    "hindLeft",
+    "hindRight"
+  ],
+  "keys": [
+    {"t": 0, "pose": {}},
+    {"t": 0.15, "pose": {"root": {"lift": -0.06, "fore": -0.08, "pitch": -0.08}, "spine": {"pitch": 0.15}, "head": {"pitch": -0.5, "yaw": 0.3}, "tail": {"pitch": 0.5}}},
+    {"t": 0.45, "pose": {"root": {"lift": -0.22, "fore": -0.04, "pitch": 0.3, "roll": 0.1}, "spine": {"pitch": 0.1}, "head": {"pitch": 0.4, "yaw": 0.15}, "tail": {"pitch": 0.9}, "legs": {"frontLeft": {"under": 0.2, "fore": 0.14, "lift": 0.05}, "frontRight": {"under": 0.2, "fore": 0.1, "lift": 0.05}}}},
+    {"t": 0.8, "pose": {"root": {"lift": -0.38, "fore": -0.04, "pitch": 0.08, "roll": 0.45}, "spine": {"pitch": 0.05}, "head": {"pitch": 0.6}, "tail": {"pitch": 1.2}, "legs": {"all": {"lat": 0.12, "lift": 0.06}, "frontLeft": {"fore": 0.18, "lift": 0.04}, "frontRight": {"fore": 0.14, "lift": 0.04}}}},
+    {"t": 1.15, "pose": {"root": {"lift": -0.42, "fore": -0.04, "pitch": 0.0, "roll": 1.35}, "spine": {"pitch": -0.1}, "head": {"pitch": 0.3, "roll": 0.4}, "tail": {"pitch": 1.4}, "legs": {"all": {"lat": 0.55, "lift": 0.12}, "frontLeft": {"lat": 0.1, "lift": 0.1}, "hindLeft": {"lat": 0.1, "lift": 0.1}}}},
+    {"t": 1.6, "pose": {"root": {"lift": -0.44, "fore": -0.04, "pitch": 0.0, "roll": 1.45}, "spine": {"pitch": -0.1}, "head": {"pitch": 0.35, "roll": 0.5}, "tail": {"pitch": 1.5}, "legs": {"all": {"lat": 0.55, "lift": 0.1}, "frontLeft": {"lat": 0.1, "lift": 0.12}, "hindLeft": {"lat": 0.1, "lift": 0.12}}}}
+  ]
+}

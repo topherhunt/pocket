@@ -1,0 +1,52 @@
+{
+  "kind": "pose",
+  "note": "Rears its front third over the enemy, clamps its maw down and bores it into the ground in three grinding, turning surges that drag its whole bulk forward, then unscrews itself and settles.",
+  "flow": true,
+  "duration": 3.6,
+  "samples": 108,
+  "bodyPath": true,
+  "trail": {
+    "points": [
+      [
+        0.62,
+        0.07,
+        0
+      ],
+      [
+        0.645,
+        -0.1,
+        0
+      ],
+      [
+        0.64,
+        -0.3,
+        0
+      ]
+    ]
+  },
+  "keys": [
+    {"t": 0, "pose": {"root": {"fore": 0, "lift": 0, "pitch": 0}, "head": {"pitch": 0}, "tail": {"pitch": 0, "wave": 0.07, "phase": 0}, "trail": {"run": 0, "roll": 0}}},
+    {"t": 0.32, "pose": {"root": {"fore": -0.12, "lift": -0.02, "pitch": 0.03}, "head": {"pitch": 0.26}, "tail": {"pitch": 0, "wave": 0.085, "phase": -0.03}, "trail": {"run": 0, "roll": -0.1}}},
+    {"t": 0.76, "pose": {"root": {"fore": -0.271, "lift": 0.379, "pitch": -0.316}, "head": {"pitch": -0.152}, "tail": {"pitch": -0.235, "wave": 0.1, "phase": -0.07}, "trail": {"run": 0.063, "roll": -0.3}}},
+    {"t": 0.9, "pose": {"root": {"fore": -0.24, "lift": 0.386, "pitch": -0.398}, "head": {"pitch": -0.415}, "tail": {"pitch": -0.227}, "trail": {"run": 0.086, "roll": -0.36}}},
+    {"t": 0.99, "pose": {"root": {"fore": -0.16, "lift": 0.445, "pitch": -0.42}, "head": {"pitch": 0.324}, "tail": {"pitch": -0.248}, "trail": {"run": 0.042}}},
+    {"t": 1.07, "pose": {"root": {"fore": -0.22, "lift": 0.266, "pitch": -0.408}, "head": {"pitch": 0.763}, "tail": {"pitch": -0.205, "wave": 0.09, "phase": -0.05}, "trail": {"run": 0.299, "roll": -0.3}}},
+    {"t": 1.08, "pose": {"root": {"fore": -0.22}}, "hit": true},
+    {"t": 1.24, "pose": {"root": {"fore": -0.248, "lift": 0.076, "pitch": -0.058}, "head": {"pitch": 0.367}, "tail": {"pitch": 0.193, "wave": 0.11}, "trail": {"run": 0.356, "roll": -0.2}}},
+    {"t": 1.3, "pose": {"root": {"fore": -0.644, "lift": 0.021, "pitch": 0.337}, "head": {"pitch": -0.067}, "tail": {"pitch": -0.317}, "trail": {"run": 0.699}}},
+    {"t": 1.37, "pose": {"root": {"fore": -0.676, "lift": -0.139, "pitch": 0.215}, "head": {"pitch": -0.242}, "tail": {"pitch": -0.434}, "trail": {"run": 0.769, "roll": 0.2}}},
+    {"t": 1.52, "pose": {"root": {"fore": -0.562, "lift": -0.23, "pitch": 0.18}, "head": {"pitch": -0.598}, "tail": {"pitch": 0.155, "wave": 0.07, "phase": 0.03}, "trail": {"run": 0.904, "roll": 0.85}}},
+    {"t": 1.65, "pose": {"root": {"fore": -0.469, "lift": -0.183, "pitch": 0.095}, "head": {"pitch": -0.691}, "tail": {"pitch": -0.055}, "trail": {"run": 0.927, "roll": 0.78}}},
+    {"t": 1.88, "pose": {"root": {"fore": -0.488, "lift": -0.184, "pitch": 0.189}, "head": {"pitch": -0.321}, "tail": {"pitch": -0.054, "wave": 0.09, "phase": 0.06}, "trail": {"run": 1.314, "roll": 1.85}}},
+    {"t": 2.01, "pose": {"root": {"fore": -0.489, "lift": -0.184, "pitch": 0.194}, "head": {"pitch": -0.301}, "tail": {"pitch": -0.054}, "trail": {"run": 1.334, "roll": 1.78}}},
+    {"t": 2.25, "pose": {"root": {"fore": -0.315, "lift": -0.194, "pitch": 0.198}, "head": {"pitch": -0.271}, "tail": {"pitch": -0.054, "wave": 0.06, "phase": 0.03}, "trail": {"run": 1.866, "roll": 2.8}}},
+    {"t": 2.36, "pose": {"root": {"fore": -0.306, "lift": -0.194, "pitch": 0.198}, "head": {"pitch": -0.269}, "tail": {"pitch": -0.054}, "trail": {"run": 1.894, "roll": 2.86}}},
+    {"t": 2.52, "pose": {"root": {"fore": -0.489, "lift": -0.184, "pitch": 0.194}, "head": {"pitch": -0.301}, "tail": {"pitch": -0.054}, "trail": {"run": 1.334, "roll": 2.2}}},
+    {"t": 2.69, "pose": {"root": {"fore": -0.562, "lift": -0.2, "pitch": 0.146}, "head": {"pitch": -0.258}, "tail": {"pitch": -0.034, "wave": 0.09, "phase": -0.02}, "trail": {"run": 0.939, "roll": 1.5}}},
+    {"t": 2.88, "pose": {"root": {"fore": -0.746, "lift": -0.218, "pitch": 0.317}, "head": {"pitch": -0.149}, "tail": {"pitch": -0.25}, "trail": {"run": 0.762, "roll": 0.8}}},
+    {"t": 2.99, "pose": {"root": {"fore": -0.28, "lift": -0.073, "pitch": 0.157}, "head": {"pitch": -0.024}, "tail": {"pitch": -0.028}, "trail": {"run": 0.398}}},
+    {"t": 3.1, "pose": {"root": {"fore": -0.036, "lift": 0.065, "pitch": -0.191}, "head": {"pitch": 0.44}, "tail": {"pitch": -0.027}, "trail": {"run": 0.09, "roll": 0.35}}},
+    {"t": 3.28, "pose": {"root": {"fore": -0.063, "lift": 0.097, "pitch": -0.295}, "head": {"pitch": 0.453}, "tail": {"pitch": -0.041, "wave": 0.08}, "trail": {"run": 0.057, "roll": 0.05}}},
+    {"t": 3.6, "pose": {"root": {"fore": 0, "lift": 0, "pitch": 0}, "head": {"pitch": 0}, "tail": {"pitch": 0, "wave": 0.07, "phase": 0}, "trail": {"run": 0, "roll": 0}}}
+  ]
+}

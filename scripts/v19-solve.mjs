@@ -2,13 +2,14 @@
 import { makeWorld } from '../src/v19/world.js'
 import { solve } from '../src/v19/ground.js'
 import { cliffs } from '../src/v19/profiles.js'
-import { AMENDS, amend, unlean } from '../src/v19/amend.js'
+import { amend, unlean } from '../src/v19/amend.js'
+import { AMENDS } from '../src/v19/amends.js'
 import { lay, walked } from '../src/v19/stitch.js'
 import { kept, recall } from './v19-kept.mjs'
 
 const file = (f) => new URL(`../src/v19/${f}.js`, import.meta.url).href
 /** What a sector's solve, the contours of its cliffs, and its patch (v19-stitch.mjs) are each made by. */
-export const SOLVE = [file('ground')], CLIFFS = [...SOLVE, file('profiles')], PATCH = [...CLIFFS, file('stitch'), file('amend')]
+export const SOLVE = [file('ground')], CLIFFS = [...SOLVE, file('profiles')], PATCH = [...CLIFFS, file('stitch'), file('amend'), file('amends')]
 
 /** One solve, its sector's places put right (amend.js) but its neighbours unseen: { world, plan: { wind }, G, E, links, start, Z, R, line }, and whether it was kept. */
 export async function alone(seed, sectors, log, world = makeWorld(seed)) {
@@ -17,7 +18,7 @@ export async function alone(seed, sectors, log, world = makeWorld(seed)) {
     return { plan: { wind: plan.wind }, G, E, links, start, Z, R, line }
   })
   const J = list ? amend(made, list) : made
-  const [{ bend, scree, stats }] = await kept(`${name}-cliffs`, list ? [...CLIFFS, file('amend')] : CLIFFS, [String(seed)], () => { const c = cliffs(J); if (list) unlean(J.G, c.bend, list); return c })
+  const [{ bend, scree, stats }] = await kept(`${name}-cliffs`, list ? [...CLIFFS, file('amend')] : CLIFFS, [String(seed), JSON.stringify(list ?? [])], () => { const c = cliffs(J); if (list) unlean(J.G, c.bend, list); return c })
   log?.('cliff profiles', stats)
   J.G.bend = bend; J.G.scree = scree
   return { ...J, world, kept: was }

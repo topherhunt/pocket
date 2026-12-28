@@ -1,0 +1,46 @@
+{
+ "clips": {
+  "oh_idle": "quadruped/idle",
+  "oh_walk": "quadruped/walk",
+  "oh_attack": "quadruped/hound-attack-tailflare",
+  "oh_attack2": "quadruped/hound-attack-mousing",
+  "oh_flinch": "quadruped/flinch",
+  "oh_knockdown": "quadruped/knockdown-broadside",
+  "oh_knockdown2": "quadruped/knockdown-buckle",
+  "oh_death": "quadruped/hound-death-crumple-tails",
+  "oh_death2": "quadruped/hound-death-rear-tails",
+  "oh_eat": "quadruped/eat",
+  "oh_run": "quadruped/run"
+ },
+ "tweaks": {
+  "oh_walk": {
+   "stride": 0.3,
+   "crouch": 0.07
+  },
+  "oh_run": {
+   "stride": 0.4,
+   "crouch": 0.07
+  },
+  "oh_eat": {
+   "scale": {
+    "spine": 0.6,
+    "head": 1.05
+   }
+  },
+  "oh_attack": {
+   "scale": {
+    "root": 0.7
+   }
+  },
+  "oh_attack2": {
+   "scale": {
+    "root": 0.7
+   }
+  },
+  "oh_death2": {
+   "scale": {
+    "head": 0.5
+   }
+  }
+ }
+}

@@ -1,0 +1,107 @@
+{
+ "kind": "pose",
+ "note": "attack-stomp slowed for a massive body.",
+ "samples": 46,
+ "crouch": 0.03,
+ "limits": {
+  "fold": 2.6
+ },
+ "keys": [
+  {
+   "t": 0.0,
+   "pose": {}
+  },
+  {
+   "t": 0.208,
+   "pose": {
+    "root": {
+     "lift": -0.08
+    },
+    "head": {
+     "pitch": 0.1
+    }
+   }
+  },
+  {
+   "t": 0.52,
+   "pose": {
+    "root": {
+     "lift": -0.02,
+     "fore": -0.04,
+     "pitch": -0.18
+    },
+    "spine": {
+     "pitch": -0.15
+    },
+    "head": {
+     "pitch": -0.4
+    },
+    "tail": {
+     "pitch": 0.2
+    },
+    "legs": {
+     "frontLeft": {
+      "lift": 0.22
+     },
+     "frontRight": {
+      "lift": 0.22
+     }
+    }
+   }
+  },
+  {
+   "t": 0.676,
+   "pose": {
+    "root": {
+     "lift": -0.16,
+     "fore": 0.03,
+     "pitch": 0.05
+    },
+    "spine": {
+     "pitch": 0.12
+    },
+    "head": {
+     "pitch": 0.7
+    },
+    "tail": {
+     "pitch": -0.15
+    }
+   }
+  },
+  {
+   "t": 0.806,
+   "pose": {
+    "root": {
+     "lift": -0.13,
+     "fore": 0.03,
+     "pitch": 0.04
+    },
+    "spine": {
+     "pitch": 0.1
+    },
+    "head": {
+     "pitch": 0.5,
+     "roll": 0.15
+    },
+    "tail": {
+     "pitch": -0.1
+    }
+   }
+  },
+  {
+   "t": 1.17,
+   "pose": {
+    "root": {
+     "lift": -0.05
+    },
+    "head": {
+     "pitch": 0.05
+    }
+   }
+  },
+  {
+   "t": 1.495,
+   "pose": {}
+  }
+ ]
+}

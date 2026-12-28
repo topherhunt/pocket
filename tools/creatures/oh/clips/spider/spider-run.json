@@ -1,0 +1,15 @@
+{
+  "note": "Scuttling run: the two sets of legs flick forward fast and high, the body low and pitching a little as each set drives.",
+  "duration": 0.48,
+  "samples": 32,
+  "stride": 0.55,
+  "stepHeight": 0.16,
+  "duty": 0.45,
+  "crouch": 0.045,
+  "toeOff": 0.25,
+  "phases": {"leg1Left": 0, "leg2Right": 0.04, "leg3Left": 0.08, "leg4Right": 0.12, "leg1Right": 0.5, "leg2Left": 0.54, "leg3Right": 0.58, "leg4Left": 0.62},
+  "bodyBob": 0.022,
+  "bodySway": 0.012,
+  "tailLift": 0.08,
+  "headBob": 0.04
+}

@@ -1,0 +1,16 @@
+{
+  "note": "Resting with the neck reared. The body lies on a still S that rocks a little back and forth along its length, and the head sways and bobs over it.",
+  "duration": 3.2,
+  "samples": 32,
+  "stride": 0,
+  "duty": 1,
+  "stepHeight": 0,
+  "toeOff": 0,
+  "crouch": 0,
+  "pathAmp": 0.07,
+  "pathWaves": 1,
+  "pathTravel": 0,
+  "pathSway": 0.06,
+  "headBob": 0.05,
+  "headYaw": 0.12
+}

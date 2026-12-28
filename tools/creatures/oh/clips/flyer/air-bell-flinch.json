@@ -1,0 +1,97 @@
+{
+ "kind": "pose",
+ "flow": true,
+ "crouch": -0.05,
+ "note": "Swatted: the bell tips hard back and spins a little, the tendrils fly forward, then the wings catch it.",
+ "samples": 30,
+ "limits": {
+  "fold": 2.6,
+  "hipLimit": 1.6
+ },
+ "keys": [
+  {
+   "t": 0,
+   "pose": {}
+  },
+  {
+   "t": 0.09,
+   "pose": {
+    "root": {
+     "lift": 0.06,
+     "fore": -0.22,
+     "pitch": -0.6
+    },
+    "tail": {
+     "pitch": -0.9,
+     "curl": 0.4
+    },
+    "wings": {
+     "spread": -0.7
+    },
+    "head": {
+     "pitch": -0.4,
+     "yaw": 0.4
+    }
+   }
+  },
+  {
+   "t": 0.3,
+   "pose": {
+    "root": {
+     "lift": -0.06,
+     "fore": -0.16,
+     "pitch": 0.2
+    },
+    "tail": {
+     "pitch": 0.6,
+     "curl": -0.2
+    },
+    "wings": {
+     "spread": 1.0
+    },
+    "head": {
+     "pitch": 0.2,
+     "yaw": -0.2
+    }
+   }
+  },
+  {
+   "t": 0.5,
+   "pose": {
+    "root": {
+     "lift": 0.03,
+     "fore": -0.06,
+     "pitch": -0.08
+    },
+    "tail": {
+     "pitch": -0.25,
+     "curl": 0
+    },
+    "wings": {
+     "spread": -0.3
+    },
+    "head": {
+     "pitch": 0,
+     "yaw": 0
+    }
+   }
+  },
+  {
+   "t": 0.75,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": 0,
+     "pitch": 0
+    },
+    "tail": {
+     "pitch": 0,
+     "curl": 0
+    },
+    "wings": {
+     "spread": 0
+    }
+   }
+  }
+ ]
+}

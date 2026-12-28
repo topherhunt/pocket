@@ -1,0 +1,23 @@
+{
+  "kind": "pose",
+  "flow": true,
+  "crouch": -0.06,
+  "note": "Spun down: the blow whirls it round on its smoke like a top, and it winds down onto its side.",
+  "samples": 56,
+  "loops": false,
+  "floor": false,
+  "fit": {
+    "limp": [
+      0.5,
+      1.1
+    ]
+  },
+  "keys": [
+    {"t": 0, "pose": {}},
+    {"t": 0.12, "pose": {"root": {"fore": -0.05, "yaw": 0.5}, "spine": {"yaw": 0.5, "pitch": 0.1}, "head": {"yaw": -0.3}, "arms": {"both": {"raise": 0.4, "spread": 0.7}}, "tail": {"yaw": -0.5}}},
+    {"t": 0.5, "pose": {"root": {"lift": -0.08, "yaw": 2.6, "roll": 0.2}, "spine": {"yaw": 0.2}, "tail": {"yaw": -0.9}, "arms": {"both": {"raise": 0.7, "spread": 1}}}},
+    {"t": 1, "hit": true, "pose": {"root": {"lift": -0.5, "fore": -0.1, "yaw": 4.1, "roll": 1.45}, "spine": {"yaw": 0, "pitch": 0.1}, "head": {"yaw": 0, "pitch": 0.2, "roll": 0.3}, "arms": {"both": {"raise": 0.7, "spread": 0.4}}, "tail": {"yaw": -1.1}}},
+    {"t": 1.15, "pose": {"root": {"roll": 1.36}}},
+    {"t": 1.35, "pose": {"root": {"roll": 1.5, "yaw": 4.2}, "tail": {"yaw": -1.3}}}
+  ]
+}

@@ -1,0 +1,118 @@
+{
+ "kind": "pose",
+ "note": "Struck in the breast: head snaps back, wings flare to catch the balance as it rocks back on its heels, then settles with a ruffle.",
+ "flow": true,
+ "samples": 28,
+ "crouch": 0.02,
+ "limits": {
+  "fold": 2.8,
+  "hipLimit": 2.2
+ },
+ "keys": [
+  {
+   "t": 0,
+   "pose": {}
+  },
+  {
+   "t": 0.09,
+   "pose": {
+    "root": {
+     "lift": -0.03,
+     "fore": -0.14,
+     "pitch": -0.28,
+     "roll": 0,
+     "yaw": 0.08
+    },
+    "spine": {
+     "pitch": -0.18,
+     "yaw": 0.08
+    },
+    "head": {
+     "pitch": -0.55,
+     "yaw": 0.3,
+     "roll": 0.15
+    },
+    "tail": {
+     "pitch": 1.0,
+     "yaw": 0
+    },
+    "wings": {
+     "spread": 0.9,
+     "sweep": 0.25,
+     "open": 1
+    }
+   }
+  },
+  {
+   "t": 0.2,
+   "pose": {
+    "root": {
+     "lift": -0.07,
+     "fore": -0.2,
+     "pitch": -0.1,
+     "roll": 0,
+     "yaw": 0.05
+    },
+    "spine": {
+     "pitch": 0.15,
+     "yaw": 0.05
+    },
+    "head": {
+     "pitch": 0.4,
+     "yaw": 0.15,
+     "roll": 0.05
+    },
+    "tail": {
+     "pitch": 0.25,
+     "yaw": 0
+    },
+    "wings": {
+     "spread": -0.1,
+     "sweep": -0.2,
+     "open": 1
+    }
+   }
+  },
+  {
+   "t": 0.34,
+   "pose": {
+    "root": {
+     "lift": -0.03,
+     "fore": -0.1,
+     "pitch": -0.04,
+     "roll": 0,
+     "yaw": 0
+    },
+    "head": {
+     "pitch": 0.15,
+     "yaw": -0.3,
+     "roll": -0.1
+    },
+    "wings": {
+     "spread": 0.45,
+     "sweep": 0.1,
+     "open": 1
+    }
+   }
+  },
+  {
+   "t": 0.46,
+   "pose": {
+    "head": {
+     "pitch": 0,
+     "yaw": 0.2,
+     "roll": 0.08
+    },
+    "wings": {
+     "spread": -0.15,
+     "sweep": 0,
+     "open": 0.6
+    }
+   }
+  },
+  {
+   "t": 0.7,
+   "pose": {}
+  }
+ ]
+}

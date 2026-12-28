@@ -9,7 +9,7 @@ import { distances } from '../src/v19/grid.js'
 import { RES, RIM } from '../src/v19/relief.js'
 import { weld, settle } from '../src/v19/simplify.js'
 
-const CHUNK = 64 // metres a side the mesh is made in
+const CHUNK = 32 // metres a side the mesh is made in: a mend makes each chunk it touches anew, and rock made anew may hold new faults
 const SCRAP = 25 // the smallest loose piece of the mesh kept (m2)
 const PLAIN = { near: 1.5, far: 4.5, keep: 0.4, rough: 4, rounds: 7 } // a wall with a shelf keeps this share of its roughness within `near` metres of it, and all past `far`, over again until the shelf is gone; after `rough` rounds its planned contour is pressed too
 const MENDS = 20 // how many times the mesh may be mended
@@ -18,16 +18,17 @@ const STOOD = { most: 14, near: 4, late: /^steep slope/ } // a fault met this ma
 const FADE = 5 // metres round rock that is meshed again over which the walls beside it come back to their full push: one standing out next to a bare one is a shelf
 const HARM = 4, FLOOR = 0.6 // a crack this near (m) a place that had to be meshed again is not made there again; and a point of the mesh this near the plan's height is on its floor
 const SHAPE = /^(trap|thin sheet|steep slope|waist|straight wall)/ // the faults that are the rock's shape, and not its quarrel with the graph
+const SPILL = { what: /^slide .* a fall of/, tries: 2 } // a fall off a slide's side: the walls there are pressed flat this many times before they are taken away, for they are what keeps a body on it
 const ROUGH = [14], PUSH = [9, 10, 11, 12, 13, 14] // the floats of a wall record (field.js) that say how rough it is, and those with its planned contour
 const NUDGE = 0.001, NUDGES = 3 // a pack rounds each point by up to about this (m): a mesh is sound only if this many copies of it, moved so, are too
 const HOLD = 2 // how far round a steep slope (cells) the mesh keeps every point it was made with, as it does on the floors of rock that is bare and still at fault
 
-/** J: the solved ground; D: it dressed, whose walls are changed here; past: 1 on the cells left to the rest of the island; kind, walk and sheets as the pack has them. corners: the ways walk.ways lacks as only the mesh can tell them, [a, b, pts] each. Returns { M: the mesh within the nearest level's error; near: that level; met: the corners it can be walked across }. */
-export async function form(J, D, { past, kind, walk, corners, of, start, sheets }, lap) {
+/** J: the solved ground; D: it dressed, whose walls are changed here; past: 1 on the cells left to the rest of the island; kind, walk and sheets as the pack has them; still: the sheets but for the falls and their lips, whose water covers no rock. corners: the ways walk.ways lacks as only the mesh can tell them, [a, b, pts] each. Returns { M: the mesh within the nearest level's error; near: that level; met: the corners it can be walked across }. */
+export async function form(J, D, { past, kind, walk, corners, of, start, sheets, still }, lap) {
   const { G } = J, N = CHUNK / RES, look = new Uint8Array(new SharedArrayBuffer(G.n)).fill(1), hold = new Float32Array(new SharedArrayBuffer(G.n * 4)).fill(NaN) // the cells still to search for shelves, and the heights the mesh is to keep its points at
-  const WL = levels(sheets, { x0: D.x0, z0: D.z0, w: G.w, h: G.h }), { run, end } = crew('./v19-former.mjs', { D, kind, past, look, hold, WL })
+  const WL = levels(still, { x0: D.x0, z0: D.z0, w: G.w, h: G.h }), { run, end } = crew('./v19-former.mjs', { D, kind, past, look, hold, WL })
   const cell = ([x, , z]) => Math.round((z - D.z0) / RES) * D.w + Math.round((x - D.x0) / RES)
-  const chunks = [], rows = []
+  const chunks = [], rows = [], ACROSS = Math.ceil((G.w - RIM) / N) - 1
   for (let j = RIM; j + N < G.h; j += N) for (let i = RIM; i + N < G.w; i += N) chunks.push(['mesh', i, j, N])
   for (let j = 0; j < G.h; j += 64) rows.push(['shelves', j, Math.min(G.h, j + 64)])
   // A shelf part way down a wall is a trap. The wall is pressed flatter round about it until it is gone; where one still stands, in a corner of walls of different heights, its cells keep nothing but the plan's own floors.
@@ -68,7 +69,7 @@ export async function form(J, D, { past, kind, walk, corners, of, start, sheets 
   const mends = [], seen = { standing: 0, back: 0, 'new in rebuilt ground': 0, 'new elsewhere': 0 } // the faults each mend was for, and what those of the late ones were
   let rebuilt = new Set() // the chunks the last mend made anew
   /** The chunks cell l is of, or lies within two cells of. */
-  const within = (l) => { const out = [], i = l % G.w, j = Math.floor(l / G.w); chunks.forEach(([, ci, cj], c) => { if (i - ci >= -2 && j - cj >= -2 && i - ci <= N + 2 && j - cj <= N + 2) out.push(c) }); return out }
+  const within = (l) => { const out = [], i = l % G.w, j = Math.floor(l / G.w); for (const b of new Set([-3, 0, 2].map((d) => Math.floor((j + d - RIM) / N)))) for (const a of new Set([-3, 0, 2].map((d) => Math.floor((i + d - RIM) / N)))) if (a >= 0 && b >= 0 && a < ACROSS && b < chunks.length / ACROSS) out.push(b * ACROSS + a); return out }
   for (let i = 1; ; i++) {
     const all = (what) => settle(weld(raw.filter(Boolean).map((m) => m[what])), SCRAP)
     M = all('M'); near = all('near')
@@ -86,7 +87,7 @@ export async function form(J, D, { past, kind, walk, corners, of, start, sheets 
         const off = wrong(near, S)
         odd = [...off, ...rock, ...left]
         lap(`disputes with the graph: ${off.length}`)
-        for (let r = 1; !odd.length && r <= NUDGES; r++) { const m = nudged(near, r), s = shapes(m); odd = [...wrong(m, s), ...s.rock]; lap(`nudged: ${odd.length} faults`) }
+        if (!odd.length) for (let r = 1; r <= NUDGES; r++) { const m = nudged(near, r), s = shapes(m), more = [...wrong(m, s), ...s.rock]; odd.push(...more); lap(`nudged: ${more.length} faults`) }
         break
       }
       bad = rock.map((t) => t.at); at = [...soft, ...done.left]
@@ -110,6 +111,7 @@ export async function form(J, D, { past, kind, walk, corners, of, start, sheets 
       const n = Math.max(...cells.map((k) => times[k]))
       for (const k of cells) sore[k] = 1
       if (!n && SHAPE.test(what) && cells.some((k) => [D.over[k], D.under[k]].some((q) => q >= 0 && D.walls[q * F + 14] > 0.1))) continue
+      if (SPILL.what.test(what) && n < SPILL.tries) { for (const k of cells) for (let b = -2 - 2 * n; b <= 2 + 2 * n; b++) for (let a = -2 - 2 * n; a <= 2 + 2 * n; a++) bare[k + b * G.w + a] = 1; continue }
       // Of a way walked that should not be, the places where the plan has a step or a slide.
       const steep = cells.filter((k, q) => G.slide[k] || (q && Math.abs(G.y[k] - G.y[cells[q - 1]]) > 0.8))
       for (const k of steep.length ? steep : cells) for (let b = -2 - n; b <= 2 + n; b++) for (let a = -2 - n; a <= 2 + n; a++) { const l = k + b * G.w + a; if (D.over[l] < 0 && D.under[l] < 0 && D.step[l] < 0) { if (times[l] && Number.isNaN(hold[l])) { hold[l] = G.y[l]; touch(l) } } else { D.over[l] = D.under[l] = D.step[l] = -1; touch(l) } bare[l] = 1 }

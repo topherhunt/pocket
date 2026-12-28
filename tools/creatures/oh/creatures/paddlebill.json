@@ -1,0 +1,50 @@
+{
+ "clips": {
+  "oh_attack": "quadruped/odd-attack-tailslap",
+  "oh_attack2": "quadruped/attack-ram",
+  "oh_flinch": "quadruped/flinch",
+  "oh_knockdown": "quadruped/odd-knockdown-flop",
+  "oh_death": "quadruped/odd-die-flop",
+  "oh_death2": "quadruped/odd-die-tip",
+  "oh_run": "quadruped/run",
+  "oh_sleep": "quadruped/sleep",
+  "oh_eat": "quadruped/eat",
+  "oh_idle": "quadruped/idle",
+  "oh_walk": "quadruped/walk"
+ },
+ "tweaks": {
+  "oh_flinch": {
+   "fit": {}
+  },
+  "oh_walk": {
+   "stride": 0.2,
+   "crouch": 0.06,
+   "stepHeight": 0.06
+  },
+  "oh_run": {
+   "stride": 0.2,
+   "crouch": 0.09,
+   "stepHeight": 0.05
+  },
+  "oh_attack2": {
+   "fit": {}
+  },
+  "oh_death2": {
+   "scale": {
+    "legs": 0.5
+   }
+  },
+  "oh_sleep": {
+   "scale": {
+    "root": 0.6,
+    "legs": 0.5
+   }
+  },
+  "oh_eat": {
+   "scale": {
+    "root": 0.4,
+    "legs": 0.5
+   }
+  }
+ }
+}

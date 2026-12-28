@@ -1,0 +1,54 @@
+{
+  "note": "Flying in place, for a winged quadruped's battle move: the body held up off the ground, the forelegs folded up under the chest and the hind legs trailing, the wings beating twice per clip with the twist a quarter beat ahead and the body rising through each downstroke. A rig whose wings are bound raised or sail-like sets its own `wingSpread` or `wingRoll` to bring them level.",
+  "duration": 1.2,
+  "samples": 40,
+  "airborne": true,
+  "stride": 0,
+  "duty": 1,
+  "stepHeight": 0,
+  "toeOff": 0,
+  "phases": {
+    "frontLeft": 0,
+    "frontRight": 0,
+    "hindLeft": 0,
+    "hindRight": 0
+  },
+  "crouch": -0.35,
+  "bodyBob": 0.03,
+  "bobFreq": 2,
+  "bobPhase": 1.57,
+  "headPitch": -0.08,
+  "tailLift": 0.1,
+  "tailSway": 0.15,
+  "wingOpen": 1,
+  "wingFreq": 2,
+  "wingBeat": 1.0,
+  "wingTwist": 0.15,
+  "legHold": {
+    "frontLeft": {
+      "lift": 0.3,
+      "fore": -0.05,
+      "pitch": 0.9
+    },
+    "frontRight": {
+      "lift": 0.3,
+      "fore": -0.05,
+      "pitch": 0.9
+    },
+    "hindLeft": {
+      "lift": 0.18,
+      "fore": -0.35,
+      "pitch": -0.6
+    },
+    "hindRight": {
+      "lift": 0.18,
+      "fore": -0.35,
+      "pitch": -0.6
+    }
+  },
+  "legDangle": 0.03,
+  "dangleFreq": 1,
+  "limits": {
+    "fold": 2.6
+  }
+}

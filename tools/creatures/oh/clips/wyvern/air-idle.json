@@ -1,0 +1,30 @@
+{
+ "note": "Two-legged rest: a deep breath lifts the chest and arms, the head looks about, the tail counterweights.",
+ "duration": 3.2,
+ "samples": 34,
+ "stride": 0,
+ "duty": 1,
+ "stepHeight": 0,
+ "toeOff": 0,
+ "crouch": 0.025,
+ "phases": {
+  "hindLeft": 0,
+  "hindRight": 0
+ },
+ "bodyBob": 0.012,
+ "bobFreq": 1,
+ "spinePitch": -0.06,
+ "tailPitch": 0.45,
+ "tailSway": 0.28,
+ "tailLift": 0.08,
+ "headPitch": -0.06,
+ "headBob": 0.05,
+ "headYaw": 0.14,
+ "armPitch": -0.14,
+ "armSwing": 0.08,
+ "wingSpread": -0.12,
+ "wingSweep": 0.14,
+ "wingBeat": 0.07,
+ "wingFreq": 1,
+ "bodySway": 0.008
+}

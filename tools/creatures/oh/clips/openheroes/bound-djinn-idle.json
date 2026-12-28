@@ -1,0 +1,19 @@
+{
+  "note": "Hanging in the air: the torso rides up and down on its column of smoke, which coils slowly under it.",
+  "duration": 3.2,
+  "samples": 40,
+  "airborne": true,
+  "stride": 0,
+  "duty": 1,
+  "stepHeight": 0,
+  "toeOff": 0,
+  "crouch": -0.06,
+  "bodyBob": 0.018,
+  "bobFreq": 1,
+  "tailSway": 0.28,
+  "tailLift": 0.1,
+  "headYaw": 0.08,
+  "headBob": 0.03,
+  "armSwing": 0,
+  "armRaise": 0.04
+}

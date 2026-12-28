@@ -1,0 +1,18 @@
+{
+  "kind": "pose",
+  "note": "Death: the blow rears the head up high and the body thrashes once, then the serpent rolls onto its side, belly turned out, the head slamming down to one side and the tail curling slack.",
+  "flow": true,
+  "samples": 48,
+  "loops": false,
+  "floor": false,
+  "bodyPath": true,
+  "waves": 1,
+  "keys": [
+    {"t": 0, "pose": {"tail": {"wave": 0.07}}},
+    {"t": 0.25, "pose": {"root": {"fore": -0.1}, "head": {"pitch": -0.9, "yaw": -0.2}, "tail": {"wave": 0.12, "phase": 0.2, "yaw": -0.5}}},
+    {"t": 0.5, "pose": {"root": {"fore": -0.12, "roll": 0.6}, "head": {"pitch": -0.5, "yaw": 0.3, "roll": 0.4}, "tail": {"wave": 0.1, "phase": 0.35, "yaw": 0.6}}},
+    {"t": 0.8, "hit": true, "pose": {"root": {"fore": -0.12, "roll": 1.35, "lift": 0.12}, "head": {"pitch": 0.35, "yaw": 0.5, "roll": 0.5}, "tail": {"wave": 0.09, "phase": 0.4, "yaw": 1.2, "curl": 0.1}}},
+    {"t": 1, "pose": {"root": {"fore": -0.12, "roll": 1.6, "lift": 0.16}, "head": {"pitch": 0.1, "yaw": 0.6, "roll": -0.3}, "tail": {"wave": 0.085, "yaw": 1.5}}},
+    {"t": 1.5, "pose": {"root": {"fore": -0.12, "roll": 1.55, "lift": 0.16}, "head": {"pitch": 0.1, "yaw": 0.6, "roll": -0.3}, "tail": {"wave": 0.085, "yaw": 1.5}}}
+  ]
+}

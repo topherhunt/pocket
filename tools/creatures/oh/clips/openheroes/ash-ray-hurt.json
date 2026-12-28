@@ -1,0 +1,13 @@
+{
+  "kind": "pose",
+  "flow": true,
+  "crouch": -0.5,
+  "note": "Struck: it is knocked back and up with its fins thrown forward, rocks, and steadies.",
+  "samples": 30,
+  "keys": [
+    {"t": 0, "pose": {}},
+    {"t": 0.1, "hit": true, "pose": {"root": {"lift": 0.04, "fore": -0.35, "pitch": -0.45, "roll": 0.25}, "head": {"pitch": 0.3}, "tail": {"pitch": -0.5}, "wings": {"spread": 0.6, "sweep": -0.4}}},
+    {"t": 0.4, "pose": {"root": {"lift": -0.06, "fore": -0.2, "pitch": 0.12, "roll": -0.12}, "tail": {"pitch": 0.2}, "wings": {"spread": -0.4, "sweep": 0}}},
+    {"t": 0.8, "pose": {}}
+  ]
+}

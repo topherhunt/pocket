@@ -1,0 +1,46 @@
+{
+ "note": "Flapping flight: deep powerful downstrokes heave the body up, legs trailing, tail streaming.",
+ "duration": 0.85,
+ "samples": 30,
+ "airborne": true,
+ "stride": 0,
+ "duty": 1,
+ "stepHeight": 0,
+ "toeOff": 0,
+ "crouch": -0.17,
+ "phases": {
+  "hindLeft": 0,
+  "hindRight": 0
+ },
+ "legHold": {
+  "hindLeft": {
+   "fore": -0.12,
+   "lift": 0.08,
+   "pitch": 1.1
+  },
+  "hindRight": {
+   "fore": -0.12,
+   "lift": 0.08,
+   "pitch": 1.1
+  }
+ },
+ "limits": {
+  "fold": 2.8
+ },
+ "bodyBob": 0.055,
+ "bobFreq": 1,
+ "bobPhase": 1.5708,
+ "spinePitch": 0.04,
+ "tailPitch": 0.72,
+ "tailSway": 0.35,
+ "tailLift": 0.16,
+ "headPitch": -0.2,
+ "headBob": 0.05,
+ "armPitch": -0.4,
+ "armSpread": 0.14,
+ "wingSpread": 0.34,
+ "wingSweep": -0.12,
+ "wingBeat": 1.0,
+ "wingTwist": 0.3,
+ "wingFreq": 1
+}

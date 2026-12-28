@@ -1,0 +1,23 @@
+{
+ "clips": {
+  "oh_idle": "quadruped/idle",
+  "oh_walk": "quadruped/walk",
+  "oh_flinch": "quadruped/flinch",
+  "oh_attack": "quadruped/hoof-attack-gore",
+  "oh_attack2": "quadruped/hoof-attack-hop-butt",
+  "oh_knockdown": "quadruped/hoof-knockdown-splay",
+  "oh_death": "quadruped/hoof-death-splay"
+ },
+ "tweaks": {
+  "oh_walk": {
+   "stride": 0.12,
+   "crouch": 0.05,
+   "duration": 1.0
+  },
+  "oh_attack": {
+   "scale": {
+    "root": 0.75
+   }
+  }
+ }
+}

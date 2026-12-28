@@ -1,0 +1,84 @@
+{
+ "note": "Fast flight: nose down, wings swept and beating hard, legs trailing.",
+ "airborne": true,
+ "stride": 0,
+ "duty": 1,
+ "stepHeight": 0,
+ "toeOff": 0,
+ "crouch": -0.42,
+ "duration": 0.4,
+ "samples": 24,
+ "wingBeat": 1.15,
+ "wingTwist": 0.35,
+ "wingFreq": 2,
+ "wingLevel": 0.6,
+ "wingSweep": 0.3,
+ "bodyBob": 0.04,
+ "bobFreq": 2,
+ "bobPhase": 1.5708,
+ "spinePitch": 0.3,
+ "headPitch": -0.1,
+ "tailLift": 0.25,
+ "legHold": {
+  "leg1Left": {
+   "fore": -0.2,
+   "lat": 0,
+   "lift": 0.04,
+   "pitch": 1.1
+  },
+  "leg1Right": {
+   "fore": -0.2,
+   "lat": 0,
+   "lift": 0.04,
+   "pitch": 1.1
+  },
+  "leg2Left": {
+   "fore": -0.2,
+   "lat": 0,
+   "lift": 0.04,
+   "pitch": 1.1
+  },
+  "leg2Right": {
+   "fore": -0.2,
+   "lat": 0,
+   "lift": 0.04,
+   "pitch": 1.1
+  },
+  "leg3Left": {
+   "fore": -0.2,
+   "lat": 0,
+   "lift": 0.04,
+   "pitch": 1.1
+  },
+  "leg3Right": {
+   "fore": -0.2,
+   "lat": 0,
+   "lift": 0.04,
+   "pitch": 1.1
+  },
+  "leg4Left": {
+   "fore": -0.2,
+   "lat": 0,
+   "lift": 0.04,
+   "pitch": 1.1
+  },
+  "leg4Right": {
+   "fore": -0.2,
+   "lat": 0,
+   "lift": 0.04,
+   "pitch": 1.1
+  },
+  "leg5Left": {
+   "fore": -0.2,
+   "lat": 0,
+   "lift": 0.04,
+   "pitch": 1.1
+  },
+  "leg5Right": {
+   "fore": -0.2,
+   "lat": 0,
+   "lift": 0.04,
+   "pitch": 1.1
+  }
+ }
+}

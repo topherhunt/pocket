@@ -1,0 +1,218 @@
+{
+ "kind": "pose",
+ "note": "Whirl: winds the whole body round to one side with scythes wide, then unwinds in a flat sweeping cut that carries through to the other side.",
+ "flow": true,
+ "samples": 42,
+ "crouch": 0.02,
+ "limits": {
+  "fold": 2.8
+ },
+ "keys": [
+  {
+   "t": 0,
+   "pose": {}
+  },
+  {
+   "t": 0.35,
+   "pose": {
+    "root": {
+     "lift": -0.1,
+     "fore": -0.08,
+     "pitch": -0.05,
+     "yaw": 0.6,
+     "roll": 0,
+     "lat": 0
+    },
+    "spine": {
+     "pitch": -0.1,
+     "yaw": 0.55,
+     "roll": 0
+    },
+    "head": {
+     "pitch": 0,
+     "yaw": -0.5,
+     "roll": 0
+    },
+    "tail": {
+     "pitch": 0.2,
+     "yaw": -0.4,
+     "roll": 0
+    },
+    "arms": {
+     "pitch": -0.7,
+     "spread": 0.9
+    },
+    "legs": {
+     "leg1Left": {
+      "fore": 0,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     },
+     "leg1Right": {
+      "fore": 0,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     },
+     "leg2Left": {
+      "fore": 0,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     },
+     "leg2Right": {
+      "fore": 0,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     },
+     "leg3Left": {
+      "fore": 0,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     },
+     "leg3Right": {
+      "fore": 0,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     },
+     "leg4Left": {
+      "fore": 0,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     },
+     "leg4Right": {
+      "fore": 0,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     },
+     "leg5Left": {
+      "fore": 0,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     },
+     "leg5Right": {
+      "fore": 0,
+      "lat": 0,
+      "lift": 0,
+      "pitch": 0
+     }
+    }
+   }
+  },
+  {
+   "t": 0.46,
+   "pose": {
+    "root": {
+     "lift": -0.11,
+     "fore": -0.09,
+     "pitch": -0.06,
+     "yaw": 0.68,
+     "roll": 0,
+     "lat": 0
+    },
+    "spine": {
+     "pitch": -0.12,
+     "yaw": 0.62,
+     "roll": 0
+    },
+    "arms": {
+     "pitch": -0.75,
+     "spread": 1
+    }
+   }
+  },
+  {
+   "t": 0.66,
+   "pose": {
+    "root": {
+     "lift": -0.12,
+     "fore": 0.18,
+     "pitch": 0.1,
+     "yaw": -0.55,
+     "roll": 0,
+     "lat": 0
+    },
+    "spine": {
+     "pitch": 0.12,
+     "yaw": -0.6,
+     "roll": 0
+    },
+    "head": {
+     "pitch": 0.25,
+     "yaw": 0.25,
+     "roll": 0
+    },
+    "tail": {
+     "pitch": -0.1,
+     "yaw": 0.5,
+     "roll": 0
+    },
+    "arms": {
+     "pitch": 0.15,
+     "spread": 0.6
+    }
+   },
+   "hit": true
+  },
+  {
+   "t": 0.82,
+   "pose": {
+    "root": {
+     "lift": -0.12,
+     "fore": 0.2,
+     "pitch": 0.12,
+     "yaw": -0.7,
+     "roll": 0,
+     "lat": 0
+    },
+    "spine": {
+     "pitch": 0.15,
+     "yaw": -0.75,
+     "roll": 0
+    },
+    "head": {
+     "pitch": 0.3,
+     "yaw": 0.45,
+     "roll": 0
+    },
+    "arms": {
+     "pitch": 0.4,
+     "spread": -0.3
+    }
+   }
+  },
+  {
+   "t": 1.05,
+   "pose": {
+    "root": {
+     "lift": -0.08,
+     "fore": 0.12,
+     "pitch": 0.05,
+     "yaw": -0.45,
+     "roll": 0,
+     "lat": 0
+    },
+    "spine": {
+     "pitch": 0.05,
+     "yaw": -0.4,
+     "roll": 0
+    },
+    "arms": {
+     "pitch": 0.2,
+     "spread": -0.1
+    }
+   }
+  },
+  {
+   "t": 1.4,
+   "pose": {}
+  }
+ ]
+}

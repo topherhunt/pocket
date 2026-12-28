@@ -1,0 +1,18 @@
+{
+  "kind": "pose",
+  "note": "Battle hurt: rocked back by the blow, the right foot steps back, and the body cowers, crouched and curled in over the belly with the head ducked and both forearms up before the face, then steps back in and straightens.",
+  "samples": 30,
+  "crouch": 0.012,
+  "limits": {
+    "hipLimit": 1.7,
+    "fold": 2.4
+  },
+  "keys": [
+    {"t": 0, "pose": {}},
+    {"t": 0.1, "pose": {"root": {"lift": -0.02, "fore": -0.04, "pitch": -0.12}, "spine": {"pitch": -0.15, "yaw": 0.1}, "head": {"pitch": -0.3, "yaw": 0.15}, "arms": {"both": {"raise": 0.4, "elbow": 0.6, "spread": 0.15}}, "legs": {"hindRight": {"fore": -0.05, "lift": 0.05}}}},
+    {"t": 0.22, "pose": {"root": {"lift": -0.07, "fore": -0.08, "pitch": 0.08}, "spine": {"pitch": 0.4, "yaw": 0.1}, "head": {"pitch": 0.35}, "arms": {"both": {"raise": 1.1, "elbow": 1.9, "spread": -0.6, "twist": 0.4}}, "legs": {"hindRight": {"fore": -0.14}}}},
+    {"t": 0.45, "pose": {"root": {"lift": -0.065, "fore": -0.08, "pitch": 0.06}, "spine": {"pitch": 0.36, "yaw": 0.08}, "head": {"pitch": 0.3}, "arms": {"both": {"raise": 1, "elbow": 1.8, "spread": -0.55, "twist": 0.4}}, "legs": {"hindRight": {"fore": -0.14}}}},
+    {"t": 0.6, "pose": {"root": {"lift": -0.03, "fore": -0.04}, "spine": {"pitch": 0.15}, "head": {"pitch": 0.1}, "arms": {"both": {"raise": 0.5, "elbow": 0.9, "spread": -0.25, "twist": 0.2}}, "legs": {"hindRight": {"fore": -0.07, "lift": 0.05}}}},
+    {"t": 0.8, "pose": {}}
+  ]
+}

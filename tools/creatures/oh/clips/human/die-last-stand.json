@@ -1,0 +1,49 @@
+{
+  "kind": "pose",
+  "note": "Last stand: driven to one knee, it heaves itself halfway back up to face the enemy, then the strength goes out all at once and it topples onto its side.",
+  "flow": true,
+  "samples": 88,
+  "loops": false,
+  "floor": false,
+  "crouch": 0.012,
+  "limits": {
+    "hipLimit": 1.7,
+    "fold": 2.4
+  },
+  "fit": {
+    "limp": [
+      1.7,
+      2.35
+    ]
+  },
+  "unweighted": [
+    "hindLeft",
+    "hindRight"
+  ],
+  "keys": [
+    {"t": 0, "pose": {}},
+    {"t": 0.08, "pose": {"root": {"fore": -0.1, "pitch": -0.1, "lift": -0.01}, "spine": {"pitch": -0.22, "yaw": -0.15}, "legs": {"hindRight": {"fore": 0, "lift": 0, "pitch": 0}}}},
+    {"t": 0.13, "pose": {"head": {"pitch": -0.28, "yaw": 0.15}}},
+    {"t": 0.22, "pose": {"root": {"lift": -0.06}, "legs": {"hindRight": {"fore": -0.3, "lift": 0.12, "pitch": 0.5}}, "arms": {"left": {"raise": 0.45, "spread": 0.35, "elbow": 0.35}, "right": {"raise": 0.25, "spread": 0.2, "elbow": -0.1}}}},
+    {"t": 0.35, "pose": {"root": {"fore": -0.27, "pitch": 0.0}, "spine": {"pitch": 0.0}, "legs": {"hindRight": {"fore": -0.49, "lift": 0.099, "pitch": 0.6}}}},
+    {"t": 0.48, "hit": true, "pose": {"root": {"lift": -0.296}}},
+    {"t": 0.56, "pose": {"root": {"lift": -0.29, "fore": -0.3, "pitch": 0.2, "roll": 0.06}, "head": {"pitch": 0.25, "yaw": 0}}},
+    {"t": 0.66, "pose": {"root": {"lift": -0.296}, "spine": {"pitch": 0.6, "yaw": 0.12}, "arms": {"left": {"raise": 0.2, "spread": 0.1, "elbow": -0.2}, "right": {"raise": 0.1, "spread": 0.1, "elbow": -0.5, "wristPitch": -0.25}}}},
+    {"t": 0.76, "pose": {"root": {"lift": -0.294, "fore": -0.3, "pitch": 0.25, "roll": 0.06}, "spine": {"pitch": 0.62}, "head": {"pitch": 0.6}}},
+    {"t": 1.02, "pose": {"root": {"lift": -0.2, "pitch": 0.28}, "spine": {"pitch": 0.45, "roll": 0.0}, "head": {"pitch": 0.2}}},
+    {"t": 1.12, "pose": {"root": {"lift": -0.2}, "spine": {"pitch": 0.46}}},
+    {"t": 1.42, "pose": {"root": {"lift": -0.095, "fore": -0.15, "pitch": 0.12, "roll": -0.04, "yaw": 0, "lat": 0.04}, "spine": {"pitch": 0.0, "yaw": 0, "roll": 0.02}, "head": {"pitch": -0.35, "yaw": 0, "roll": 0}, "arms": {"left": {"raise": 0.1, "spread": 0.2, "twist": 0, "elbow": -0.1, "wristPitch": 0, "wristSpread": 0}, "right": {"raise": 0.0, "spread": 0.1, "twist": 0, "elbow": -0.6, "wristPitch": -0.4, "wristSpread": 0}}}},
+    {"t": 1.48, "pose": {"spine": {"pitch": 0.04, "roll": -0.02}, "head": {"pitch": -0.3, "roll": 0.04}}},
+    {"t": 1.54, "pose": {"root": {"lift": -0.1, "fore": -0.15, "pitch": 0.12, "roll": -0.06, "yaw": 0, "lat": 0.05}, "spine": {"pitch": 0.01, "roll": 0.02}, "head": {"pitch": -0.34, "roll": -0.02}, "legs": {"hindLeft": {"fore": 0, "lat": 0, "pitch": 0, "lift": 0}, "hindRight": {"fore": -0.49, "lat": 0, "lift": 0.099, "pitch": 0.6}}, "arms": {"left": {"raise": 0.1, "spread": 0.2, "twist": 0, "elbow": -0.05, "wristPitch": 0, "wristSpread": 0}, "right": {"raise": 0.0, "spread": 0.1, "twist": 0, "elbow": -0.6, "wristPitch": -0.4, "wristSpread": 0}}}},
+    {"t": 1.72, "pose": {"legs": {"hindLeft": {"fore": 0.12, "lat": -0.08, "lift": 0.005}, "hindRight": {"fore": -0.53, "lift": 0.135, "pitch": 1.0}}, "arms": {"left": {"raise": 0.8, "spread": 0.15, "elbow": 0.2}, "right": {"raise": 0.25, "spread": 0.1, "elbow": -0.5, "wristPitch": -0.3}}}},
+    {"t": 1.86, "pose": {"legs": {"hindRight": {"fore": -0.55, "lift": 0.09, "pitch": 1.75}}, "arms": {"left": {"raise": 1.3, "spread": -0.5}, "right": {"raise": 0.7, "elbow": -0.15}}}},
+    {"t": 1.88, "hit": true, "pose": {"root": {"lift": -0.247, "fore": -0.25, "lat": 0.2}}},
+    {"t": 1.95, "hit": true, "pose": {"root": {"pitch": 0.315, "roll": -1.55, "yaw": 0.16}, "spine": {"pitch": 0.45, "roll": -0.139}}},
+    {"t": 2.0, "pose": {"legs": {"hindLeft": {"fore": 0.54, "lat": -0.403, "lift": -0.01, "pitch": -0.176}, "hindRight": {"fore": -0.55, "lat": 0.04, "lift": -0.012, "pitch": 2.347}}}},
+    {"t": 2.01, "hit": true, "pose": {"root": {"lift": -0.229}, "arms": {"left": {"raise": 1.32, "spread": -0.9, "twist": 0.406, "elbow": 0.15, "wristPitch": -0.068, "wristSpread": -0.326}}}},
+    {"t": 2.1, "hit": true, "pose": {"root": {"lift": -0.24}, "arms": {"right": {"raise": 0.867, "spread": -0.183, "twist": 0.431, "elbow": 0.081, "wristPitch": -0.339, "wristSpread": -0.072}}}},
+    {"t": 2.14, "hit": true, "pose": {"head": {"pitch": 0.35, "roll": -0.25, "yaw": -0.05}}},
+    {"t": 2.26, "pose": {"root": {"yaw": 0.28, "roll": -1.569, "lift": -0.245}}},
+    {"t": 2.5, "pose": {"spine": {"pitch": 0.569}, "head": {"yaw": -0.25}, "arms": {"left": {"elbow": 0.021}}}}
+  ]
+}

@@ -1,0 +1,127 @@
+{
+ "kind": "pose",
+ "flow": true,
+ "crouch": -0.12,
+ "note": "Struck: the bell dents back and wobbles like jelly, tentacles flung forward, and it pumps itself upright.",
+ "samples": 32,
+ "limits": {
+  "fold": 2.6,
+  "hipLimit": 1.6
+ },
+ "keys": [
+  {
+   "t": 0,
+   "pose": {}
+  },
+  {
+   "t": 0.09,
+   "pose": {
+    "root": {
+     "lift": 0.05,
+     "fore": -0.22,
+     "pitch": -0.65,
+     "roll": 0.3,
+     "yaw": 0
+    },
+    "head": {
+     "pitch": -0.6
+    },
+    "tail": {
+     "pitch": -1.0,
+     "curl": 0.5
+    },
+    "wings": {
+     "spread": -0.9
+    }
+   }
+  },
+  {
+   "t": 0.28,
+   "pose": {
+    "root": {
+     "lift": -0.03,
+     "fore": -0.17,
+     "pitch": 0.25,
+     "roll": -0.18,
+     "yaw": 0
+    },
+    "head": {
+     "pitch": 0.4
+    },
+    "tail": {
+     "pitch": 0.7,
+     "curl": -0.3
+    },
+    "wings": {
+     "spread": 1.2
+    }
+   }
+  },
+  {
+   "t": 0.46,
+   "pose": {
+    "root": {
+     "lift": 0.04,
+     "fore": -0.08,
+     "pitch": -0.15,
+     "roll": 0.1,
+     "yaw": 0
+    },
+    "head": {
+     "pitch": -0.25
+    },
+    "tail": {
+     "pitch": -0.35,
+     "curl": 0.1
+    },
+    "wings": {
+     "spread": -0.5
+    }
+   }
+  },
+  {
+   "t": 0.62,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": -0.03,
+     "pitch": 0.05,
+     "roll": -0.04,
+     "yaw": 0
+    },
+    "head": {
+     "pitch": 0.1
+    },
+    "tail": {
+     "pitch": 0.15,
+     "curl": 0
+    },
+    "wings": {
+     "spread": 0.4
+    }
+   }
+  },
+  {
+   "t": 0.85,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": 0,
+     "pitch": 0,
+     "roll": 0,
+     "yaw": 0
+    },
+    "head": {
+     "pitch": 0
+    },
+    "tail": {
+     "pitch": 0,
+     "curl": 0
+    },
+    "wings": {
+     "spread": 0
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,34 @@
+{
+ "kind": "pose",
+ "loops": false,
+ "fit": {
+  "limp": [
+   0.45,
+   0.62,
+   1.45,
+   2.05
+  ],
+  "returns": true
+ },
+ "note": "The raised neck is snapped back, whips over and is slammed flat on the ground, bounces, lies stunned, then heaves up past its height and shakes its head.",
+ "flow": true,
+ "bodyPath": true,
+ "waves": 1,
+ "samples": 65,
+ "floor": false,
+ "keys": [
+  { "t": 0, "pose": { "root": { "lift": 0, "fore": 0, "lat": 0, "pitch": 0, "yaw": 0, "roll": 0 }, "head": { "pitch": 0, "yaw": 0, "roll": 0 }, "tail": { "wave": 0.07, "phase": 0, "yaw": 0, "curl": 0, "pitch": 0 } } },
+  { "t": 0.13, "hit": true, "pose": { "root": { "lift": 0, "fore": -0.1, "lat": 0, "pitch": 0, "yaw": 0, "roll": 0 }, "head": { "pitch": -0.7, "yaw": -0.3, "roll": 0 }, "tail": { "wave": 0.12, "phase": 0.06, "yaw": 0, "curl": 0, "pitch": 0 } } },
+  { "t": 0.34, "hit": true, "pose": { "root": { "lift": 0, "fore": -0.12, "lat": 0, "pitch": 0, "yaw": 0, "roll": 0 }, "head": { "pitch": -0.75, "yaw": 0.1, "roll": 0.2 }, "tail": { "wave": 0.13, "phase": 0.1, "yaw": 0.2, "curl": 0, "pitch": 0 } } },
+  { "t": 0.62, "hit": true, "pose": { "root": { "lift": 0, "fore": -0.14, "lat": 0, "pitch": 1.55, "yaw": 0.45, "roll": 0 }, "head": { "pitch": -0.95, "yaw": 0, "roll": 0.5 }, "tail": { "wave": 0.11, "phase": 0.2, "yaw": -0.45, "curl": 0, "pitch": 0 } } },
+  { "t": 0.76, "pose": { "root": { "lift": 0, "fore": -0.14, "lat": 0, "pitch": 1.271, "yaw": 0.48, "roll": 0 }, "head": { "pitch": -1.2, "yaw": 0, "roll": 0.6 }, "tail": { "wave": 0.1, "phase": 0.22, "yaw": -0.55, "curl": 0, "pitch": 0 } } },
+  { "t": 0.92, "hit": true, "pose": { "root": { "lift": 0, "fore": -0.14, "lat": 0, "pitch": 1.55, "yaw": 0.5, "roll": 0 }, "head": { "pitch": -0.95, "yaw": 0, "roll": 0.75 }, "tail": { "wave": 0.095, "phase": 0.23, "yaw": -0.6, "curl": 0, "pitch": 0 } } },
+  { "t": 1.45, "pose": { "root": { "lift": 0, "fore": -0.14, "lat": 0, "pitch": 1.55, "yaw": 0.5, "roll": 0 }, "head": { "pitch": -0.95, "yaw": 0, "roll": 0.75 }, "tail": { "wave": 0.09, "phase": 0.23, "yaw": -0.6, "curl": 0, "pitch": 0 } } },
+  { "t": 1.78, "pose": { "root": { "lift": 0, "fore": -0.1, "lat": 0, "pitch": 0.775, "yaw": 0.35, "roll": 0 }, "head": { "pitch": 0.15000000000000013, "yaw": 0, "roll": 0.3 }, "tail": { "wave": 0.12, "phase": 0.12, "yaw": -0.3, "curl": 0, "pitch": 0 } } },
+  { "t": 2.08, "pose": { "root": { "lift": 0, "fore": 0, "lat": 0, "pitch": -0.18, "yaw": 0, "roll": 0 }, "head": { "pitch": -0.2, "yaw": 0, "roll": 0 }, "tail": { "wave": 0.085, "phase": 0, "yaw": 0, "curl": 0, "pitch": 0 } } },
+  { "t": 2.22, "pose": { "root": { "lift": 0, "fore": 0, "lat": 0, "pitch": 0, "yaw": 0, "roll": 0 }, "head": { "pitch": 0.15, "yaw": 0.6, "roll": 0.25 }, "tail": { "wave": 0.07, "phase": 0, "yaw": 0, "curl": 0, "pitch": 0 } } },
+  { "t": 2.36, "pose": { "root": { "lift": 0, "fore": 0, "lat": 0, "pitch": 0, "yaw": 0, "roll": 0 }, "head": { "pitch": 0.15, "yaw": -0.55, "roll": -0.25 }, "tail": { "wave": 0.07, "phase": 0, "yaw": 0, "curl": 0, "pitch": 0 } } },
+  { "t": 2.5, "pose": { "root": { "lift": 0, "fore": 0, "lat": 0, "pitch": 0, "yaw": 0, "roll": 0 }, "head": { "pitch": 0, "yaw": 0.35, "roll": 0.15 }, "tail": { "wave": 0.07, "phase": 0, "yaw": 0, "curl": 0, "pitch": 0 } } },
+  { "t": 2.72, "pose": { "root": { "lift": 0, "fore": 0, "lat": 0, "pitch": 0, "yaw": 0, "roll": 0 }, "head": { "pitch": 0, "yaw": 0, "roll": 0 }, "tail": { "wave": 0.07, "phase": 0, "yaw": 0, "curl": 0, "pitch": 0 } } }
+ ]
+}

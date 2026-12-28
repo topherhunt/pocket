@@ -1,0 +1,20 @@
+{
+  "kind": "pose",
+  "note": "Battle bite: the spider rears its front on the back legs and lifts the first pair high, then drops forward, stabbing both front legs down ahead and driving the fangs in, holds, and settles back.",
+  "samples": 40,
+  "crouch": 0.02,
+  "limits": {
+    "fold": 2.8
+  },
+  "hitAt": [
+    0.52
+  ],
+  "keys": [
+    {"t": 0, "pose": {}},
+    {"t": 0.35, "pose": {"root": {"lift": 0.14, "fore": -0.06, "pitch": -0.4}, "head": {"pitch": -0.2}, "tail": {"pitch": -0.15}, "legs": {"leg1Left": {"lift": 0.8, "fore": 0.05}, "leg1Right": {"lift": 0.8, "fore": 0.05}}}},
+    {"t": 0.52, "pose": {"root": {"lift": -0.08, "fore": 0.12, "pitch": 0.18}, "head": {"pitch": 0.35}, "tail": {"pitch": 0.15}, "legs": {"leg1Left": {"lift": 0.02, "fore": 0.35}, "leg1Right": {"lift": 0.02, "fore": 0.35}}}},
+    {"t": 0.66, "pose": {"root": {"lift": -0.08, "fore": 0.12, "pitch": 0.18}, "head": {"pitch": 0.4}, "tail": {"pitch": 0.15}, "legs": {"leg1Left": {"lift": 0.0, "fore": 0.35}, "leg1Right": {"lift": 0.0, "fore": 0.35}}}},
+    {"t": 0.95, "pose": {"root": {"lift": -0.02, "fore": 0.03, "pitch": 0.04}, "head": {"pitch": 0.1}, "legs": {"leg1Left": {"lift": 0.04, "fore": 0.08}, "leg1Right": {"lift": 0.04, "fore": 0.08}}}},
+    {"t": 1.2, "pose": {}}
+  ]
+}

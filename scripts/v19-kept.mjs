@@ -13,9 +13,10 @@ export function sources(file, seen = new Set()) {
   return seen
 }
 
+/** files: a '!' before one leaves it out, wherever it is imported from. */
 const keyOf = (files, input) => {
   const hash = createHash('sha1').update(process.version)
-  for (const f of [...files.reduce((seen, f) => sources(f, seen), new Set())].sort()) hash.update(readFileSync(new URL(f)))
+  for (const f of [...files.filter((f) => f[0] !== '!').reduce((seen, f) => sources(f, seen), new Set())].filter((f) => !files.includes(`!${f}`)).sort()) hash.update(readFileSync(new URL(f)))
   for (const v of input) hash.update(typeof v === 'string' ? v : Buffer.from(v.buffer, v.byteOffset, v.byteLength))
   return hash.digest()
 }

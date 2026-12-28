@@ -1,0 +1,19 @@
+{
+  "note": "Drifting forward at a walking pace, leaning into it with the smoke streaming out behind.",
+  "duration": 1.6,
+  "samples": 40,
+  "airborne": true,
+  "stride": 0,
+  "duty": 1,
+  "stepHeight": 0,
+  "toeOff": 0,
+  "crouch": -0.08,
+  "bodyBob": 0.02,
+  "bobFreq": 1,
+  "spinePitch": 0.22,
+  "headPitch": -0.18,
+  "tailPitch": 0.55,
+  "tailSway": 0.3,
+  "tailLift": 0.12,
+  "armSwing": 0.08
+}

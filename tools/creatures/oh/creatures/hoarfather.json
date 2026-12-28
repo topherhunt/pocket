@@ -1,0 +1,20 @@
+{
+ "clips": {
+  "oh_idle": "quadruped/idle",
+  "oh_walk": "quadruped/walk",
+  "oh_flinch": "quadruped/flinch",
+  "oh_attack": "quadruped/hoof-attack-tusk-heave",
+  "oh_attack2": "openheroes/hall-mammoth-attack",
+  "oh_knockdown": "quadruped/hoof-knockdown-kneel",
+  "oh_death": "quadruped/die-forelegs",
+  "oh_death2": "quadruped/die-reel"
+ },
+ "tweaks": {
+  "oh_walk": {
+   "stride": 0.4,
+   "crouch": 0.05,
+   "samples": 48,
+   "duration": 2.2
+  }
+ }
+}

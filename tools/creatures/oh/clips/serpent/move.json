@@ -1,0 +1,15 @@
+{
+  "note": "Slither, in place: one S bend runs down the body from neck to tail per cycle while the reared head rides level over it.",
+  "duration": 1.2,
+  "samples": 36,
+  "stride": 0,
+  "duty": 1,
+  "stepHeight": 0,
+  "toeOff": 0,
+  "crouch": 0,
+  "pathAmp": 0.08,
+  "pathWaves": 1.25,
+  "pathTravel": 1,
+  "headBob": 0.02,
+  "headYaw": 0.08
+}

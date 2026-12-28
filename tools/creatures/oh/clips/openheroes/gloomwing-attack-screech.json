@@ -1,0 +1,24 @@
+{
+  "kind": "pose",
+  "note": "Screech: the gloomwing rears on its hind legs, throws its wings open and shrieks with its head shaking, then drops forward into a bite as the wings clap down.",
+  "flow": true,
+  "samples": 52,
+  "crouch": 0.03,
+  "limits": {
+    "fold": 2.6
+  },
+  "keys": [
+    {"t": 0, "pose": {}},
+    {"t": 0.18, "pose": {"root": {"lift": -0.12, "fore": -0.05, "pitch": 0.06}, "head": {"pitch": 0.3}, "wings": {"open": 0.5}, "legs": {"frontLeft": {"lift": 0, "fore": 0}, "frontRight": {"lift": 0, "fore": 0}}}},
+    {"t": 0.42, "pose": {"root": {"lift": 0.15, "fore": -0.04, "pitch": -0.5}, "spine": {"pitch": -0.2}, "head": {"pitch": -0.1}, "tail": {"pitch": 0.2}, "wings": {"open": 1, "spread": 0.4}, "legs": {"frontLeft": {"lift": 0.5, "fore": 0.06}, "frontRight": {"lift": 0.45, "fore": 0.03}}}},
+    {"t": 0.54, "pose": {"root": {"pitch": -0.56}, "head": {"pitch": 0.25, "yaw": 0.22, "roll": 0.12}, "wings": {"spread": 0.2}}},
+    {"t": 0.66, "pose": {"head": {"yaw": -0.22, "roll": -0.12}, "wings": {"spread": 0.45}}},
+    {"t": 0.78, "pose": {"head": {"yaw": 0.2, "roll": 0.1}, "wings": {"spread": 0.2}}},
+    {"t": 0.92, "pose": {"root": {"pitch": -0.5}, "head": {"pitch": -0.35, "yaw": 0, "roll": 0}, "wings": {"spread": 0.6}}},
+    {"t": 1.02, "pose": {"legs": {"frontLeft": {"lift": 0, "fore": 0.2}, "frontRight": {"lift": 0, "fore": 0.16}}}},
+    {"t": 1.08, "hit": true, "pose": {"root": {"lift": -0.08, "fore": 0.18, "pitch": 0.1}, "spine": {"pitch": 0.12}, "head": {"pitch": 0.7}, "tail": {"pitch": -0.1}, "wings": {"spread": -0.6}, "legs": {"frontLeft": {"lift": 0, "fore": 0.2}, "frontRight": {"lift": 0, "fore": 0.16}}}},
+    {"t": 1.3, "pose": {"root": {"lift": -0.05, "fore": 0.08, "pitch": 0.04}, "spine": {"pitch": 0}, "head": {"pitch": -0.1}, "wings": {"open": 0.5, "spread": 0}, "legs": {"frontLeft": {"lift": 0.12, "fore": 0.08}, "frontRight": {"lift": 0, "fore": 0.16}}}},
+    {"t": 1.48, "pose": {"root": {"fore": 0.02}, "wings": {"open": 0.1}, "legs": {"frontLeft": {"lift": 0, "fore": 0}, "frontRight": {"lift": 0.1, "fore": 0.06}}}},
+    {"t": 1.65, "pose": {}}
+  ]
+}

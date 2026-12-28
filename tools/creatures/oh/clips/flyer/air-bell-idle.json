@@ -1,0 +1,23 @@
+{
+ "note": "Hanging in the air: it sinks, catches itself with a flutter, and the tendrils follow a beat late.",
+ "duration": 2.4,
+ "samples": 36,
+ "airborne": true,
+ "stride": 0,
+ "duty": 1,
+ "stepHeight": 0,
+ "toeOff": 0,
+ "crouch": -0.05,
+ "bodyBob": 0.035,
+ "bobFreq": 2,
+ "spineRoll": 0.05,
+ "headYaw": 0.1,
+ "headBob": 0.04,
+ "tailSway": 0.3,
+ "tailLift": 0.3,
+ "tailLag": 1.0,
+ "wingSpread": 0.15,
+ "wingBeat": 0.55,
+ "wingTwist": 0.2,
+ "wingFreq": 4
+}

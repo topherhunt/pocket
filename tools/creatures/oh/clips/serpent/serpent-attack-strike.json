@@ -1,0 +1,215 @@
+{
+ "kind": "pose",
+ "loops": false,
+ "fit": {
+  "returns": true
+ },
+ "note": "It draws into a deep S with the front reared off the ground and the head cocked back, hangs a beat, then darts out long and low, bites, worries, and recoils.",
+ "flow": true,
+ "bodyPath": true,
+ "waves": 1,
+ "samples": 40,
+ "keys": [
+  {
+   "t": 0,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": 0,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "head": {
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "tail": {
+     "wave": 0.07,
+     "phase": 0,
+     "yaw": 0,
+     "curl": 0,
+     "pitch": 0
+    }
+   }
+  },
+  {
+   "t": 0.4,
+   "pose": {
+    "root": {
+     "lift": 0.6,
+     "fore": -0.2,
+     "lat": 0,
+     "pitch": -0.75,
+     "yaw": 0.35,
+     "roll": 0
+    },
+    "head": {
+     "pitch": 0.55,
+     "yaw": -0.3,
+     "roll": 0
+    },
+    "tail": {
+     "wave": 0.27,
+     "phase": -0.05,
+     "yaw": -1,
+     "curl": 0,
+     "pitch": 0
+    }
+   }
+  },
+  {
+   "t": 0.64,
+   "pose": {
+    "root": {
+     "lift": 0.8,
+     "fore": -0.24,
+     "lat": 0,
+     "pitch": -0.95,
+     "yaw": 0.4,
+     "roll": 0
+    },
+    "head": {
+     "pitch": 0.7,
+     "yaw": -0.35,
+     "roll": 0
+    },
+    "tail": {
+     "wave": 0.29,
+     "phase": -0.06,
+     "yaw": -1.15,
+     "curl": 0,
+     "pitch": 0
+    }
+   }
+  },
+  {
+   "t": 0.76,
+   "hit": true,
+   "pose": {
+    "root": {
+     "lift": 1.2,
+     "fore": 0.55,
+     "lat": 0,
+     "pitch": -0.3,
+     "yaw": 0,
+     "roll": 0
+    },
+    "head": {
+     "pitch": -0.3,
+     "yaw": 0,
+     "roll": 0
+    },
+    "tail": {
+     "wave": 0.015,
+     "phase": 0,
+     "yaw": 0,
+     "curl": 0,
+     "pitch": 0
+    }
+   }
+  },
+  {
+   "t": 0.88,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": 0.62,
+     "lat": 0,
+     "pitch": 0.1,
+     "yaw": 0,
+     "roll": 0
+    },
+    "head": {
+     "pitch": 0.5,
+     "yaw": 0,
+     "roll": 0.35
+    },
+    "tail": {
+     "wave": 0.02,
+     "phase": 0,
+     "yaw": 0,
+     "curl": 0,
+     "pitch": 0
+    }
+   }
+  },
+  {
+   "t": 1,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": 0.6,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "head": {
+     "pitch": 0.3,
+     "yaw": 0,
+     "roll": -0.35
+    },
+    "tail": {
+     "wave": 0.035,
+     "phase": 0,
+     "yaw": 0,
+     "curl": 0,
+     "pitch": 0
+    }
+   }
+  },
+  {
+   "t": 1.28,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": 0.1,
+     "lat": 0,
+     "pitch": -0.4,
+     "yaw": 0,
+     "roll": 0
+    },
+    "head": {
+     "pitch": 0.2,
+     "yaw": 0,
+     "roll": 0
+    },
+    "tail": {
+     "wave": 0.11,
+     "phase": 0,
+     "yaw": 0,
+     "curl": 0,
+     "pitch": 0
+    }
+   }
+  },
+  {
+   "t": 1.65,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": 0,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "head": {
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "tail": {
+     "wave": 0.07,
+     "phase": 0,
+     "yaw": 0,
+     "curl": 0,
+     "pitch": 0
+    }
+   }
+  }
+ ]
+}

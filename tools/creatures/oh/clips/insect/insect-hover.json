@@ -1,0 +1,87 @@
+{
+ "note": "Hovering on beating wings, rising on each downstroke, legs hanging and swinging.",
+ "airborne": true,
+ "stride": 0,
+ "duty": 1,
+ "stepHeight": 0,
+ "toeOff": 0,
+ "crouch": -0.42,
+ "duration": 1.2,
+ "samples": 48,
+ "wingBeat": 0.75,
+ "wingTwist": 0.2,
+ "wingFreq": 4,
+ "wingLevel": 0.45,
+ "bodyBob": 0.035,
+ "bobFreq": 4,
+ "bobPhase": 1.5708,
+ "spinePitch": -0.1,
+ "headBob": 0.05,
+ "headYaw": 0.18,
+ "tailSway": 0.14,
+ "tailLift": 0.12,
+ "legHold": {
+  "leg1Left": {
+   "fore": -0.03,
+   "lat": 0,
+   "lift": -0.02,
+   "pitch": 0.5
+  },
+  "leg1Right": {
+   "fore": -0.03,
+   "lat": 0,
+   "lift": -0.02,
+   "pitch": 0.5
+  },
+  "leg2Left": {
+   "fore": -0.03,
+   "lat": 0,
+   "lift": -0.02,
+   "pitch": 0.5
+  },
+  "leg2Right": {
+   "fore": -0.03,
+   "lat": 0,
+   "lift": -0.02,
+   "pitch": 0.5
+  },
+  "leg3Left": {
+   "fore": -0.03,
+   "lat": 0,
+   "lift": -0.02,
+   "pitch": 0.5
+  },
+  "leg3Right": {
+   "fore": -0.03,
+   "lat": 0,
+   "lift": -0.02,
+   "pitch": 0.5
+  },
+  "leg4Left": {
+   "fore": -0.03,
+   "lat": 0,
+   "lift": -0.02,
+   "pitch": 0.5
+  },
+  "leg4Right": {
+   "fore": -0.03,
+   "lat": 0,
+   "lift": -0.02,
+   "pitch": 0.5
+  },
+  "leg5Left": {
+   "fore": -0.03,
+   "lat": 0,
+   "lift": -0.02,
+   "pitch": 0.5
+  },
+  "leg5Right": {
+   "fore": -0.03,
+   "lat": 0,
+   "lift": -0.02,
+   "pitch": 0.5
+  }
+ },
+ "legDangle": 0.04,
+ "dangleFreq": 1
+}

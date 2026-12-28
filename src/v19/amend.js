@@ -5,18 +5,6 @@ import { RES, WADE, classify, relax } from './relief.js'
 import { zones, falls, reach, reread } from './walk.js'
 import { mouth } from './mouth.js'
 
-/** By sector, for seed 1: [what, x, z], 'slide' one to give up (its middle), 'crossing' the same (either end), 'bank' a floor to lay flatter, 'lean' a tall wall's foot whose contour shuts a pocket there, to lean less, 'shoal' a lake's deep water that leaves no way along the foot of a wall, to be waded, 'part' two rooms that meet level there and are held too far apart in height elsewhere, to meet at a wall, 'cede' the end of a room that water beside it holds far over the rest, to go to the room next to it, 'raise' a room's floor over a drop the seam leaves too low, a body climbing back up it. A place that names no fault throws, so the list is weeded whenever the solve changes. */
-export const AMENDS = {
-  0: [['slide', 1326.5, -494]],
-  1: [['slide', 778.5, 1246.5], ['slide', 1394, 643], ['lean', 1255, 606], ['lean', 1366, 652]],
-  2: [['slide', 644, -545], ['lean', 541, -128], ['lean', 541, -648], ['lean', 553, -188], ['lean', 618, -651], ['lean', 510, -664], ['lean', 561, -91], ['lean', 388, -128], ['lean', 743, -95], ['lean', 567, -482], ['bank', 580, -460], ['bank', 539, -374], ['crossing', 578.5, -595.5], ['bank', 577, -601], ['lean', 530, -513]],
-  3: [['lean', 575, 453], ['lean', 668, 515], ['lean', 677, 297], ['raise', 219, 43], ['raise', 222, 43], ['slide', 398, 76.5], ['lean', 280, 148], ['lean', 282, 130], ['lean', 280, 194]],
-  4: [['slide', 279.5, -1418.5], ['slide', 252, -1404.5], ['slide', 366.5, -766.5], ['slide', -27, -479], ['slide', 337.5, -694], ['slide', 46.5, -753], ['slide', 171, -167], ['slide', 371, -722.5], ['bank', 275, -1413], ['bank', 558, -1432], ['bank', 74, -888], ['bank', 64, -892], ['bank', 255, -1412], ['bank', 332, -702], ['bank', 371, -722], ['lean', 317, -262], ['lean', 351, -250], ['lean', 321, -232], ['lean', 256, -305], ['lean', 190, -181], ['lean', 184, -204], ['lean', 234, -150], ['lean', -54, -561], ['lean', 363, -211], ['lean', 264, -244], ['lean', 303, -255], ['lean', 346, -184], ['lean', 158, -169], ['lean', 255, -187], ['lean', 325, -175], ['lean', 130, -196], ['lean', 177, -248], ['lean', 40, -430], ['lean', 113, -420], ['lean', 20, -410], ['lean', 50, -427], ['raise', 405, -503]],
-  5: [['shoal', -767, -368], ['slide', -100, -993], ['lean', -766, -366], ['lean', -554, -1011], ['part', -272.5, -519.5], ['shoal', -651, -748]],
-  6: [['lean', 160, 767], ['bank', 370, 581], ['bank', -282.5, 765], ['cede', 98.5, 767], ['part', 98, 771], ['lean', 256, 243], ['lean', 256, 285], ['lean', 88, 277], ['lean', 80, 770]],
-  7: [['lean', -528, 756]],
-  9: [['slide', -392, -141], ['slide', -323, -419], ['slide', -266.5, -99], ['lean', -324, -261], ['part', -815.5, -110.5], ['part', -812.5, -102], ['part', -810, -101]],
-}
 const ROUND = 9, BANK = 4.5 // how far (m) about a bank the ground may move, and how far it is looked at
 const RAMP = { fall: 0.5, least: 4, left: 3 } // ground steeper than this (rise over run) is a bank's; the least of it (m2) a bank to lay flatter has, and the most it may be left with
 const PART = 16 // how far (m) about a meeting given up the ground may move
@@ -26,6 +14,9 @@ const LEAN = { share: 0.4, near: 5, far: 12 } // the share of its contour a wall
 const SHOAL = { deep: 0.3, flat: 6, fall: 0.3 } // how deep (m) a shoal lies within `flat` metres of its middle, and how fast its bed falls away past them (rise over run)
 const CEDE = { near: 6, tall: 1.8 } // how far (m) about a 'cede', and how far over or under it, the ground goes with it
 const RAISE = { by: 0.45, near: 5, far: 13 } // how much (m) a 'raise' lifts its room within `near` metres, fading out by `far`
+const CLEAR = { up: 0.5, most: 4, to: [5, 34], bank: 5, slope: 0.2, dry: 0.2 } // a crossing from its lip to `most` metres down the river of a fall whose top stands more than `up` over its deck is behind the water or in it. It is moved to between so many metres (to) below that lip, the nearest first, where firm banks no more than `bank` metres past the water's edge stand `dry` over it and differ by no more than `slope` of the span
+const WAY = { half: 1.5, most: 0.5, near: 5 } // half the width (m) of a ramp, the steepest it is laid (rise over run), and how far (m) about it the ground moves to meet it
+const PLUG = 2 // how far (m) about a 'plug' its slide is filled in
 const HOLD = 3 // no ground this near (m) the end of a crossing moves
 
 /** Gives up slide m and its kerbs (tilts.js), whose rooms are numbered from its own up to the next slide's: each cell goes back to the nearer of the rooms it ran between, level with that room's ground about it. */
@@ -63,23 +54,72 @@ function banked({ w, y, room, wl, slide }, c) {
   return on * RES * RES
 }
 
+/** The crossings `links`, with those behind a waterfall moved in front of it, between the same two places, or left out where nothing there would hold one (00-requirements.md, Crossings). */
+function unveil(J, links) {
+  const { G, Z } = J, { w, y, room, stream, slide } = G, { pts: p, falls: drops } = G.inland.river ?? { pts: [], falls: [] }, n = p.length / 4, run = [0]
+  if (!drops?.length) return links
+  for (let i = 1; i < n; i++) run[i] = run[i - 1] + Math.hypot(p[i * 4] - p[i * 4 - 4], p[i * 4 + 1] - p[i * 4 - 3])
+  const near = (x, z) => { let b = 0, d = Infinity; for (let i = 0; i < n; i++) { const e = Math.hypot(p[i * 4] - x, p[i * 4 + 1] - z); if (e < d) { d = e; b = i } } return { i: b, d } }
+  const lips = drops.map((f) => ({ s: run[near(f.x, f.z).i], top: f.top })), veiled = (s, deck) => lips.find((f) => s > f.s - 1 && s < f.s + CLEAR.most && f.top > deck + CLEAR.up)
+  const over = (l) => { let best = null; for (let u = 0; u <= 1; u += 1 / 32) { const q = near(l.ax + (l.bx - l.ax) * u, l.az + (l.bz - l.az) * u); if (!(best?.d <= q.d)) best = { ...q, deck: l.ay + (l.by - l.ay) * u } } return best }
+  return links.flatMap((l) => {
+    if (l.kind === 'ladder' || l.kind === 'tunnel') return [l]
+    const o = over(l), f = o.d < p[o.i * 4 + 3] && veiled(run[o.i], o.deck)
+    if (!f) return [l]
+    for (let i = o.i; i < n - 2; i++) {
+      if (run[i] < f.s + CLEAR.to[0]) continue
+      if (run[i] > f.s + CLEAR.to[1]) break
+      const [x, z, lv, half] = p.slice(i * 4, i * 4 + 4), dx = p[i * 4 + 8] - p[i * 4 - 8], dz = p[i * 4 + 9] - p[i * 4 - 7], q = Math.hypot(dx, dz), at = (s) => Math.round((z + (dx / q) * s - G.z0) / RES) * w + Math.round((x - (dz / q) * s - G.x0) / RES)
+      const bank = (side) => { for (let s = half; s <= half + CLEAR.bank; s += RES) { const k = at(side * s); if (room[k] >= 0 && !stream[k] && !slide[k] && y[k] > lv + CLEAR.dry && Z.of[k] >= 0 && [1, -1, w, -w].every((d) => room[k + d] === room[k])) return { k, s } } return null }, a = bank(-1), b = bank(1)
+      if (!a || !b || veiled(run[i], Math.min(y[a.k], y[b.k])) || Math.abs(y[a.k] - y[b.k]) > CLEAR.slope * (a.s + b.s)) continue
+      const [c, d] = Z.of[a.k] === Z.of[l.ka] && Z.of[b.k] === Z.of[l.kb] ? [a.k, b.k] : Z.of[b.k] === Z.of[l.ka] && Z.of[a.k] === Z.of[l.kb] ? [b.k, a.k] : []
+      if (c === undefined) continue
+      const px = (k) => [G.x0 + (k % w) * RES, G.z0 + Math.floor(k / w) * RES], [ax, az] = px(c), [bx, bz] = px(d)
+      return [{ ...l, ax, ay: y[c], az, bx, by: y[d], bz, ka: c, kb: d, low: G.wl[c] > 0, water: Math.max(G.wl[c], G.wl[d]), sag: 0 }]
+    }
+    return []
+  })
+}
+
 /** A solve as it was made, and its sector's AMENDS -> the same with those seen to; its arrays are changed. */
 export function amend(J, list) {
   const { G } = J, links = [...J.links], { w, h, n } = G, free = new Uint8Array(n)
   const seats = new Set(J.R.root.filter((z) => z >= 0)), roots = [J.start]
   for (let k = 0; k < n; k++) if (seats.delete(J.Z.of[k])) roots.push(k)
   const about = (cells, r) => { const on = new Uint8Array(n); for (const k of cells) on[k] = 1; const { d } = distances(on, w, h); for (let k = 0; k < n; k++) if (d[k] <= (r / RES) ** 2) free[k] = 1 }
-  const banks = [], parted = []
-  for (const [what, x, z] of list) {
+  const banks = [], parted = [], laid = new Uint8Array(n)
+  for (const [what, x, z, toX, toZ] of list) {
     if (what === 'lean') continue
     if (what === 'slide') {
       const m = G.slides.find((s) => s.x === x && s.z === z)
       if (!m) throw new Error(`v19 amend: no slide at ${x},${z}`)
       about(uncut(G, m), EDGE)
+    } else if (what === 'plug') {
+      const c = Math.round((z - G.z0) / RES) * w + Math.round((x - G.x0) / RES), far = (k) => Math.hypot((k % w) - (c % w), Math.floor(k / w) - Math.floor(c / w)) * RES, on = []
+      let to = -1
+      for (let k = 0; k < n; k++) if (far(k) <= 2 * PLUG && G.room[k] >= 0) { if (!G.slide[k]) { if (to < 0 || far(k) < far(to)) to = k } else if (far(k) <= PLUG) on.push(k) }
+      if (!on.length || to < 0) throw new Error(`v19 amend: no slide to fill in at ${x},${z}`)
+      for (const k of on) { G.room[k] = G.room[to]; G.y[k] = G.y[to]; G.slide[k] = 0 }
+      about(on, EDGE)
     } else if (what === 'crossing') {
       const i = links.findIndex((l) => Math.min(Math.hypot(l.ax - x, l.az - z), Math.hypot(l.bx - x, l.bz - z)) < 1)
       if (i < 0) throw new Error(`v19 amend: no crossing ends at ${x},${z}`)
       links.splice(i, 1)
+    } else if (what === 'end') {
+      const i = links.findIndex((l) => Math.min(Math.hypot(l.ax - x, l.az - z), Math.hypot(l.bx - x, l.bz - z)) < 1), l = links[i], k = Math.round((toZ - G.z0) / RES) * w + Math.round((toX - G.x0) / RES)
+      if (!l) throw new Error(`v19 amend: no crossing ends at ${x},${z}`)
+      const a = Math.hypot(l.ax - x, l.az - z) < 1, to = a ? { ax: toX, ay: G.y[k], az: toZ, ka: k } : { bx: toX, by: G.y[k], bz: toZ, kb: k }, m = { ...l, ...to }, long = (q) => Math.hypot(q.bx - q.ax, q.bz - q.az)
+      if (J.Z.of[k] < 0 || J.Z.of[k] !== J.Z.of[a ? l.ka : l.kb] || G.stream[k] || G.slide[k]) throw new Error(`v19 amend: the end at ${x},${z} cannot stand at ${toX},${toZ}`)
+      links[i] = { ...m, sag: l.sag * long(m) / long(l) }
+    } else if (what === 'ramp') {
+      const cell = (a, b) => Math.round((b - G.z0) / RES) * w + Math.round((a - G.x0) / RES), p = cell(x, z), q = cell(toX, toZ), long = Math.hypot(toX - x, toZ - z), from = G.y[p], rise = G.y[q] - from, on = []
+      if (J.Z.of[p] < 0 || J.Z.of[q] < 0 || Math.abs(rise) > WAY.most * long) throw new Error(`v19 amend: no ramp from ${x},${z} to ${toX},${toZ}, ${rise.toFixed(1)} m up over ${long.toFixed(1)}`)
+      for (let k = 0; k < n; k++) {
+        const a = G.x0 + (k % w) * RES - x, b = G.z0 + Math.floor(k / w) * RES - z, t = (a * (toX - x) + b * (toZ - z)) / long, u = Math.min(long, Math.max(0, t))
+        if (Math.hypot(a - (u * (toX - x)) / long, b - (u * (toZ - z)) / long) > WAY.half || G.room[k] < 0 || G.stream[k] || G.slide[k]) continue
+        G.y[k] = from + (rise * u) / long; if (t < long) G.room[k] = G.room[p]; laid[k] = 1; on.push(k)
+      }
+      about(on, WAY.near)
     } else if (what === 'shoal') {
       const bed = (k) => G.wl[k] - SHOAL.deep - SHOAL.fall * Math.max(0, Math.hypot(G.x0 + (k % w) * RES - x, G.z0 + Math.floor(k / w) * RES - z) - SHOAL.flat)
       let on = 0
@@ -102,10 +142,11 @@ export function amend(J, list) {
       banks.push([c, x, z]); about([c], ROUND)
     }
   }
+  links.splice(0, links.length, ...unveil(J, links))
   const bed = mouth(G, RES)
   for (let k = 0; k < n; k++) if (G.stream[k] || G.y[k] < G.wl[k] - WADE) free[k] = 0 // water is drawn on its bed as it lies
   const held = new Uint8Array(n); for (const l of links) held[l.ka] = held[l.kb] = 1
-  const { d } = distances(held, w, h), firm = Uint8Array.from(free, (v, k) => (v && d[k] > (HOLD / RES) ** 2 && !G.slide[k] ? 0 : 1)), E = reread(G, J.E)
+  const { d } = distances(held, w, h), firm = Uint8Array.from(free, (v, k) => (v && !laid[k] && d[k] > (HOLD / RES) ** 2 && !G.slide[k] ? 0 : 1)), E = reread(G, J.E)
   if (parted.length) classify(G, E)
   for (const [c, p, q] of parted) {
     const on = new Uint8Array(n); on[c] = 1
