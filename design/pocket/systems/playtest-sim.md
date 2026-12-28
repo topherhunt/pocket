@@ -89,7 +89,7 @@ The worst first win is minute 11. Mean danger of the ground a careful player fig
 - What a creature's Respect is just after it's tamed: the sim carries over the wild creature's Respect for you, which the rules don't specify.
 - "Timid" creatures play as the cautious temperament in `encounter.js`; detection range (20 m) and the hunter leash (60 m) are placeholders.
 - Evolution conditions outside the forest are placeholders hashed from the form name.
-- Pacing (C46) and wild hits at 60% (C44) await Topher's play-through.
+- Pacing (C46) is held until content placement and mechanics are rebuilt round the new terrain. The bot is then to prefer fights it is 2 to 4 levels above (`progression.md` "The target"). Wild hits at 60% (`WILD_HIT`) are a trial, to be tuned to that target.
 - The first room's band may be too harsh for a lone starter (see t48 above); a lower opening band is the proposed fix.
 - Ambush (Gloom, power 100, cost 28) may be too strong.
 - Same-tier balance on x3/x5 elements: `check-pocket-stats` fails 8 (Gravelfist wins 0% of its neutral duels); `check-pocket-taming` fails 3, two of them from wild hits at 60%.

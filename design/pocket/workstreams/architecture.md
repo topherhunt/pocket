@@ -10,7 +10,7 @@
 
 ## Two ways to make a building
 
-- **Enterable buildings stay on the kit (§19).** Every town building can be entered, and §38 rolls its interior from the building's own `plan.js` plan: rooms, stairs and windows come from the plan's masses and roof. A generated mesh has no plan and no inside, and §43's seal fills hollow rooms solid. So the six regional styles are new wall styles, roof kinds, parts and texture layers in the kit's grammar, each layer earning itself under §09's rule (`PLASTER` already exists; adobe, stucco, domes and stilts are the new work).
+- **Kit buildings (§19) are being replaced by generated ones** (`../00-requirements.md` "Buildings have character"), and every door can be entered ("Every door can be entered"). §38 rolls an interior from a kit building's own `plan.js` plan; a generated mesh has no plan and no inside, and §43's seal fills hollow rooms solid, so its interior needs another source, still to be designed. For what remains on the kit: the six regional styles are new wall styles, roof kinds, parts and texture layers in the kit's grammar, each layer earning itself under §09's rule (`PLASTER` already exists; adobe, stucco, domes and stilts are the new work).
 - **Generated meshes for the solid things a building wears or a place is made of**: carved posts and lintels, totems, Builder ruin fragments and statuary, the Vault door and keystone, an aerie's nest-mass, a Bonewarden hall's slab door and facade. Image → TRELLIS → §43 remesh, on the same rules as props.
 
 ## Deliverables, in order

@@ -14,6 +14,20 @@ The moment worth repeating: you walk off a road, something bars the way, you can
 
 Point 2 is half built: one level now means something (below), but nothing in the world shows a creature's level yet, only 1% body scale a level. The skull over what can beat you is to show it ([../roadmap.md](../roadmap.md) "Danger you can see from afar").
 
+## The target
+
+What balancing is to solve for (Topher, 2026-12-28; ledger "The sweet spot is 2 to 4 levels above"). Your level is measured against the creatures of the area you are exploring:
+
+| Your levels above | What it should feel like |
+|---|---|
+| 0-1 | Your creatures wear down fast; you can't explore for long |
+| 2-4 | The sweet spot: the team stays at high HP, the XP is worth having, and you explore in earnest |
+| 5 or more | Safe, but little XP |
+
+Numbers matter as well as level: several against one wins easily even from below, and pays for it in the team's HP. So a win rate is not the measure. Measure how much of the team's HP a run of fights costs, and the XP and ground gained per hour, at each gap from 0 to 6.
+
+What the present rules give, before any tuning: one against one, wins at +1 are already 81-88% ("Making one level matter"), so wear must come from the length of a run, not from lost fights. XP pays 51% at 2 under, 26% at 4 and 19% at 5 ("Earning levels"), so in the sweet spot a level takes about 16 to 31 lone wins, against 8 at even level. That slows a pace that is already too slow (C46), so the XP curve or the level cost probably has to change.
+
 ## The ladder
 
 Difficulty spreads as a **growth patch** (`growthOf`, `CONTENT.growth`), not along a line. The 37 clean rooms take a visit order derived from the graph so it survives re-rolls: each next room can be entered from some room already reached, one-way edges and locks allowed for, but it need not touch the room just before it. A seeded scatter and a cost for touching the last room spread the order out: on seed 1 only 16 of 36 steps touch the previous room. The early game still reads as a line, because few rooms are open then.
@@ -90,5 +104,3 @@ The first half has one engine: the next door. The second half needs its own. Pro
 - **L50 to L80 comes only from flared ground**, so the second climb is a new one.
 
 Cleansing, caves, eggs and riding are unbuilt, and this deserves its own design pass.
-
-A good fight is one you outlevel (2026-11-03) stands: +2 wins about 80%.

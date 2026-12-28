@@ -143,4 +143,4 @@ Every prop is remade in the new style (00 "Town props are all remade in the new 
 
 ## Open
 
-- Whether generated houses can be entered (00 Open conflicts, C80).
+- How the inside of a generated house is made: every door can be entered (00 "Every door can be entered"), and a generated mesh has no plan and no inside.

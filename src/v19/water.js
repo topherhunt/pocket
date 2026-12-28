@@ -143,17 +143,15 @@ const FRAGMENT = /* glsl */ `
     return a2 / (3.14159 * d * d) * (0.02 + 0.98 * x2 * x2 * x) * 0.25 / max(nv, 0.12);
   }
 
-  // The surface from below, along the eye's ray V: the world above squeezed into a wide cone overhead and bent by the waves, and round it a mirror of the depths. EDGE: the sine of elevation the cone ends at; WOBBLE: how far the waves bend it.
-  const float EDGE = 0.3, WOBBLE = 2.0;
+  // The surface from below, along the eye's ray V: land and sky where they stand when seen from above, bent sideways by the waves, and towards the horizon a mirror of the depths, lit by the sky. Real refraction would lift the horizon to 41 degrees. RIM: the sines of elevation the mirror fades out between; WOBBLE: how far the waves bend it.
+  const vec2 RIM = vec2(0.02, 0.16);
+  const float WOBBLE = 1.0;
   vec3 ceiling(vec3 V, vec2 g, float var) {
     vec3 b = normalize(V - vec3(g.x, 0.0, g.y) * WOBBLE);
-    float up = (b.y - EDGE) / (1.0 - EDGE), ty = min(abs(up), 1.0);
-    vec2 way = normalize(b.xz + 1e-5) * sqrt(1.0 - ty * ty);
-    vec3 T = vec3(way.x, ty, way.y);
-    vec4 land = landAlong(T, 0.4 * sqrt(var));
-    vec3 above = 0.6 * (mix(skyAlong(T), land.rgb, land.a) + vec3(1.0, 0.94, 0.82) * 2.5 * pow(max(dot(T, uSun), 0.0), 350.0) * sunSeen());
-    vec3 sheen = mix(murk(vec3(b.x, -abs(b.y), b.z)), above, 0.4) * mix(1.0, 1.4, clamp(0.5 - dot(g, V.xz) * 6.0, 0.0, 1.0));
-    return mix(sheen, mix(above, sheen, 0.18), smoothstep(-0.08, 0.06, up));
+    vec4 land = landAlong(b, 0.4 * sqrt(var));
+    vec3 above = 0.6 * (mix(skyAlong(b), land.rgb, land.a) + vec3(1.0, 0.94, 0.82) * 2.5 * pow(max(dot(b, uSun), 0.0), 350.0) * sunSeen());
+    vec3 sheen = mix(murk(vec3(b.x, -b.y, b.z)), 0.3 * (uZenith + uHorizon), 0.25) * mix(1.0, 1.4, clamp(0.5 - dot(g, V.xz) * 6.0, 0.0, 1.0));
+    return mix(sheen, mix(above, sheen, 0.18), smoothstep(RIM.x, RIM.y, b.y));
   }
 
   void main() {
