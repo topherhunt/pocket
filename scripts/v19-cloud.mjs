@@ -7,6 +7,7 @@ import { createInterface } from 'node:readline'
 import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, mkdirSync } from 'node:fs'
 import { sources, fresh, DIR } from './v19-kept.mjs'
 import { SOLVE, PATCH } from './v19-solve.mjs'
+import { judge } from './v19-rounds.mjs'
 import { makeWorld, SECTORS } from '../src/v19/world.js'
 
 const at = process.argv.indexOf('--fetch'), RUN = at < 0 ? String(process.pid) : process.argv[at + 1], KEPT = `public/world-v19/kept-${RUN}`, JOBS = `tmp/v19-cloud-${RUN}.json`, SENT = `tmp/v19-cloud-${RUN}-sent.json` // what the next bake here starts from comes back by way of KEPT, removed at the end; all are named by run, as two may go at once
@@ -65,7 +66,8 @@ if (send) {
 let bad = 0
 const { code, lost } = await there(jobs, (id, code, seconds, tail, cpu) => {
   if (!code) keep(`s${id.slice(1)}-mesh.bin`)
-  if (!code && calls) for (const line of readFileSync(`${KEPT}/${id}.log`, 'utf8').split('\n')) if (line.includes('LOOK INTO')) console.log(line) // a fetched run was not watched as it went
+  const mended = code ? null : judge(readFileSync(`${KEPT}/${id}.log`, 'utf8'))
+  if (mended) console.log(`${id}: ${mended.said}`)
   if (calls) { delete calls[id]; writeFileSync(SENT, JSON.stringify(calls)) }
   const failed = code ? [] : gates(id).flatMap((f) => (existsSync(f) ? JSON.parse(readFileSync(f)) : [`${f}: the check never finished`])).concat(test || existsSync(layers(id)) ? [] : ['its layers were not made'])
   if (code || failed.length) bad++

@@ -1,6 +1,7 @@
 // The surface of v19's water, after Aurora's src/v2/render/mirror-water.js: crisp ripples near, a matte gleam far off, over a clear picture of the baked skyline (skyline.js, scripts/v19-skyline.mjs). Opaque, and it captures nothing as you play. What it reflects and why: design/pocket/24-terrain-v18.md, Water.
 import THREE from '../three-instance.js'
 import { FAR, sheetAt, unpackSkyline } from './skyline.js'
+import { MURK } from './bed.js'
 
 // The wave tile: texels, noise cells, mip levels.
 const N = 128, CELLS = 8, LEVELS = 8
@@ -91,7 +92,7 @@ const FRAGMENT = /* glsl */ `
   #endif
   varying vec4 vSky; // where in the volumes this water looks (near x, y, far x, y); x -1 on the sea, which works its own out by pixel, and -2 where nothing is baked
   uniform vec3 uSun, uZenith, uHorizon, uHaze;
-  uniform float uTime;
+  uniform float uTime, uUnder; // uUnder: 1 while the eye is under water
   uniform sampler2D uWave;
   uniform sampler3D uSkyNear, uSkyFar;
   uniform vec4 uSeaNear, uSeaNearIn, uSeaFar, uSeaFarIn;
@@ -142,6 +143,19 @@ const FRAGMENT = /* glsl */ `
     return a2 / (3.14159 * d * d) * (0.02 + 0.98 * x2 * x2 * x) * 0.25 / max(nv, 0.12);
   }
 
+  // The surface from below, along the eye's ray V: the world above squeezed into a wide cone overhead and bent by the waves, and round it a mirror of the depths. EDGE: the sine of elevation the cone ends at; WOBBLE: how far the waves bend it.
+  const float EDGE = 0.3, WOBBLE = 2.0;
+  vec3 ceiling(vec3 V, vec2 g, float var) {
+    vec3 b = normalize(V - vec3(g.x, 0.0, g.y) * WOBBLE);
+    float up = (b.y - EDGE) / (1.0 - EDGE), ty = min(abs(up), 1.0);
+    vec2 way = normalize(b.xz + 1e-5) * sqrt(1.0 - ty * ty);
+    vec3 T = vec3(way.x, ty, way.y);
+    vec4 land = landAlong(T, 0.4 * sqrt(var));
+    vec3 above = 0.6 * (mix(skyAlong(T), land.rgb, land.a) + vec3(1.0, 0.94, 0.82) * 2.5 * pow(max(dot(T, uSun), 0.0), 350.0) * sunSeen());
+    vec3 sheen = mix(murk(vec3(b.x, -abs(b.y), b.z)), above, 0.4) * mix(1.0, 1.4, clamp(0.5 - dot(g, V.xz) * 6.0, 0.0, 1.0));
+    return mix(sheen, mix(above, sheen, 0.18), smoothstep(-0.08, 0.06, up));
+  }
+
   void main() {
     vec3 toEye = cameraPosition - vPos;
     float dist = length(toEye);
@@ -187,13 +201,13 @@ const FRAGMENT = /* glsl */ `
     #else
     float mirror = uMirror;
     #endif
-    vec3 c = mix(uBody, refl, mix(mirror, 1.0, x2 * x2 * x / (1.0 + 10.0 * var)));
+    vec3 c = gl_FrontFacing ? mix(uBody, refl, mix(mirror, 1.0, x2 * x2 * x / (1.0 + 10.0 * var))) : ceiling(-V, g, var);
     #ifdef INLAND
     // A fall is white, streaked by the waves already read. The white comes in evenly down its two rounded rows, over water that mirrors strongly.
     c = mix(c, vec3(0.62, 0.7, 0.74), clamp(vLeft.a * (0.62 + 0.3 * streak), 0.0, 1.0));
     #endif
-    c = haze(c, vPos, cameraPosition, uHaze);
-    if (dist > MELT) c = mix(c, skyColor(-V, uSun, uZenith, uHorizon), smoothstep(MELT, MELTED, dist));
+    c = uUnder > 0.5 ? sunk(c, -toEye) : haze(c, vPos, cameraPosition, uHaze);
+    if (dist > MELT && uUnder < 0.5) c = mix(c, skyColor(-V, uSun, uZenith, uHorizon), smoothstep(MELT, MELTED, dist));
     gl_FragColor = vec4(tone(c), 1.0);
   }
 `
@@ -208,14 +222,15 @@ function volume(data, { W, H, D }) {
 
 /**
  * The island's water, in two draws: `sea` and `inland` are the materials, `join(runs)` the one geometry of all that lies inland, and `uTime` runs the waves, in seconds.
- * sky: the viewer's uSun, uZenith, uHorizon and uHaze. glsl: its skyColor, haze and tone.
+ * dive(under) shows both from below too, or not: dry, the backs of a river's edges would show where they stand out of its banks.
+ * sky: the viewer's uSun, uZenith, uHorizon, uHaze and uUnder. glsl: its skyColor, haze and tone.
  */
 export async function makeWater({ sky, glsl, url = '/world-v19/skyline.bin' }) {
   const r = await fetch(url)
   if (!r.ok || (r.headers.get('content-type') ?? '').startsWith('text/html')) throw new Error(`no ${url}. Bake it: node scripts/v19-skyline.mjs [pack prefix]`)
   const { header, near, far } = await unpackSkyline(await r.arrayBuffer()), v4 = (a, i) => ({ value: new THREE.Vector4().fromArray(a, i) }), uTime = { value: 0 }
   const shared = { ...sky, uTime, uWave: { value: WAVE.tex }, uSkyNear: { value: volume(near, header.near) }, uSkyFar: { value: volume(far, header.far) }, uSeaNear: v4(header.sea.near, 0), uSeaNearIn: v4(header.sea.near, 4), uSeaFar: v4(header.sea.far, 0), uSeaFarIn: v4(header.sea.far, 4) }
-  const material = (name, uniforms, defines, vertexShader) => new THREE.ShaderMaterial({ name, defines, uniforms: { ...shared, ...uniforms }, vertexShader, fragmentShader: glsl + FRAGMENT })
+  const material = (name, uniforms, defines, vertexShader) => new THREE.ShaderMaterial({ name, defines, uniforms: { ...shared, ...uniforms }, vertexShader, fragmentShader: glsl + MURK + FRAGMENT })
   const { tint, wave, pace, mirror, sky: left } = KINDS.sea
   const sea = material('water-sea', { uBody: { value: new THREE.Vector3(...tint) }, uSkyTint: { value: new THREE.Vector3(...left) }, uStir: { value: new THREE.Vector2(wave, pace) }, uMirror: { value: mirror } }, {}, /* glsl */ `
     varying vec3 vPos; varying vec4 vSky;
@@ -254,5 +269,6 @@ export async function makeWater({ sky, glsl, url = '/world-v19/skyline.bin' }) {
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aFlow', new THREE.BufferAttribute(flow, 4)); g.setAttribute('aKind', new THREE.BufferAttribute(kind, 1)); g.setAttribute('aSky', new THREE.BufferAttribute(out, 4))
     return g
   }
-  return { sea, inland, join, uTime }
+  const dive = (under) => { sea.side = inland.side = under ? THREE.DoubleSide : THREE.FrontSide }
+  return { sea, inland, join, uTime, dive }
 }

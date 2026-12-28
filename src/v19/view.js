@@ -12,6 +12,7 @@ import { loadGroundArray } from '../game/world/terrain.js'
 import { LAYER, LAYERS as TILES, layerMetres } from '../world/ground-layers.js'
 import { makeWater } from './water.js'
 import { makeBed, MURK } from './bed.js'
+import { makeOver, seaGeometry } from './surface.js'
 import { guests } from './guests.js'
 
 const q = new URLSearchParams(location.search), first = q.get('w') ?? 's0'
@@ -205,6 +206,9 @@ const BAKE = 'node scripts/v19-bake.mjs --sector'
 const packs = []
 // Every pack's swamps, lakes, rivers and falls are one mesh, made again as packs come and go.
 const inland = new THREE.Mesh(new THREE.BufferGeometry(), water.inland)
+const sea = new THREE.Mesh(seaGeometry([]), water.sea) // open at the mouths of the rivers shown
+let over = () => NaN // the level of the inland water over a point (surface.js)
+scene.add(sea, inland)
 const poolsOf = (p) => p.index.water.map((w) => ({ kind: w.kind, pos: new Float32Array(p.waterBin, w.at, w.n), flow: w.flow === undefined ? null : new Float32Array(p.flowBin, w.flow, (w.n / 3) * 4) }))
 async function fetchPack(name) {
   const base = `/world-v19/${name}`
@@ -280,7 +284,7 @@ function lod(dt) {
   const p = camera.position
   for (const [t] of shown) { t.mesh.visible = false; if (t.fine) t.fine.visible = false }
   if (!change) {
-    const next = [...pick(p.x, p.y, p.z, 1, Infinity), ...bed.pick(p)], on = new Set(settled.map(([t]) => t))
+    const next = [...pick(p.x, p.y, p.z, 1, Infinity), ...bed.pick(p, shared.uUnder.value > 0)], on = new Set(settled.map(([t]) => t))
     if (settled.length && (next.length !== settled.length || next.some(([t]) => !on.has(t)))) change = { from: settled, to: next, part: 0 }
     else settled = next
   }
@@ -329,7 +333,7 @@ const viewOf = (p) => p.layer ?? p.rock
 function drawn() {
   for (const p of packs) { p.material.uniforms.uMaps.value = p.layer ? 0 : 1; p.placed.visible = !p.layer }
   const wet = packs.filter((p) => !p.layer || p.layer.pools), named = wet.map((p) => p.name).join()
-  if (named !== inland.userData.of) { inland.geometry.dispose(); inland.geometry = water.join(wet.flatMap(poolsOf)); inland.userData.of = named; inland.visible = inland.geometry.attributes.position.count > 0 }
+  if (named !== inland.userData.of) { const runs = wet.flatMap(poolsOf); inland.geometry.dispose(); sea.geometry.dispose(); inland.geometry = water.join(runs); sea.geometry = seaGeometry(runs); over = makeOver(runs); inland.userData.of = named; inland.visible = inland.geometry.attributes.position.count > 0 }
   pick = makePick(...packs.map((p) => viewOf(p).index))
 }
 function drop(p) {
@@ -669,13 +673,11 @@ function showTiles() {
   aimed()
 }
 toggleTiles.addEventListener('click', showTiles)
-const sea = new THREE.Mesh(new THREE.PlaneGeometry(16000, 16000).rotateX(-Math.PI / 2), water.sea)
-scene.add(sea, inland)
 { // The dot at the middle of the view: painted, as a browser that darkens pages leaves a canvas alone.
   const dot = document.querySelector('.qa-dot').getContext('2d')
   dot.fillStyle = '#fff'; dot.arc(10, 10, 10, 0, 2 * Math.PI); dot.fill()
 }
-const bed = await makeBed({ url: `/world-v19/${q.get('bed') ?? 'bed'}.bin`, glsl: NOISE, material: (() => { const m = landOf(); m.uniforms.uMaps.value = -2; m.uniforms.uMap.value.set(0, 0, 1, 1); return m })() })
+const bed = await makeBed({ url: `/world-v19/${q.get('bed') ?? 'bed'}.bin`, material: (() => { const m = landOf(); m.uniforms.uMaps.value = -2; m.uniforms.uMap.value.set(0, 0, 1, 1); return m })() })
 scene.add(bed.group)
 
 /** A tile's ground in world metres, decoded on first use. */
@@ -694,6 +696,8 @@ function groundAt(x, y, z) {
   for (const p of packs) if (!all || own === 255 || p.index.sectors[0] === own) { const g = groundIn(viewOf(p), x, y, z); if (!(g <= best) && !Number.isNaN(g)) best = g }
   return best
 }
+/** Whether p is in a river, a lake or a swamp, and not in the rock or a cave under it. */
+function submerged({ x, y, z }) { const level = over(x, y, z); return level > y && !(groundAt(x, level, z) > y) }
 function groundIn(pack, x, y, z) {
   let { grid } = pack
   if (!grid) {
@@ -833,9 +837,10 @@ function frame(now) {
     flight.move(p, (Math.sin(yaw) * Math.cos(pitch) * f - Math.cos(yaw) * s) * step, (Math.sin(pitch) * f + u) * step, (Math.cos(yaw) * Math.cos(pitch) * f + Math.sin(yaw) * s) * step)
   }
   aim()
+  const under = p.y < 0 || submerged(p)
+  shared.uUnder.value = under ? 1 : 0; water.dive(under)
   const made = lod(dt)
-  sky.position.copy(p); sea.position.set(p.x, 0, p.z); water.uTime.value = now / 1000
-  shared.uUnder.value = bed.update(p) ? 1 : 0
+  sky.position.copy(p); water.uTime.value = now / 1000
   guests.frame?.({ renderer, scene, camera, packs, owns: (k, x, z) => !all || ownerAt(x, z) === k.index.sectors[0], sky: shared, glsl: NOISE, finished: layer === 'finished', loading })
   renderer.render(scene, camera)
   calm = !settle && made ? calm + 1 : 0
