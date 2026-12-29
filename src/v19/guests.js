@@ -6,4 +6,6 @@ export const guests = {
   skyline: 'skyline',
   /** Called once a frame before the scene draws, with `{ renderer, scene, camera, packs, owns(pack, x, z), sky, glsl, finished, loading }`. */
   frame: null,
+  /** Called twice a second with the point of the ground under the cursor, or null. `sky.uSurvey` and `sky.uSurveyOn` of frame() colour the floors. */
+  sees: null,
 }

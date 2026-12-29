@@ -31,7 +31,7 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(Number(q.g
 
 const sun = new THREE.Vector3(-0.52, 0.6, 0.61).normalize()
 const SKY = { zenith: new THREE.Color(0.2, 0.42, 0.78), horizon: new THREE.Color(0.72, 0.84, 0.94), haze: new THREE.Color(0.66, 0.78, 0.9) }
-const tint = { uTint: { value: 0 } }, shared = { uSun: { value: sun }, uZenith: { value: SKY.zenith }, uHorizon: { value: SKY.horizon }, uHaze: { value: SKY.haze }, uUnder: { value: 0 }, uAurora: { value: new THREE.Vector2() }, uAuroraAir: { value: new THREE.Vector3() }, uAuroraLand: { value: new THREE.Vector3() } } // uUnder: 1 while the camera is under water. uAurora..: Aurora's haze (src/content/aurora-air.js) in place of this page's own, off while uAurora.x is 0
+const tint = { uTint: { value: 0 } }, shared = { uSun: { value: sun }, uZenith: { value: SKY.zenith }, uHorizon: { value: SKY.horizon }, uHaze: { value: SKY.haze }, uUnder: { value: 0 }, uAurora: { value: new THREE.Vector2() }, uAuroraAir: { value: new THREE.Vector3() }, uAuroraLand: { value: new THREE.Vector3() }, uSurvey: { value: null }, uSurveyOn: { value: 0 } } // uUnder: 1 while the camera is under water. uAurora..: Aurora's haze (src/content/aurora-air.js) in place of this page's own, off while uAurora.x is 0. uSurvey: a page's colours for the floors (guests.js), over the whole island, alpha how strongly
 
 const NOISE = /* glsl */ `
   float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -120,7 +120,7 @@ const landOf = () => new THREE.ShaderMaterial({
       vCanyon = vec2(smoothstep(0.88, 0.98, beds), w.y + ${WOBBLE.toFixed(1)} * (2.0 * vnoise(vec3(w.xz / 45.0, 0.0)) - 1.0)); gl_Position = projectionMatrix * viewMatrix * w; }
   `,
   fragmentShader: /* glsl */ `
-    uniform vec3 uSun, uZenith, uHorizon, uHaze; uniform float uUnder; uniform sampler2D uFloor, uLight, uOwners, uSoil, uSnow; uniform sampler2DArray uTiles; uniform vec4 uMap; uniform float uRes, uOwn, uTint, uMaps; uniform sampler2D uStrata; uniform vec3 uStrataMean; uniform vec2 uCanyon; uniform sampler2D uGrass; uniform vec3 uGrassMean;
+    uniform vec3 uSun, uZenith, uHorizon, uHaze; uniform float uUnder; uniform sampler2D uFloor, uLight, uOwners, uSoil, uSnow; uniform sampler2DArray uTiles; uniform vec4 uMap; uniform float uRes, uOwn, uTint, uMaps, uSurveyOn; uniform sampler2D uSurvey; uniform sampler2D uStrata; uniform vec3 uStrataMean; uniform vec2 uCanyon; uniform sampler2D uGrass; uniform vec3 uGrassMean;
     varying vec3 vPos; varying vec3 vNor; varying vec4 vCol; varying vec4 vAux; varying vec3 vTile; varying vec3 vRel; varying vec2 vEdge; varying vec2 vCanyon;
     #ifdef SWAP
       uniform float uSwap;
@@ -203,6 +203,7 @@ const landOf = () => new THREE.ShaderMaterial({
       vec3 c = albedo * (vec3(1.0, 0.9, 0.72) * 1.5 * direct * (0.6 + 0.4 * ao) + sky * 0.6 + bounce);
       c = mix(c, snowLight(n, srgb, ao, lit) * grain, snow);
       gl_FragColor = vec4(uUnder > 0.5 ? tone(sunk(c, vRel)) : finish(mix(c, DEEP, smoothstep(-1.5, -12.0, vPos.y)), vPos, cameraPosition, uHaze, 1.0 / gl_FragCoord.w), 1.0);
+      if (uSurveyOn > 0.0) { vec4 s = texture2D(uSurvey, vPos.xz / ${(2 * HALF).toFixed(1)} + 0.5); gl_FragColor.rgb = mix(gl_FragColor.rgb, s.rgb * (0.6 + 0.4 * direct), s.a * smoothstep(0.4, 0.6, n.y)); }
       if (uTint > 0.0) {
         vec2 e = min(vTile.xy, 1.0 - vTile.xy) / max(fwidth(vTile.xy), 1e-6);
         gl_FragColor.rgb = mix(gl_FragColor.rgb * mix(vec3(1.0), levelTint(vTile.z), 0.65), levelTint(vTile.z), 1.0 - smoothstep(1.0, 2.0, min(e.x, e.y)));
@@ -682,6 +683,7 @@ const mouse = new THREE.Vector2()
 /** Metres to the ground or the sea under the cursor, or under the dot while the mouse is captured, for the readout: `--` for the sky. */
 function reach() {
   const hit = sight(document.pointerLockElement === canvas ? middle : mouse), { origin, direction } = ray.ray, sea = -origin.y / direction.y
+  guests.sees?.(hit?.point ?? null)
   const d = Math.min(hit?.distance ?? Infinity, sea > 0 && origin.y > 0 ? sea : Infinity)
   return `D=${d < camera.far ? `${Math.round(d)}m` : '--'}`
 }

@@ -47,14 +47,18 @@ export async function treeShapes() {
   }))
 }
 
+/** Whether (x, z) is each sector's own, a function apiece. */
+const owns = Array.from({ length: 10 }, (_, s) => (x, z) => sectorAt(x, z) === s)
+/** Every sector's pack, `{ name, stamp, walk, ground }`. */
+export const groundPacks = () => owns.map((_, s) => {
+  const index = json(`s${s}/index.json`), walk = json(`s${s}/walk.json`)
+  return { name: `s${s}`, stamp: stampOf(index), walk, ground: groundOf({ index, walk, land: file(`s${s}/land.bin`), waterBin: file(`s${s}/water.bin`), cells: inflated(`s${s}/walk.bin`), soil: inflated(`s${s}/soil.bin`) }) }
+})
+
 /** `{ packs, trees, boulders, sizes, peak }`: each pack `{ name, stamp, ground, list }`, `list` its candidates, `trees` and `boulders` what stands of them all, `sizes` each tree's (treeSizes) and `peak` its snowClimb. */
 export async function placeContent() {
   const sizes = treeSizes(await treeShapes())
-  const owns = Array.from({ length: 10 }, (_, s) => (x, z) => sectorAt(x, z) === s)
-  const grounded = owns.map((_, s) => {
-    const index = json(`s${s}/index.json`), ground = groundOf({ index, walk: json(`s${s}/walk.json`), land: file(`s${s}/land.bin`), waterBin: file(`s${s}/water.bin`), cells: inflated(`s${s}/walk.bin`), soil: inflated(`s${s}/soil.bin`) })
-    return { name: `s${s}`, stamp: stampOf(index), ground }
-  })
+  const grounded = groundPacks()
   const peak = snowClimb(grounded.map((p) => p.ground), owns)
   const packs = grounded.map((p, s) => ({ ...p, list: candidates(p.ground, owns[s], { peak, palms: new Float32Array(file(`s${s}/trees.bin`)), picks: BIOME_TREES, scales: TREE_SCALE, sizes }) }))
   return { packs, ...settle(packs.flatMap((p) => p.list)), sizes, peak }

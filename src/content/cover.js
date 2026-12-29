@@ -24,6 +24,9 @@ const luma = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b
 /** A stone's colour gone `by` of the way to the ground's hue, as light as it was. */
 const cued = (stone, by, ground) => { const k = luma(stone) / Math.max(1e-3, luma(ground)); return stone.map((c, i) => c + (ground[i] * k - c) * by) }
 
+/** Whether any `kind` grows in the biome of index `b`. */
+export const grows = (kind, b) => kind === 'fern' ? NAMES[b] in FERNS : kind === 'bush' ? NAMES[b] in BUSHES : true
+
 /** The share of places at (x, z) that hold a `kind`: `g` is CoverGround.at there, `shade` how near a tree's trunk it is, 1 at it to 0 at its crown's edge. */
 export function share(kind, x, z, g, shade) {
   const biome = NAMES[g.biome], off = (a, b) => smoothstep(a, b, g.way)
@@ -36,8 +39,8 @@ export function share(kind, x, z, g, shade) {
   return off(0.7, 1.6) * Math.max(0.85 * wall * patch(x, z, 7, 507, -0.25, 0.1), 0.8 * smoothstep(0.25, 0.6, shade) * patch(x, z, 4, 508, -0.5, 0), 0.8 * patch(x, z, biome === 'snow' ? 7 : 5, 509, 0.34, 0.5))
 }
 
-/** The square (i, j) of `kind`: a Float32Array of STRIDE numbers for each thing on it. `ground` is a CoverGround, `stands` a Stands, `scales` a bush's [least, most] size and `tones` `{ grass, pebble }`, biome name to the colours one may be; grass with none there takes the ground's, and everything the ground's light with it; `tip(rand)` gives a tuft's tips. */
-export function coverSquare(kind, i, j, { ground, stands, scales, tones, tip }) {
+/** The square (i, j) of `kind`: a Float32Array of STRIDE numbers for each thing on it. `ground` is a CoverGround, `stands` a Stands, `scales` a bush's [least, most] size and `tones` `{ grass, pebble }`, biome name to the colours one may be; grass with none there takes the ground's, and everything the ground's light with it; `tips` the [gain, spread] of a tuft's (BLADE_DEFAULTS, props/grass-blades.js). */
+export function coverSquare(kind, i, j, { ground, stands, scales, tones, tips: [gain, spread] }) {
   const { step, side, full, thin = 1, reach } = COVER[kind], salt = 600 + 20 * Object.keys(COVER).indexOf(kind), out = [], s = []
   const first = (v) => Math.ceil((v * side) / step - 1), last = (v) => Math.floor(((v + 1) * side) / step)
   for (let b = first(j); b <= last(j); b++) for (let a = first(i); a <= last(i); a++) {
@@ -53,8 +56,8 @@ export function coverSquare(kind, i, j, { ground, stands, scales, tones, tip }) 
     if (kind === 'grass') {
       const k = 0.8 + 0.55 * roll(3), vary = 0.85 + 0.3 * roll(4), light = ground.light(g.pack, x, z, s, name === 'snow')
       size = [k, k, k]; sunk = 0.03; lean = 0.6; colour = (EVEN.has(name) ? ground.turf(g.pack, x, z) : tone(tones.grass[name], 5)).map((c, i) => c * vary * light[i])
-      let n = 6
-      tips = tip(() => roll(n++))
+      const by = gain + spread * roll(7)
+      tips = roll(6) < 0.5 ? by : 1 / by
     } else if (kind === 'fern') { const k = 0.9 + 0.9 * roll(3); size = [k, k, k]; sunk = 0.02; lean = 0.4 }
     else if (kind === 'bush') { const k = between(scales, roll(3)); size = [k, k, k]; lean = 0.8 }
     else {
@@ -80,6 +83,13 @@ export class Stands {
   constructor(list) {
     this.cells = new Map()
     for (const o of list) { const m = Math.max(o.r + 2, o.crown); for (let a = Math.floor((o.x - m) / CELL); a <= Math.floor((o.x + m) / CELL); a++) for (let b = Math.floor((o.z - m) / CELL); b <= Math.floor((o.z + m) / CELL); b++) { const k = `${a},${b}`; this.cells.has(k) ? this.cells.get(k).push(o) : this.cells.set(k, [o]) } }
+  }
+
+  /** Those that matter to the square of `side` metres at (x, z). */
+  about(x, z, side) {
+    const out = new Set()
+    for (let a = Math.floor(x / CELL); a * CELL < x + side; a++) for (let b = Math.floor(z / CELL); b * CELL < z + side; b++) for (const o of this.cells.get(`${a},${b}`) ?? []) out.add(o)
+    return [...out]
   }
 
   /** `{ shade, blocked }` at (x, z), blocked within `room` of what something stands on. */

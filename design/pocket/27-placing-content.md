@@ -1,12 +1,12 @@
 # Placing the game's content
 
-**(proposal)** How towns, roads, quests, trees, creatures and finds get onto the finished terrain, in what order, and what of the older planners deserves to come along. Written to think with: nothing here is built or ruled unless a ruling is named. The rulings are in [00-requirements.md](00-requirements.md); [12-placing-the-game-on-rooms.md](12-placing-the-game-on-rooms.md) lists every old placement rule and the question each one raises (Q1 to Q73).
+**(proposal)** How towns, roads, quests, trees, creatures and finds get onto the finished terrain, in what order, and what of the older planners deserves to come along. Steps 1, 2, 12 and 13 are built and step 4 has trial sites; the rest is written to think with, and nothing is ruled unless a ruling is named. The rulings are in [00-requirements.md](00-requirements.md); [12-placing-the-game-on-rooms.md](12-placing-the-game-on-rooms.md) lists every old placement rule and the question each one raises (Q1 to Q73).
 
 ## The short version
 
 1. **Your order is right, and villages do come before trees.** I would add one step at the front, a survey of the land, and four in the middle that your list leaves out: the coast and water, corruption, gates with their keys, and the places quests need.
 2. **Bake whatever other things depend on; compute whatever nothing depends on.** Towns, roads, places, trees and large rocks are baked by a script. Shrubs, grass, pebbles, creatures and travellers are worked out live from a seed. So yes, I agree about the small plants.
-3. **Judge placement in a terrain viewer page, not at `/`.** That page is `content-planning.html`, on v19's provisional bake, and is rerun when v19 is locked.
+3. **Judge placement in a terrain viewer page, not at `/`.** That page is `content-planning.html`, on v19, which is locked.
 4. **One step at a time, each seen and approved before the next is built on it.** That is the main guard against another hands-off build.
 5. **Of v5's placement code I would keep one algorithm whole, the town fitter, if it wins you over by eye, and four small rules.** The rest goes.
 
@@ -16,8 +16,8 @@ Each step reads only the steps above it and writes one file of its own. Rerunnin
 
 | # | Step | What it decides | Why it sits here |
 |---|---|---|---|
-| 1 | **Terrain and paths** | Ground, water, the walk graph | v19 is built, pending small fixes |
-| 2 | **Survey of the land** (new) | For every spot: walking distance from the start, district, biome, distance to water and coast, dead end or through way, chokepoint, shelter, view, room for a building | Every later step asks these questions, and should get one answer |
+| 1 | **Terrain and paths** | Ground, water, the walk graph | Built: v19, locked |
+| 2 | **Survey of the land** (new; built, "The survey" below) | For every spot: walking distance from the start, district, biome, distance to water and coast, dead end or through way, chokepoint, shelter, view, room for a building | Every later step asks these questions, and should get one answer |
 | 3 | **The fixed points** | The opening cove, wreck and hut; the Vault | They have the fewest possible sites, so they choose first |
 | 4 | **Towns and settlements** | Site, houses, doors, yards, safe ground | The largest footprints after the Vault |
 | 5 | **Roads** | Which paths become visible roads, signposts at forks | They join the towns, and most later things are placed near a road or far from one |
@@ -66,7 +66,7 @@ The test: **does anything else need to know where it is?**
 
 ## Where to look at it
 
-**The content planning page**, `content-planning.html` (`src/content/`), is the v19 viewer with the game's own content on its ground, over whichever v19 bake is on disk: after a rebake, reload it. It takes everything the v19 page's URL takes, opens on the whole island, `trees=0` leaves the trees and boulders out, and `cover=0` the small plants and pebbles. Its panel gives the metres to the ground or sea under the cursor, `D=###m`, after the camera's coordinates (`--` for the sky). Each step to come adds a switch: towns, roads, levels as colour, gates.
+**The content planning page**, `content-planning.html` (`src/content/`), is the v19 viewer with the game's own content on its ground, over whichever v19 bake is on disk: after a rebake, reload it. It takes everything the v19 page's URL takes, opens on the whole island, `trees=0` leaves the trees and boulders out, and `cover=0` the small plants and pebbles. Its panel gives the metres to the ground or sea under the cursor, `D=###m`, after the camera's coordinates (`--` for the sky). `survey=` colours the floors by the survey, `villages=0` hides the human villages' trial sites; both are in the panel too. Each step to come adds a switch: roads, levels as colour, gates.
 
 **Its trees and boulders** are placed by the page's own rule (`src/content/scatter.js`), not at v19's stand-in spots, except the oasis palms. The rule reads each pack's plan, water and drawn triangles (`ground.js`), and everything about a tree or boulder comes from its own position, so ground a rebake leaves alone keeps what stands on it.
 
@@ -75,7 +75,7 @@ The test: **does anything else need to know where it is?**
 - **Trees:** each biome has its own spacing and its own least and most cover (`WOODS`), from open rooms to deep woods, with patches and clearings inside a room and trees thicker along the paths. The desert's stand in clusters, about a fifth of them claws. A tree stands only where its foot reaches the ground all round, clear of ledges, ways and water; swamp trees may stand in 0.75 m of it. Mangroves keep to the water's edge and claws away from it, and about 220 giants of the two stand in the swamp's deep water, off the rooms' floors. Banyans choose first and their crowns never touch; other trees may overlap crowns by half, never trunks. The snow's peaks are bare: trees thin out from 80% of the climb from a snow region's lowest ground to its highest, and none stand in the top 3%. About 30,700 stand: forest 10,000, snow 8,600, canyon 3,600, jungle 3,200, swamp 2,500, desert 1,100, and 1,700 palms on the coast. That is 84 a hectare of floor in the forest and 109 in the snow; Aurora plants 500 a hectare where its wood is full (`DENSITY`, `src/v2/render/trees.js` in aurora-game).
 - **Boulders:** 2 to 10 m, half of them over about 5 m. About 3,700 stand, thicker where stones gather, wherever there is floor; the desert's 500 lie in heaps with bare sand between, each with two or three others within 12 m; one that lands beside a wall may cut into it. Each is squashed, turned, leaned and tinted by its biome (`STONE_GAIN`), and is a card past 5 of its own widths and gone past 120: a 5.5 m one at 27 m and 660 m (`src/game/world/boulders.js`). The card frames the squashed stone's true outline from any side, at no added cost.
 
-**Its small plants and pebbles are worked out live** (step 13; `src/content/cover.js`), square by square round the camera from a seed, so a spot always grows the same things and nothing is stored but a 2 m map of the ground: biome, way, foot of a wall, water (`cover.bin`, `cover-ground.js`). `cover-view.js` draws them, spending at most 3 ms a frame on new squares. `scripts/check-ground-cover.mjs` holds what follows:
+**Its small plants and pebbles are worked out live** (step 13; `src/content/cover.js`), square by square round the camera from a seed, so a spot always grows the same things and nothing is stored but a 2 m map of the ground: biome, way, foot of a wall, water (`cover.bin`, `cover-ground.js`). A worker (`cover-worker.js`) works each square out from a small cut of the ground the page sends it (`cover-brief.js`), and `cover-view.js` draws what comes back, spreading the relisting of its instances over frames. Walking into new ground costs the page's main thread 0.013 ms a frame on average and 0.5 ms at worst on an M4; the headset's figure is unmeasured. `scripts/check-ground-cover.mjs` holds what follows:
 
 | | Where | How many a square metre | Drawn |
 |---|---|---|---|
@@ -95,6 +95,25 @@ Everything wears the viewer's light and tone, not the game's, and by default a h
 **Before v19 is final.** Its bugfixes can still move paths, so town sites may not all survive. The scripts will. Work is only wasted if it is done by hand.
 
 **A small trial for the trees, if you want one while v19 bakes.** The viewer already stands a cone or blob at each of those 9,805 spots. Swapping in your picked trees at the same spots would show their size, spacing and distance on real ground, with no placement rules and nothing to keep. It says nothing about where trees belong, only how they look there.
+
+## The survey
+
+`node scripts/bake-survey.mjs` (about 25 s, after a v19 rebake) joins the ten sectors' walk graphs into one of 12,894 rooms and writes `public/world-v19/survey.bin` (1.4 MB, out of git): one figure of each kind for every 4 m square of floor. `src/content/survey.js` says what they are and gives their colours; `scripts/lib/land-survey.mjs` works them out; `scripts/check-survey.mjs` fails if the bake is stale.
+
+| Figure | What it is | On v19 |
+|---|---|---|
+| Walk from the start | Metres by the paths, from middle to middle of the rooms, down drops and slides but never up them | Half the plan's 4.54 km² is within about 2 km, the furthest about 4 km; the outer isles and stray floors, 0.36 km², cannot be walked to |
+| District | Sector and biome | 60 |
+| Dead ends | A dead end; a pocket of up to 5,000 m² with one way in; a chokepoint, the only way to more than that | 1,870 dead ends, 1,949 rooms in pockets, 41 chokepoints, some of them on the isles |
+| Width | The widest circle clear of walls and of ledges over 0.95 m that covers the spot | Half under 23 m |
+| Room to build | How far the ground stays level (under 0.2 m a metre), dry and clear all round; swamp water counts as dry, as houses there stand on stilts | A quarter of the floor has 3 m or more |
+| Distance to the sea, and to inland water | Straight lines | Half the floor is within 150 m of the sea |
+| Shelter | The share of directions in which ground stands 3 m over the floor within 24 m | Half under 38% |
+| View | The share of the land within 600 m that is seen, by a coarse 4 m map without trees | Half under 12% |
+
+Only 41 chokepoints means **the island is very well joined up**: gates (step 8) will mostly have to shut several ways at once, or shut a pocket, not a region.
+
+**The human villages' trial sites** (`scripts/lib/village-sites.mjs`, written to `villages.json` by the same bake) are two per biome in different districts, spread as evenly as they go. Each has at least 3,000 m² of ground with 3 m or more of room to build within 56 m of its middle, is within 1 km of the sea, and can be walked to and back. The nearest other village is 620 to 850 m away in a straight line, about 870 to 1,430 m on foot. They are sites only: no house stands on one, and trees are not yet kept off them.
 
 ## What there is to place
 
@@ -183,9 +202,9 @@ A passing check means nothing is broken. Only your eye says it is good.
 In the order they block work:
 
 1. **Is this the right order?** Above all, are towns, then roads, then lone places right for you?
-2. **How many human towns?** The ruling is 2 or 3 settlements per people, but the roadmap has human towns in all six biomes, and their buildings are made. Is that one per biome, or 2 or 3 per biome? It sets the shape of the road network.
+2. **Do 12 human villages feel like too many?** Two per biome is on trial (`00-requirements.md`). It sets the shape of the road network.
 3. **How firm is the encouraged route?** A main road you can leave at will, or a line whose gates mostly hold you to it?
 4. **How often should you meet something?** On 5.6 km² of floor, one small find per 100 m square is about 560; per 50 m square, about 2,200.
 5. **Which scattered ideas do you want?** Strike or star the table above.
 
-The first thing I would build, once you agree, is the survey (step 2) as colours on the content planning page. It places nothing, everything needs it, and you can check it at a glance.
+Next to build, once the sites look right: real houses on two or three of them with the town fitter, to walk through. Then the starting corruption, on trial at about 30% of walkable land (`00-requirements.md`), can be shown as colour, as it must keep off the villages.

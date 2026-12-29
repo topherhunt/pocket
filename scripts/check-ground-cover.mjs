@@ -3,11 +3,11 @@
 //   node scripts/check-ground-cover.mjs [--spots]    --spots also prints where each biome's grass is thickest
 import { CoverGround, decodeCover } from '../src/content/cover-ground.js'
 import THREE from '../src/three-instance.js'
-import { CAPS, FADING, TONES, gather, halfPebble, squareOf, tip } from '../src/content/cover-view.js'
+import { CAPS, FADING, LOOKS, gather, gathering, halfPebble, squareOf } from '../src/content/cover-view.js'
+import { CoverLand, squareFrom } from '../src/content/cover-brief.js'
 import { PROP_FADE_SECONDS } from '../src/material.js'
 import { COVER, STRIDE, coverSquare, standsOf } from '../src/content/cover.js'
-import { BUSH_SCALE } from '../src/props/nature.js'
-import { rng } from '../src/v16/noise.js'
+import { rand2, rng } from '../src/v16/noise.js'
 import { BIOMES } from '../src/v19/world.js'
 import { file, placeContent, sectorAt } from './lib/content-placement.mjs'
 
@@ -18,7 +18,7 @@ check(packs.every((p) => { const now = p.ground.mask(), was = masks.get(p.name);
 
 const GREY = 0.5
 const ground = new CoverGround(packs.map((p, s) => { const mask = masks.get(p.name); return { index: p.ground.index, land: file(`${p.name}/land.bin`), mask, floor: () => [GREY, GREY, GREY], light: () => [1, 1], owns: (x, z) => sectorAt(x, z) === s } }))
-const world = { ground, stands: standsOf(trees, boulders, sizes), scales: BUSH_SCALE['thorn-knot'], tones: TONES, tip }
+const world = { ground, stands: standsOf(trees, boulders, sizes), ...LOOKS }
 
 // Squares SIDE m a side over open floor, as many of each biome but the swamp, which has little that is dry.
 const SIDE = 32, EACH = 45, rand = rng(11), plots = []
@@ -80,6 +80,25 @@ check([...round.values()].every((n) => n.size === 1) && faces.size > 4, 'the peb
 const [a, b] = [plots[0], plots[1]].map((p) => things('grass', p))
 check(JSON.stringify(a) === JSON.stringify(plots[0].has.grass) && JSON.stringify(b) === JSON.stringify(plots[1].has.grass), 'a square grows the same whenever it is worked out')
 
+{ // the worker's squares, each from a brief that has been through a message, on maps whose every texel differs, with sectors' borders and the coast among them
+  const speck = (map, salt) => { const at = (a, b) => [0, 1, 2].map((c) => Math.floor(256 * rand2(a, b, salt + c))); return {
+    cut: (x, z, side) => { const a = Math.min(map.w - 1, Math.max(0, Math.floor((x - map.x0) / map.res))), b = Math.min(map.h - 1, Math.max(0, Math.floor((z - map.z0) / map.res))), w = Math.min(map.w - a, Math.ceil(side / map.res) + 2), h = Math.min(map.h - b, Math.ceil(side / map.res) + 2); return { data: Uint8ClampedArray.from({ length: 4 * w * h }, (_, n) => (n % 4 === 3 ? 255 : at(a + ((n >> 2) % w), b + Math.floor((n >> 2) / w))[n % 4])), w, h, x0: map.x0 + a * map.res, z0: map.z0 + b * map.res, res: map.res } },
+    read: (x, z) => { const u = Math.min(map.w - 1, Math.max(0, (x - map.x0) / map.res)), v = Math.min(map.h - 1, Math.max(0, (z - map.z0) / map.res)), i = Math.floor(u), j = Math.floor(v), [p, q, r, s] = [at(i, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1)]; return [0, 1, 2].map((c) => ((p[c] * (1 - u + i) + q[c] * (u - i)) * (1 - v + j) + (r[c] * (1 - u + i) + s[c] * (u - i)) * (v - j)) / 255) },
+  } }
+  const held = packs.map((p, s) => { const { index } = p.ground, floor = speck(index.map, 40), light = speck(index.map, 50); return { index, land: file(`${p.name}/land.bin`), mask: masks.get(p.name), floor, light, owns: (x, z) => sectorAt(x, z) === s } }), as = (way) => held.map((h) => ({ ...h, floor: h.floor[way], light: h.light[way] }))
+  const land = new CoverLand(as('cut'), world.stands), here = { ...world, ground: new CoverGround(as('read')) }, spots = plots.filter((_, k) => k % 9 === 0).map((p) => [(p.i + 0.5) * SIDE, (p.j + 0.5) * SIDE])
+  const borders = []
+  for (let x = -2000; x < 2000; x += 40) for (let z = -2000; z < 2000; z += 40) if (sectorAt(x, z) !== sectorAt(x + 8, z) && ground.at(x, z) && ground.at(x + 8, z)) borders.push([x + 4, z])
+  let same = 0, seen = 0
+  const wrong = []
+  for (const [x, z] of [...spots, ...borders.filter((_, k) => k % Math.ceil(borders.length / 40) === 0)]) for (const [kind, { side }] of Object.entries(COVER)) {
+    const i = Math.floor(x / side), j = Math.floor(z / side), want = coverSquare(kind, i, j, here), brief = land.brief(kind, i, j), got = brief ? squareFrom(structuredClone(brief), LOOKS) : new Float32Array(0)
+    seen += want.length / STRIDE
+    if (want.length === got.length && want.every((v, n) => Math.abs(v - got[n]) < 1e-3)) same++; else wrong.push(`${kind} ${i},${j}: ${want.length / STRIDE} and ${got.length / STRIDE}`)
+  }
+  check(wrong.length === 0 && borders.length > 20 && seen > 3000, "the worker's squares, from what it is sent, are those the whole ground gives", wrong.slice(0, 3).join('; ') || `${same} squares, ${seen} things, ${Math.min(40, borders.length)} places on sectors' borders`)
+}
+
 // One kind as Cover holds it, with every square about (x, z) grown.
 const heldAt = (kind, x, z) => {
   const { side, reach, fades } = COVER[kind], squares = new Map()
@@ -109,6 +128,19 @@ for (const kind of ['grass', 'pebble']) {
   const came = [...settled.keys()].filter((q) => !before.has(q)), went = [...before.keys()].filter((q) => !settled.has(q))
   check(none.size === 0 && over.size === 0 && came.length > 5 && went.length > 5 && [...came, ...went].every((q) => moving.has(q) && left.has(q) && !held.has(q) && !after.has(q)) && moving.size === came.length + went.length, 'grass dissolves in and out in its own small pool', `${came.length} coming and ${went.length} going`)
   check(came.every((q) => slots.get(q) === -(10 + 4096)) && went.every((q) => slots.get(q) === -(10 + 1)), 'what comes fades in and what goes fades out')
+}
+{ // a gathering a slice at a time, after a turn that changes what is drawn
+  const p = of('forest')[0], x = (p.i + 0.5) * SIDE, z = (p.j + 0.5) * SIDE, up = [], k = heldAt('grass', x, z), other = heldAt('grass', x, z)
+  ground.surface(ground.at(x, z).pack, x, z, up)
+  for (const one of [k, other]) delete one.mesh.geometry.attributes.aPropFade // nor has the drawn one
+  const head = new THREE.Vector3(x, up[0] + 1.7, z), back = new THREE.Vector3(-1, 0, 0)
+  for (const one of [k, other]) gather(one, head, new THREE.Vector3(1, 0, 0), 10, true)
+  const state = () => [k.mesh, k.fading].map((m) => [m.count, m.instanceMatrix.version, m.instanceColor.version, m.geometry.attributes.aPropFade?.version].join()).join(' '), before = state(), next = head.clone().add(new THREE.Vector3(-1.5, 0, 0)), steps = gathering(k, next, back, 11, false)
+  let n = 1, touched = 0
+  for (; !steps.next().done; n++) if (state() !== before) touched++
+  gather(other, next, back, 11, false)
+  check(n > 3 && touched === 0 && state() !== before, 'a gathering in slices sends nothing to the GPU until it is whole', `${n} slices`)
+  check(['mesh', 'fading'].every((m) => JSON.stringify([...drawn(k[m])]) === JSON.stringify([...drawn(other[m])])), 'and draws what one done at once does')
 }
 { // the light on grass: a floor in the light map's sun and shade, then a wall turned to the sun and one from it
   const lit = (n, floor, open, sun, snowy) => CoverGround.prototype.light({ light: () => [open, sun] }, 0, 0, [0, 0, 1, 0, 0, 0, 0, 0, ...n, open, sun, floor], snowy).reduce((a, c) => a + c) / 3

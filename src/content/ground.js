@@ -89,7 +89,9 @@ export function groundOf({ index, walk, land, waterBin, cells, soil }) {
     return { x0, z0, w: mw, h: mh, bytes: out }
   }
   return {
-    index, mask, seed: index.seed, x0, z0, x1: x0 + w * res, z1: z0 + h * res, height,
+    index, mask, seed: index.seed,
+    /** The whole plan, a cell at a time: `floor(k)` whether cell k is room floor, `rooms` its place in walk.json's nodes, `top` its ground, `wet` its water's level, `sea(k)` whether it is the open sea, `biome(k)` over 5 off the six. */
+    plan: { w, h, res, rooms, top, wet, floor: (k) => kind[k] === ROOM, sea: (k) => salt[k] === 1, biome: soilAt }, x0, z0, x1: x0 + w * res, z1: z0 + h * res, height,
     /** What the plan says at (x, z): `{ biome, room, edge, way, pool, water }`: the room's middle [x, z], metres to a wall, a way and open water, and the water's level (-Infinity where dry), or null off its room floors. */
     at(x, z) {
       const k = cell(x, z)

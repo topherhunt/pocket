@@ -1,4 +1,4 @@
-// The content planning page (content-planning.html): the v19 viewer with the game's own content on its ground. Everything the viewer's URL takes works here; w= is the whole island unless given, trees=0 leaves all the content out, cover=0 the grass, ferns, bushes and pebbles, and air=plain gives the viewer's own thin haze for the thick one. Design: design/pocket/27-placing-content.md "Where to look at it".
+// The content planning page (content-planning.html): the v19 viewer with the game's own content on its ground. Everything the viewer's URL takes works here; w= is the whole island unless given, survey= colours the floors by the land survey (survey.js VIEWS) and leaves the plants and boulders out meanwhile, villages=0 hides the villages' sites, trees=0 leaves all the content out, cover=0 the grass, ferns, bushes and pebbles, and air=plain gives the viewer's own thin haze for the thick one. Design: design/pocket/27-placing-content.md "Where to look at it".
 import THREE from '../three-instance.js'
 import { sharedCardsFor } from '../game/world/card-pool.js'
 import { Boulders } from '../game/world/boulders.js'
@@ -9,9 +9,11 @@ import { setPropClock } from '../material.js'
 import { guests } from '../v19/guests.js'
 import { HALF } from '../v19/world.js'
 import { setAurora } from './aurora-air.js'
-import { CoverGround, decodeCover } from './cover-ground.js'
+import { CoverLand } from './cover-brief.js'
+import { decodeCover } from './cover-ground.js'
 import { Cover } from './cover-view.js'
 import { standsOf } from './cover.js'
+import { SurveyView } from './survey-view.js'
 import { treeSizes } from './tree-sizes.js'
 import { REBAKE, decodePlaced, stampOf } from './placed.js'
 import shell from '../../v19.html?raw'
@@ -59,6 +61,10 @@ airBar.className = 'qa-air'; airBar.textContent = 'haze: '; airButton.type = 'bu
 airButton.addEventListener('click', () => { aurora = !aurora; setAir() })
 airBar.append(airButton)
 line.after(airBar)
+const survey = new SurveyView(airBar)
+guests.sees = (point) => survey.sees(point)
+let surveyed = false
+guests.frame = (view) => { if (!surveyed && !view.loading) { surveyed = true; survey.start(view) } }
 
 let trees = null, boulders = null, cover = null, told = 0, planted = 0 // planted: how many packs' trees stand
 setAir()
@@ -70,23 +76,13 @@ if (q.get('trees') !== '0') {
   const art = await loadTreeArt()
   const baked = async (name) => { const r = await fetch(`/world-v19/${name}`); if (!r.ok) fail(`no ${name} is baked (${r.status})`); return r.arrayBuffer() }
   const [placed, masks, relief] = await Promise.all([baked('content.bin').then(decodePlaced), baked('cover.bin').then(decodeCover), baked('relief.bin').then((b) => new Relief(new Int16Array(b), HALF))]), sizes = treeSizes(art.species)
-  /** One of a pack's maps, its `image` as CoverGround reads it, between its texels as the ground shader does. Its squares are read back as they are asked for, BLOCK pixels a side, and HELD of them kept: a whole one is 25 MB. */
-  const BLOCK = 64, HELD = 48, side = BLOCK + 1, desk = new OffscreenCanvas(side, side).getContext('2d', { willReadFrequently: true })
-  const readerOf = (image, map) => {
-    const blocks = new Map()
-    return (x, z) => {
-      const u = Math.min(map.w - 1, Math.max(0, (x - map.x0) / map.res)), v = Math.min(map.h - 1, Math.max(0, (z - map.z0) / map.res)), bi = Math.floor(u / BLOCK), bj = Math.floor(v / BLOCK), key = bj * 4096 + bi
-      let px = blocks.get(key)
-      if (!px) {
-        desk.clearRect(0, 0, side, side)
-        desk.drawImage(image, -bi * BLOCK, -bj * BLOCK)
-        px = desk.getImageData(0, 0, side, side).data
-        blocks.set(key, px)
-        if (blocks.size > HELD) blocks.delete(blocks.keys().next().value)
-      }
-      const i = Math.floor(u) - bi * BLOCK, j = Math.floor(v) - bj * BLOCK, fu = Math.floor(u) < map.w - 1 ? u % 1 : 0, fv = Math.floor(v) < map.h - 1 ? v % 1 : 0, o = 4 * (j * side + i), r = 4 * side
-      return [0, 1, 2].map((k) => ((px[o + k] * (1 - fu) + px[o + 4 + k] * fu) * (1 - fv) + (px[o + r + k] * (1 - fu) + px[o + r + 4 + k] * fu) * fv) / 255)
-    }
+  /** Cuts squares out of one of a pack's maps, its `image`, for CoverLand. */
+  const desk = new OffscreenCanvas(96, 96).getContext('2d', { willReadFrequently: true })
+  const cutter = (image, { x0, z0, w, h, res }) => (x, z, side) => {
+    const a = Math.min(w - 1, Math.max(0, Math.floor((x - x0) / res))), b = Math.min(h - 1, Math.max(0, Math.floor((z - z0) / res))), cw = Math.min(w - a, Math.ceil(side / res) + 2), ch = Math.min(h - b, Math.ceil(side / res) + 2)
+    desk.clearRect(0, 0, cw, ch)
+    desk.drawImage(image, a, b, cw, ch, 0, 0, cw, ch)
+    return { data: desk.getImageData(0, 0, cw, ch).data, w: cw, h: ch, x0: x0 + a * res, z0: z0 + b * res, res }
   }
   /** Plants what the bake holds for `packs`, the ones loaded. */
   const plant = ({ packs, owns }) => {
@@ -97,9 +93,11 @@ if (q.get('trees') !== '0') {
     })
     trees.plant(own.flatMap((p) => p.trees))
     boulders.place(own.flatMap((p) => p.boulders))
-    cover?.settle(new CoverGround(packs.map((k) => ({ index: k.index, land: k.land, mask: masks.get(k.name), floor: readerOf(k.floor, k.index.map), light: readerOf(k.light, k.index.map), owns: (x, z) => owns(k, x, z) }))), standsOf(own.flatMap((p) => p.trees), own.flatMap((p) => p.boulders), sizes))
+    cover?.settle(new CoverLand(packs.map((k) => ({ index: k.index, land: k.land, mask: masks.get(k.name), floor: cutter(k.floor, k.index.map), light: cutter(k.light, k.index.map), owns: (x, z) => owns(k, x, z) })), standsOf(own.flatMap((p) => p.trees), own.flatMap((p) => p.boulders), sizes)))
   }
+  const surveying = guests.frame
   guests.frame = (view) => {
+    surveying(view)
     const { renderer, scene, camera, packs, sky } = view, now = performance.now()
     setHeadEye(camera.position.x, camera.position.y, camera.position.z)
     setPropClock(now / 1000)
@@ -119,10 +117,10 @@ if (q.get('trees') !== '0') {
       scene.add(trees.group, boulders.group)
     }
     if (packs.length > planted && !view.loading) { planted = packs.length; plant(view) }
-    trees.group.visible = boulders.group.visible = trees.photos.cards.group.visible = view.finished
+    trees.group.visible = boulders.group.visible = trees.photos.cards.group.visible = view.finished && !survey.on
     trees.update(camera.position)
     boulders.update(camera.position)
-    if (cover) { cover.group.visible = view.finished; cover.update(camera) }
+    if (cover) { cover.group.visible = view.finished && !survey.on; cover.update(camera) }
     if (now - told < 500) return
     told = now
     const n = trees.stats, b = boulders.stats
@@ -131,4 +129,4 @@ if (q.get('trees') !== '0') {
 }
 
 await import('../v19/view.js')
-window.__content = { get trees() { return trees }, get boulders() { return boulders }, get cover() { return cover }, get planted() { return planted } }
+window.__content = { survey, get trees() { return trees }, get boulders() { return boulders }, get cover() { return cover }, get planted() { return planted } }
