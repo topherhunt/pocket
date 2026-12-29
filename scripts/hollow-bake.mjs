@@ -7,7 +7,7 @@ import { MASK, NOWHERE, encodeCover } from '../src/content/cover-ground.js'
 import { encodePlaced, stampOf } from '../src/content/placed.js'
 import { candidates, settle as standing } from '../src/content/scatter.js'
 import { treeSizes } from '../src/content/tree-sizes.js'
-import { POOLS, S, SUN, field, floorY, inside, poolOff, shore } from '../src/hollow/field.js'
+import { POOLS, S, START, SUN, field, floorY, inside, poolOff, shore } from '../src/hollow/field.js'
 import { BIOME_TREES, TREE_SCALE } from '../src/props/nature.js'
 import { clamp, hash2, lerp, noise2, noise3, smoothstep } from '../src/v16/noise.js'
 import { edges } from '../src/v19/edges.js'
@@ -16,7 +16,7 @@ import { diamondDir, gridTransform, packSkyline } from '../src/v19/skyline.js'
 import { cut, pack, shade } from '../src/v19/tiles.js'
 
 const OUT = 'public/hollow/', CELL = 0.75, BOX = { x: -180, y: -7.5, z: -180, w: 481, h: 180, d: 481 }
-const ERR = 0.22, OUTER = 0.9 // metres the cave's rock and the mountain's outside may lose to simplifying
+const ERR = 0.22, OUTER = 0.5 // metres the cave's rock and the mountain's outside may lose to simplifying
 const FOREST = 0, SNOW = 5, TILE = 32, t0 = performance.now()
 const say = (what) => console.log(`${((performance.now() - t0) / 1000).toFixed(0)} s  ${what}`)
 await ready
@@ -102,7 +102,7 @@ function light(x, y, z, nx, ny, nz) {
     sum += n; near += n * Math.min(1, t / 14); if (t === 150) sky += n
   }
   const { clear } = ray(px, py, pz, ...SUN, 220)
-  return [clamp((0.12 + 0.5 * (near / sum) ** 1.5) + 1.3 * (sky / sum), 0, 1), smoothstep(0, 0.05, clear)]
+  return [clamp(0.15 + 0.7 * (near / sum) ** 1.7 + 1.6 * (sky / sum), 0, 1), smoothstep(0, 0.05, clear)]
 }
 
 // --- the ground's maps
@@ -130,7 +130,7 @@ for (const [name, rgb] of [['floor', floor], ['light', lit]]) {
   rmSync(ppm)
 }
 const hw = Math.ceil(MAP.w / 2), hh = Math.ceil(MAP.h / 2), soil = new Uint8Array(4 * hw * hh)
-for (let j = 0; j < hh; j++) for (let i = 0; i < hw; i++) { const s = snow[Math.min(MAP.h - 1, j * 2) * MAP.w + Math.min(MAP.w - 1, i * 2)]; soil.set([s > 0.5 ? SNOW : FOREST, s > 0.5 ? FOREST : SNOW, s * 255, 255 * Math.min(s, 1 - s)], 4 * (j * hw + i)) }
+for (let j = 0; j < hh; j++) for (let i = 0; i < hw; i++) { const s = snow[Math.min(MAP.h - 1, j * 2) * MAP.w + Math.min(MAP.w - 1, i * 2)]; const k = 2 * (j * hw + i); soil.set([s > 0.5 ? SNOW : FOREST, s > 0.5 ? FOREST : SNOW], k); soil.set([s * 255, 255 * Math.min(s, 1 - s)], 2 * hw * hh + k) } // the soils, then the snow and the other's share
 write('soil.bin', deflateRawSync(soil, { level: 9 }))
 say('maps')
 
@@ -143,19 +143,36 @@ function outer(x, y, z) {
   for (const [a, b, c] of DIRS) if (b > -0.2 && ray(px, py, pz, a, b, c, 110).t === 110) out++
   return out > 9
 }
-mesh = decimate(mesh, ERR, false)
+// The pools' banks lose nothing, or their waterlines turn to polygons.
+const bank = () => Uint8Array.from({ length: mesh.pos.length / 3 }, (_, v) => { const [x, y, z] = mesh.pos.subarray(v * 3, v * 3 + 3); return +(Math.hypot(x, z) < 70 && Math.abs(y - floorY(x, z)) < 0.5 && Math.abs(poolOff(x, z)) < 0.7) })
+mesh = decimate(mesh, 0.05, false, bank())
+mesh = decimate(mesh, ERR, false, bank())
 const kept = Uint8Array.from({ length: mesh.pos.length / 3 }, (_, v) => +!outer(mesh.pos[v * 3], mesh.pos[v * 3 + 1], mesh.pos[v * 3 + 2]))
 mesh = decimate(mesh, OUTER, false, kept)
 say(`simplified: ${mesh.idx.length / 3} triangles`)
+/** How much of the hollow's own light a wall takes, 0 to 1 and more: from the sky in the opening and off the sunlit floor, by which way it faces. The viewer lights shade by its height alone, which leaves crags flat, so this goes into the rock's colour. */
+function glow(x, y, z, nx, ny, nz) {
+  let sum = 0
+  for (const [tx, ty, tz, reach, power] of LAMPS) {
+    const dx = tx - x, dy = ty - y, dz = tz - z, l = Math.hypot(dx, dy, dz), n = (dx * nx + dy * ny + dz * nz) / l
+    if (n > 0 && ray(x + nx * 0.9, y + ny * 0.9, z + nz * 0.9, dx / l, dy / l, dz / l, l - 4).clear > 0) sum += n * power * Math.min(1.4, (reach / l) ** 1.2)
+  }
+  return sum
+}
+const LAMPS = [[-16, 96, 19, 60, 0.45], [-26, 94, 12, 60, 0.3], [-6, 94, 26, 60, 0.3], [2, 27, -2, 55, 0.4], [12, 27, 8, 55, 0.25], [-8, 27, -12, 55, 0.25]] // x, y, z, the distance (m) it is that strong at, and how strong
 const paint = (x, y, z, nx, ny, nz, out) => {
   const [open, sun] = light(x, y, z, nx, ny, nz), high = smoothstep(34, 46, y + 5 * noise2(x / 15, z / 15, S + 210)), outside = Math.hypot(x, z) > 92 || y > 100 ? 1 : 0
   const tone = mix(...STONE, clamp(0.5 + 0.9 * noise3(x / 23, y / 13, z / 23, S + 211), 0, 1)).map((c) => c * (0.9 + 0.2 * noise2(x / 5, z / 5, S + 212)))
   const c = mix(tone, WHITE, Math.max(high * smoothstep(0.55, 0.8, ny), outside * smoothstep(0.4, 0.62, ny) * smoothstep(6, 16, y)))
-  out.set([...c.map((v) => clamp(v, 0, 1)), 1, open, sun, 0, 0.5])
+  const by = outside ? 1 : 0.62 + 0.75 * glow(x, y, z, nx, ny, nz)
+  out.set([...c.map((v) => clamp(v * by, 0, 1)), 1, open, sun, 0, 0.5])
 }
+// The floor plan with room round it for the whole mountain: shade() reads a place past its side as one on the far side.
+const WIDE = 192, wide = { x0: -WIDE, z0: -WIDE, w: 4 * WIDE + 1, h: 4 * WIDE + 1, res: 0.5, y: new Float32Array((4 * WIDE + 1) ** 2).fill(NaN) }
+for (let j = 0; j < MAP.h; j++) wide.y.set(plan.y.subarray(j * MAP.w, (j + 1) * MAP.w), (j + 2 * (WIDE - R)) * wide.w + 2 * (WIDE - R))
 const tiles = [], land = []
 let bytes = 0
-for (const t of cut(shade(mesh, ERR, plan), TILE, -192, -192)) {
+for (const t of cut(shade(mesh, ERR, wide), TILE, -192, -192)) {
   const { head, data } = pack(t, { l: 0, s: TILE }, paint)
   tiles.push({ t: head, data: new Uint8Array(data) })
 }
@@ -167,15 +184,18 @@ say(`${heads.length} tiles, ${(bytes / 1024).toFixed(0)} KB, most ${Math.max(...
 // --- water and what it reflects
 const tris = [], water = []
 for (const p of POOLS) {
-  const from = tris.length, n = 28, rim = (i) => { const a = (i / n) * 2 * Math.PI, r = shore(p, a) * 1.12; return [p.x + Math.cos(a) * r, p.y, p.z + Math.sin(a) * r] }
+  const from = tris.length, n = 48, rim = (i) => { const a = (i / n) * 2 * Math.PI, r = shore(p, a) * 1.18; return [p.x + Math.cos(a) * r, p.y, p.z + Math.sin(a) * r] }
   for (let i = 0; i < n; i++) tris.push(p.x, p.y, p.z, ...rim(i + 1), ...rim(i))
   water.push({ at: from * 4, n: tris.length - from, kind: 'lake' })
 }
 write('water.bin', Buffer.from(new Float32Array(tris).buffer))
 write('trees.bin', Buffer.alloc(0))
+// No seabed: an index of no tiles.
+{ const head = Buffer.from(JSON.stringify({ levels: [{ size: TILE, err: ERR, near: 0 }], tiles: [] }).padEnd(128)), size = Buffer.alloc(4); size.writeUInt32LE(head.length); write('bed.bin', Buffer.concat([size, head])) }
 write('graph.bin', Buffer.from(new Float32Array(8).buffer))
 {
   const wide = 2 * (POOLS.length + 1), near = { W: wide, H: 2, D: 128 }, far = { W: wide, H: 2, D: 512 }, N = new Uint8Array(wide * 2 * 128 * 4), F = new Uint8Array(wide * 2 * 512 * 4)
+  const POOLED = [0.13, 0.27, 0.3] // linear: the walls as warm, milky water gives them back
   const sheets = POOLS.map((p, i) => {
     const r = p.r * 1.5, box = { x0: p.x - r, x1: p.x + r, z0: p.z - r, z1: p.z + r }, g = { ...box, nx: 2, nz: 2, u0: 2 * (i + 1), v0: 0 }
     for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) for (let d = 0; d < 128; d++) {
@@ -183,15 +203,16 @@ write('graph.bin', Buffer.from(new Float32Array(8).buffer))
       let sine = 1
       for (let s = 0.02; s < 1; s += 0.02) { const c = Math.sqrt(1 - s * s); if (ray(x, p.y + 0.4, z, dx * c, s, dz * c, 150).t === 150) { sine = s; break } }
       const o = ((d * 2 + b) * wide + g.u0 + a) * 4
-      for (let q = 0; q < 3; q++) N[o + q] = Math.sqrt(STONE[1][q] ** 2.2 * 0.5) * 255
-      N[o + 3] = Math.sqrt(sine) * 255
+      const crag = 1 + 0.35 * noise2(dx * 4 + i * 9, dz * 4, S + 230)
+      for (let q = 0; q < 3; q++) N[o + q] = Math.sqrt(clamp(POOLED[q] * crag, 0, 1)) * 255
+      N[o + 3] = Math.sqrt(sine < 1 ? sine * 0.8 : 0.96) * 255 // a little more sky than there is, or the pools lie black
     }
     return { ...box, y0: p.y, y1: p.y, near: gridTransform(g, wide, 2), far: gridTransform(g, wide, 2) }
   })
   const sea = gridTransform({ x0: -2400, x1: 2400, nx: 2, u0: 0, z0: -2400, z1: 2400, nz: 2, v0: 0 }, wide, 2)
   write('skyline.bin', await packSkyline({ near, far, sea: { near: sea, far: sea }, sheets }, N, F))
 }
-const index = { seed: 1, sectors: [0], sun: SUN, start: [0, floorY(0, -18), -18], map: MAP, levels: [{ size: TILE, err: ERR, near: 0 }], tiles: heads, far: [], water, built: [] }
+const index = { seed: 1, sectors: [0], sun: SUN, start: [START[0], floorY(...START), START[1]], map: MAP, levels: [{ size: TILE, err: ERR, near: 0 }], tiles: heads, far: [], water, built: [] }
 write('index.json', JSON.stringify(index))
 say('water')
 
@@ -199,7 +220,7 @@ say('water')
 const { treeShapes } = await import('./lib/content-placement.mjs')
 const sizes = treeSizes(await treeShapes()), of = (a, x, z) => a[Math.round((z - MAP.z0) * 2) * MAP.w + Math.round((x - MAP.x0) * 2)], within = (x, z) => Math.abs(x) < R - 1 && Math.abs(z) < R - 1 && of(wall, x, z) > 0.5
 const ground = { x0: -R, x1: R, z0: -R, z1: R, seed: 1, height: (x, z) => (Math.abs(x) < R && Math.abs(z) < R && of(wall, x, z) > -2 ? floorY(x, z) : NaN), shore: () => null, wayFrom: () => 99, at: (x, z) => (within(x, z) ? { biome: of(snow, x, z) > 0.5 ? SNOW : FOREST, way: 99, edge: of(wall, x, z), pool: of(pool, x, z), water: of(pool, x, z) < 1 ? floorY(x, z) + 9 : -Infinity, room: [x, z] } : null) }
-const roomy = (o) => hash2(Math.round(o.x * 100), Math.round(o.z * 100), S + 220) / 4294967296 < (o.id === 'boulder' ? 0.5 : lerp(0.05, 0.8, smoothstep(34, 8, of(wall, o.x, o.z))))
+const roomy = (o) => Math.hypot(o.x - START[0], o.z - START[1]) > 11 && hash2(Math.round(o.x * 100), Math.round(o.z * 100), S + 220) / 4294967296 < (o.id === 'boulder' ? 0.5 : lerp(0.05, 0.8, smoothstep(34, 8, of(wall, o.x, o.z))))
 const { trees, boulders } = standing(candidates(ground, within, { peak: () => 0, palms: [], picks: BIOME_TREES, scales: TREE_SCALE, sizes }).filter(roomy)), stamp = stampOf(index)
 write('content.bin', encodePlaced([{ name: 'hollow', stamp, items: [...trees, ...boulders] }]))
 const mw = R + 1, mask = new Uint8Array(4 * mw * mw)

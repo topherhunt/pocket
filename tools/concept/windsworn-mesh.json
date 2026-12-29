@@ -1,0 +1,451 @@
+{
+  "style": "Rendered as one finished 3D game model in a stylized fantasy world, mildly cartoonish: large simple sculpted forms with smooth matte surfaces and soft rounded bevels, coloured in broad areas of clear, slightly weathered colour. The basket weave is broad, flat and shallow, lying on a smooth, solid shell. Every part is thick, solid and attached. Window panes are flat glowing amber. The building floats alone in mid-air, whole and uncropped, centred with a clear margin on all sides, seen from a three-quarter front angle, level with its middle, so that its front, one side and its whole round underside show. Even, soft, shadowless light on a plain mid-grey background of one flat tone, with no floor and no shadow. The image contains the building alone, with no people, no birds and no lettering.",
+  "model": "black-forest-labs/flux-3-1-image",
+  "aspect": "1:1",
+  "px": 1024,
+  "images": [
+    {
+      "id": "windsworn-flop-house",
+      "heightM": 9.4,
+      "from": {
+        "image": "villages-windsworn/windsworn-oval-houses-a.jpg",
+        "crop": [90, 225, 315, 470]
+      },
+      "prompt": "Draw the building of the reference picture by itself, keeping its design, proportions, materials and colours: a low, very fat teardrop whose short neck flops over to the right and ends in a knot, with a round window on each side of the door. It is a giant woven nest of pale straw basket weave wound with fat bands of rust-red wrapped hide, with a full, round, woven bottom like an egg, no flat base and no legs. Its one doorway is a complete, tall, upright oval hole, as round at the bottom as at the top, with a thick, rounded slate-blue rim running unbroken all the way round it, no flat sill, and big enough for a tall person: draw it about a fifth larger than in the reference, low on the belly. Inside is a dark, round, woven hollow. A rust-red hide curtain is tied back to its left side.",
+      "hangs": true,
+      "doors": [
+        {
+          "x": [-1.2, 1.43],
+          "y": [1.04, 4.25],
+          "z": [2.81, 3.35]
+        }
+      ],
+      "panes": [
+        {
+          "at": [-2.16, 3.11, 2.33],
+          "to": [-0.69, 0.03, 0.73],
+          "r": [0.37, 0.36]
+        },
+        {
+          "at": [2.27, 3.33, 2.46],
+          "to": [0.64, 0.13, 0.76],
+          "r": [0.37, 0.4]
+        }
+      ]
+    },
+    {
+      "id": "windsworn-hook-house",
+      "heightM": 10.5,
+      "from": {
+        "image": "villages-windsworn/windsworn-oval-houses-a.jpg",
+        "crop": [420, 80, 280, 610]
+      },
+      "prompt": "Draw the building of the reference picture by itself, keeping its design, proportions, materials and colours: a tall, slim, two-storey teardrop whose long neck bends to the right like a hook and ends in a knot, one round window upstairs and one on each side of the door. It is a giant woven nest of pale straw basket weave wound with fat bands of rust-red wrapped hide, with a full, round, woven bottom like an egg, no flat base and no legs. Its one doorway is a complete, tall, upright oval hole, as round at the bottom as at the top, with a thick, rounded slate-blue rim running unbroken all the way round it, no flat sill, and big enough for a tall person: draw it about a fifth larger than in the reference, low on the belly. Inside is a dark, round, woven hollow. A rust-red hide curtain is tied back to its left side.",
+      "hangs": true,
+      "doors": [
+        {
+          "x": [-1.07, 1.07],
+          "y": [0.77, 3.96],
+          "z": [2.05, 2.5]
+        }
+      ],
+      "panes": [
+        {
+          "at": [0.01, 5.39, 1.68],
+          "to": [-0.05, 0.28, 0.96],
+          "r": [0.35, 0.35]
+        },
+        {
+          "at": [-1.83, 2.75, 1.73],
+          "to": [-0.68, 0.0, 0.74],
+          "r": [0.32, 0.35]
+        },
+        {
+          "at": [1.65, 2.71, 2.0],
+          "to": [0.64, 0.0, 0.76],
+          "r": [0.3, 0.38]
+        }
+      ]
+    },
+    {
+      "id": "windsworn-twin-house",
+      "heightM": 10.3,
+      "from": {
+        "image": "villages-windsworn/windsworn-oval-houses-a.jpg",
+        "crop": [715, 160, 320, 530]
+      },
+      "prompt": "Draw the building of the reference picture by itself, keeping its design, proportions, materials and colours: two teardrops of different heights grown together side by side, each with its own knotted neck; the door is in the lower one, at the left. It is a giant woven nest of pale straw basket weave wound with fat bands of rust-red wrapped hide, with a full, round, woven bottom like an egg, no flat base and no legs. Its one doorway is a complete, tall, upright oval hole, as round at the bottom as at the top, with a thick, rounded slate-blue rim running unbroken all the way round it, no flat sill, and big enough for a tall person: draw it about a fifth larger than in the reference, low on the belly. Inside is a dark, round, woven hollow. A rust-red hide curtain is tied back to its left side.",
+      "hangs": true,
+      "doors": [
+        {
+          "x": [-1.37, 1.31],
+          "y": [0.37, 3.56],
+          "z": [1.91, 2.5]
+        }
+      ],
+      "panes": [
+        {
+          "at": [1.32, 5.06, 1.96],
+          "to": [0.01, 0.18, 0.98],
+          "r": [0.41, 0.4]
+        },
+        {
+          "at": [2.46, 2.9, 2.0],
+          "to": [0.51, 0.02, 0.86],
+          "r": [0.4, 0.4]
+        },
+        {
+          "at": [-2.42, 2.42, 1.98],
+          "to": [-0.53, 0.02, 0.85],
+          "r": [0.35, 0.32]
+        },
+        {
+          "at": [0.92, 5.4, -1.49],
+          "to": [-0.11, 0.3, -0.95],
+          "r": [0.26, 0.24]
+        }
+      ]
+    },
+    {
+      "id": "windsworn-bud-house",
+      "heightM": 11.5,
+      "from": {
+        "image": "villages-windsworn/windsworn-oval-houses-a.jpg",
+        "crop": [1055, 100, 321, 600]
+      },
+      "prompt": "Draw the building of the reference picture by itself, keeping its design, proportions, materials and colours: a big teardrop with a tall knotted neck, and a smaller teardrop budding from its right shoulder like an upstairs room with one round window. It is a giant woven nest of pale straw basket weave wound with fat bands of rust-red wrapped hide, with a full, round, woven bottom like an egg, no flat base and no legs. Its one doorway is a complete, tall, upright oval hole, as round at the bottom as at the top, with a thick, rounded slate-blue rim running unbroken all the way round it, no flat sill, and big enough for a tall person: draw it about a fifth larger than in the reference, low on the belly. Inside is a dark, round, woven hollow. A rust-red hide curtain is tied back to its left side.",
+      "hangs": true,
+      "doors": [
+        {
+          "x": [-1.23, 1.17],
+          "y": [0.92, 4.11],
+          "z": [2.54, 3.24]
+        }
+      ],
+      "panes": [
+        {
+          "at": [2.02, 3.31, 2.48],
+          "to": [0.55, 0.18, 0.82],
+          "r": [0.38, 0.36]
+        },
+        {
+          "at": [-2.04, 3.26, 2.46],
+          "to": [-0.57, 0.15, 0.81],
+          "r": [0.38, 0.36]
+        },
+        {
+          "at": [1.32, 6.53, 1.27],
+          "to": [-0.0, 0.0, 1.0],
+          "r": [0.34, 0.35]
+        }
+      ]
+    },
+    {
+      "id": "windsworn-patched-house",
+      "heightM": 11,
+      "from": {
+        "image": "villages-windsworn/windsworn-oval-houses-c.jpg",
+        "crop": [745, 165, 290, 500]
+      },
+      "prompt": "Draw the building of the reference picture by itself, keeping its design, proportions, materials and colours: an old, lopsided teardrop with a knotted neck, mended with two big square patches of rust-red hide, one round window upstairs and one to the right of the door. It is a giant woven nest of pale straw basket weave wound with fat bands of rust-red wrapped hide, with a full, round, woven bottom like an egg, no flat base and no legs. Its one doorway is a complete, tall, upright oval hole, as round at the bottom as at the top, with a thick, rounded slate-blue rim running unbroken all the way round it, no flat sill, and big enough for a tall person: draw it about a fifth larger than in the reference, low on the belly. Inside is a dark, round, woven hollow. A rust-red hide curtain is tied back to its left side.",
+      "hangs": true,
+      "doors": [
+        {
+          "x": [-1.33, 1.33],
+          "y": [1.15, 4.35],
+          "z": [2.43, 3.27]
+        }
+      ],
+      "panes": [
+        {
+          "at": [2.07, 3.44, 2.71],
+          "to": [0.56, -0.02, 0.83],
+          "r": [0.35, 0.36]
+        },
+        {
+          "at": [-0.98, 6.43, 2.19],
+          "to": [-0.29, 0.21, 0.93],
+          "r": [0.35, 0.34]
+        }
+      ]
+    },
+    {
+      "id": "windsworn-gourd-house",
+      "heightM": 13.5,
+      "from": {
+        "image": "villages-windsworn/windsworn-oval-houses-c.jpg",
+        "crop": [1090, 5, 275, 675]
+      },
+      "prompt": "Draw the building of the reference picture by itself, keeping its design, proportions, materials and colours: a very tall, narrow, three-storey gourd, bulging at each storey, with a hooked, knotted neck and one round window high up; the middle storey is plain wall. It is a giant woven nest of pale straw basket weave wound with fat bands of rust-red wrapped hide, with a full, round, woven bottom like an egg, no flat base and no legs. Its one doorway is a complete, tall, upright oval hole, as round at the bottom as at the top, with a thick, rounded slate-blue rim running unbroken all the way round it, no flat sill, and big enough for a tall person: draw it about a fifth larger than in the reference, low on the belly. Inside is a dark, round, woven hollow. A rust-red hide curtain is tied back to its left side.",
+      "hangs": true,
+      "doors": [
+        {
+          "x": [-1.18, 1.18],
+          "y": [1.08, 4.06],
+          "z": [2.04, 2.48]
+        }
+      ],
+      "panes": [
+        {
+          "at": [0.0, 8.48, 1.63],
+          "to": [-0.0, 0.2, 0.98],
+          "r": [0.41, 0.43]
+        }
+      ]
+    },
+    {
+      "id": "windsworn-waist-house",
+      "heightM": 11,
+      "from": {
+        "image": "villages-windsworn/windsworn-oval-houses-d.jpg",
+        "crop": [445, 130, 260, 490]
+      },
+      "prompt": "Draw the building of the reference picture by itself, keeping its design, proportions, materials and colours: an hourglass gourd: two fat round storeys, one on the other, pinched to a narrow waist between them, with a knotted neck bent to the right and one round window upstairs. It is a giant woven nest of pale straw basket weave wound with fat bands of rust-red wrapped hide, with a full, round, woven bottom like an egg, no flat base and no legs. Its one doorway is a complete, tall, upright oval hole, as round at the bottom as at the top, with a thick, rounded slate-blue rim running unbroken all the way round it, no flat sill, and big enough for a tall person: draw it about a fifth larger than in the reference, low on the belly. Inside is a dark, round, woven hollow. A rust-red hide curtain is tied back to its left side.",
+      "hangs": true,
+      "doors": [
+        {
+          "x": [-1.39, 1.39],
+          "y": [0.81, 4],
+          "z": [2.21, 2.78]
+        }
+      ],
+      "panes": [
+        {
+          "at": [1.27, 6.2, 2.4],
+          "to": [0.49, -0.11, 0.87],
+          "r": [0.45, 0.41]
+        }
+      ]
+    },
+    {
+      "id": "windsworn-gale-house",
+      "heightM": 8.7,
+      "from": {
+        "image": "villages-windsworn/windsworn-oval-houses-d.jpg",
+        "crop": [1055, 225, 321, 400]
+      },
+      "prompt": "Draw the building of the reference picture by itself, keeping its design, proportions, materials and colours: a wide, low nest leaning strongly to the right as if blown by a gale, its long knotted neck streaming out sideways, one round window to the left of the door. It is a giant woven nest of pale straw basket weave wound with fat bands of rust-red wrapped hide, with a full, round, woven bottom like an egg, no flat base and no legs. Its one doorway is a complete, tall, upright oval hole, as round at the bottom as at the top, with a thick, rounded slate-blue rim running unbroken all the way round it, no flat sill, and big enough for a tall person: draw it about a fifth larger than in the reference, low on the belly. Inside is a dark, round, woven hollow. A rust-red hide curtain is tied back to its left side.",
+      "hangs": true,
+      "doors": [
+        {
+          "x": [-2.47, 0.29],
+          "y": [0.85, 4.04],
+          "z": [3.08, 3.67]
+        }
+      ],
+      "front": "+z",
+      "panes": [
+        {
+          "at": [-3.09, 3.62, 3.23],
+          "to": [-0.36, 0.26, 0.9],
+          "r": [0.35, 0.34]
+        }
+      ]
+    },
+    {
+      "id": "windsworn-inn",
+      "heightM": 12.4,
+      "from": {
+        "image": "villages-windsworn/windsworn-oval-inns.jpg",
+        "crop": [930, 20, 446, 660]
+      },
+      "prompt": "Draw the building of the reference picture by itself, keeping its design, proportions, materials and colours: the village inn: one enormous round nest with four small round guest rooms budding from its upper half, each with a round window, two more round windows beside the door, and one tall neck in the middle. On the very tip of that neck stands one big, thick, golden lantern, upright and firmly fixed, the highest point of the building. It is a giant woven nest of pale straw basket weave wound with fat bands of rust-red wrapped hide, with a full, round, woven bottom like an egg, no flat base and no legs. Its one doorway is a complete, tall, upright oval hole, as round at the bottom as at the top, with a thick, rounded slate-blue rim running unbroken all the way round it, no flat sill, and big enough for a tall person: draw it about a fifth larger than in the reference, low on the belly. Inside is a dark, round, woven hollow. A rust-red hide curtain is tied back to its left side.",
+      "hangs": true,
+      "doors": [
+        {
+          "x": [-1.17, 1.23],
+          "y": [1.19, 4.45],
+          "z": [2.24, 2.96]
+        }
+      ],
+      "panes": [
+        {
+          "at": [-2.04, 6.66, 0.81],
+          "to": [-0.19, 0.09, 0.98],
+          "r": [0.34, 0.31]
+        },
+        {
+          "at": [2.1, 5.92, 1.21],
+          "to": [0.08, 0.02, 1.0],
+          "r": [0.35, 0.33]
+        },
+        {
+          "at": [-3.24, 4.45, 1.27],
+          "to": [-0.19, 0.03, 0.98],
+          "r": [0.37, 0.36]
+        },
+        {
+          "at": [3.16, 4.32, 1.38],
+          "to": [0.02, 0.04, 1.0],
+          "r": [0.3, 0.31]
+        },
+        {
+          "at": [-2.2, 3.2, 2.27],
+          "to": [-0.62, 0.23, 0.75],
+          "r": [0.36, 0.34]
+        },
+        {
+          "at": [2.12, 3.2, 2.26],
+          "to": [0.63, 0.23, 0.74],
+          "r": [0.36, 0.34]
+        },
+        {
+          "at": [2.1, 3.23, -1.98],
+          "to": [0.65, 0.17, -0.74],
+          "r": [0.34, 0.34]
+        },
+        {
+          "at": [-2.19, 3.21, -1.96],
+          "to": [-0.66, 0.19, -0.73],
+          "r": [0.34, 0.34]
+        }
+      ]
+    },
+    {
+      "id": "windsworn-trading-post",
+      "heightM": 11.8,
+      "from": {
+        "image": "villages-windsworn/windsworn-oval-trading.jpg",
+        "crop": [540, 75, 400, 610]
+      },
+      "prompt": "Draw the building of the reference picture by itself, keeping its design, proportions, materials and colours: the trading post: two teardrops of unequal height grown together, each with a knotted neck. To the right of the doorway is a wide serving hatch closed by boarded wooden shutters, with a thick slate-blue counter, under one thick awning of cloth in broad red-and-white stripes, joined firmly to the wall on both sides. It is a giant woven nest of pale straw basket weave wound with fat bands of rust-red wrapped hide, with a full, round, woven bottom like an egg, no flat base and no legs. Its one doorway is a complete, tall, upright oval hole, as round at the bottom as at the top, with a thick, rounded slate-blue rim running unbroken all the way round it, no flat sill, and big enough for a tall person: draw it about a fifth larger than in the reference, low on the belly. Inside is a dark, round, woven hollow. A rust-red hide curtain is tied back to its left side.",
+      "hangs": true,
+      "doors": [
+        {
+          "x": [-2.22, 0.09],
+          "y": [1.61, 4.81],
+          "z": [1.59, 2.98]
+        }
+      ],
+      "panes": [
+        {
+          "at": [0.65, 6.42, 1.42],
+          "to": [-0.22, 0.18, 0.96],
+          "r": [0.35, 0.35]
+        },
+        {
+          "at": [-2.86, 3.58, 1.09],
+          "to": [-0.81, 0.09, 0.59],
+          "r": [0.35, 0.34]
+        }
+      ]
+    },
+    {
+      "id": "windsworn-alchemist",
+      "heightM": 11.8,
+      "from": {
+        "image": "villages-windsworn/windsworn-oval-alchemist.jpg",
+        "crop": [505, 10, 385, 690]
+      },
+      "prompt": "Draw the building of the reference picture by itself, keeping its design, proportions, materials and colours: the alchemist's shop: a tall two-storey teardrop with a hooked, knotted neck, and one enormous, fat, riveted copper distilling still built firmly into the wall at the upper left, its thick copper pipe arching over into the neck. One round window upstairs and one on each side of the door. It is a giant woven nest of pale straw basket weave wound with fat bands of rust-red wrapped hide, with a full, round, woven bottom like an egg, no flat base and no legs. Its one doorway is a complete, tall, upright oval hole, as round at the bottom as at the top, with a thick, rounded slate-blue rim running unbroken all the way round it, no flat sill, and big enough for a tall person: draw it about a fifth larger than in the reference, low on the belly. Inside is a dark, round, woven hollow. A rust-red hide curtain is tied back to its left side.",
+      "hangs": true,
+      "doors": [
+        {
+          "x": [-1.04, 1.34],
+          "y": [1.39, 4.58],
+          "z": [2.31, 3.12]
+        }
+      ],
+      "panes": [
+        {
+          "at": [0.23, 6.3, 2.05],
+          "to": [-0.05, 0.3, 0.95],
+          "r": [0.39, 0.42]
+        },
+        {
+          "at": [2.34, 3.33, 2.35],
+          "to": [0.74, -0.01, 0.67],
+          "r": [0.37, 0.38]
+        },
+        {
+          "at": [-2.12, 3.16, 2.48],
+          "to": [-0.6, -0.0, 0.8],
+          "r": [0.34, 0.36]
+        }
+      ]
+    },
+    {
+      "id": "windsworn-great-roost",
+      "heightM": 14.2,
+      "from": {
+        "image": "villages-windsworn/windsworn-oval-roost.jpg",
+        "crop": [970, 10, 400, 690]
+      },
+      "prompt": "Draw the building of the reference picture by itself, keeping its design, proportions, materials and colours: the elder's great roost: three tall teardrops of different heights grown together, each with a knotted neck. From the top of the tallest rises a fan of three broad, thick wooden vanes painted in bands of rust red, cream and brown, spread like a wing. Four round windows; the door is in the left one. It is a giant woven nest of pale straw basket weave wound with fat bands of rust-red wrapped hide, with a full, round, woven bottom like an egg, no flat base and no legs. Its one doorway is a complete, tall, upright oval hole, as round at the bottom as at the top, with a thick, rounded slate-blue rim running unbroken all the way round it, no flat sill, and big enough for a tall person: draw it about a fifth larger than in the reference, low on the belly. Inside is a dark, round, woven hollow. A rust-red hide curtain is tied back to its left side.",
+      "hangs": true,
+      "doors": [
+        {
+          "x": [-2.49, 0.01],
+          "y": [1.24, 4.27],
+          "z": [2.29, 3.2]
+        }
+      ],
+      "panes": [
+        {
+          "at": [3.0, 3.55, 1.79],
+          "to": [0.33, -0.05, 0.94],
+          "r": [0.48, 0.42]
+        },
+        {
+          "at": [2.69, 6.25, 1.04],
+          "to": [0.29, 0.22, 0.93],
+          "r": [0.43, 0.43]
+        },
+        {
+          "at": [0.16, 6.02, 1.72],
+          "to": [-0.28, 0.22, 0.94],
+          "r": [0.38, 0.39]
+        },
+        {
+          "at": [-3.6, 2.98, 1.83],
+          "to": [-0.69, -0.05, 0.72],
+          "r": [0.4, 0.43]
+        },
+        {
+          "at": [1.31, 3.52, 2.69],
+          "to": [0.18, -0.08, 0.98],
+          "r": [0.34, 0.43]
+        },
+        {
+          "at": [-1.46, 3.02, -3.11],
+          "to": [0.02, -0.04, -1.0],
+          "r": [0.37, 0.4]
+        }
+      ]
+    },
+    {
+      "id": "windsworn-perch-tower",
+      "heightM": 11,
+      "from": {
+        "image": "villages-windsworn/windsworn-oval-perch.jpg",
+        "crop": [500, 10, 400, 700]
+      },
+      "prompt": "Draw the building of the reference picture by itself, keeping its design, proportions, materials and colours: the open perch tower: a tall teardrop with a hooked, knotted neck and four open, dark, round holes with thick slate-blue rims, two on its left side and two on its right. From each hole juts one short, thick, round wooden perch beam. All four beams are bare and empty, with nothing at all on them. One round amber window in the middle and one to the right of the door. It is a giant woven nest of pale straw basket weave wound with fat bands of rust-red wrapped hide, with a full, round, woven bottom like an egg, no flat base and no legs. Its one doorway is a complete, tall, upright oval hole, as round at the bottom as at the top, with a thick, rounded slate-blue rim running unbroken all the way round it, no flat sill, and big enough for a tall person: draw it about a fifth larger than in the reference, low on the belly. Inside is a dark, round, woven hollow. A rust-red hide curtain is tied back to its left side.",
+      "hangs": true,
+      "doors": [
+        {
+          "x": [-0.84, 1.59],
+          "y": [0.87, 4.08],
+          "z": [1.77, 2.71]
+        }
+      ],
+      "panes": [
+        {
+          "at": [-0.09, 5.73, 1.86],
+          "to": [-0.07, 0.32, 0.94],
+          "r": [0.46, 0.42]
+        },
+        {
+          "at": [2.32, 2.82, 1.85],
+          "to": [0.74, 0.06, 0.67],
+          "r": [0.46, 0.43]
+        },
+        {
+          "at": [0.87, 5.2, -2.04],
+          "to": [0.36, 0.3, -0.88],
+          "r": [0.36, 0.36]
+        }
+      ]
+    }
+  ]
+}

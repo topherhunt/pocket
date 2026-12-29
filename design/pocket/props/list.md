@@ -155,6 +155,25 @@ The new set, in dark logs, red trim, slate and snow (`tools/concept/town-props-m
 | Longboat (`snow-longboat`) | 4.5 | dock | |
 | + barrel, crate, sack pile, bucket, basket, net pile, rope coil, bench, signs | | | shared |
 
+## Leafkin (giant stumps)
+
+For the Leafkin's villages of giant stumps, sized for people 1 m tall (`tools/concept/town-props-mesh.json`). All are meshed, and all but the stump well are shipped. None is placed yet: no Leafkin village stands in the world.
+
+| Prop | Size | Notes |
+|---|---|---|
+| Mushroom lamp (`leafkin-mushroom-lamp`) | 1.6 | The bulb under the cap glows at night. |
+| Stump well (`leafkin-stump-well`) | 1.6 | Not shipped: it holds water, and wells go dark (00 "Open conflicts" C120). |
+| Root fence (`leafkin-root-fence`) | 1.8 | Its length runs along z. |
+| Toadstool seat (`leafkin-toadstool-seat`) | 0.6 | |
+| Mushroom drying rack (`leafkin-mushroom-rack`) | 1.6 | |
+| Mushroom basket (`leafkin-mushroom-basket`) | 0.7 | |
+| Treasure heap (`leafkin-treasure-heap`) | 1.2 | Stolen human things spilling from a sack. |
+| Bucket scarecrow (`leafkin-bucket-scarecrow`) | 1.5 | |
+| Teapot planter (`leafkin-teapot-planter`) | 0.8 | |
+| Singing stone (`leafkin-singing-stone`) | 1.5 | |
+| Bark marker (`leafkin-bark-marker`) | 1.4 | |
+| Creature bed (`leafkin-creature-bed`) | 1.8 | |
+
 ## Shop benches (deliverable 5)
 
 | Prop | Size | Where | Mesh | Notes |

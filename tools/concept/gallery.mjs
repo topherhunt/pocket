@@ -8,7 +8,7 @@ import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
-const MANIFESTS = ['old-ones-mesh', 'old-ones', 'villages-mesh', 'villages-desert', 'villages-canyon', 'villages-jungle', 'villages-swamp', 'leafkin-mesh', 'villages-leafkin', 'villages-bonewardens', 'villages-windsworn', 'villages-rememberers', 'leafkin-style-tests', 'villages-v2', 'villages-v1', 'creatures', 'mesh-sources', 'peoples', 'architecture', 'flora']
+const MANIFESTS = ['old-ones-mesh', 'old-ones', 'villages-mesh', 'villages-desert', 'villages-canyon', 'villages-jungle', 'villages-swamp', 'leafkin-mesh', 'villages-leafkin', 'windsworn-mesh', 'villages-bonewardens', 'villages-windsworn', 'villages-rememberers', 'leafkin-style-tests', 'villages-v2', 'villages-v1', 'creatures', 'mesh-sources', 'peoples', 'architecture', 'flora']
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
 
 // Pages written by hand or by another tool, listed in the contents beside the generated ones.

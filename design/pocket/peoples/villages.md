@@ -14,9 +14,9 @@ One small step at a time, each waiting for Topher: ideas in text, then concept a
 | Human, jungle | picked from its own concept art; the inn, the four shops and the nine houses are meshed and approved (2026-12-20) |
 | Human, desert | picked from its own concept art; the inn, the four shops and the nine houses are meshed and approved (2026-12-20) |
 | Human, canyon | picked from its own concept art; the inn, the four shops and the nine houses are meshed and approved (2026-12-20) |
-| Leafkin | all eleven buildings picked, each with its own picture to mesh from ("The Leafkin picks" below); all eleven are meshed, built and shipped, windows lit |
+| Leafkin | all eleven buildings picked, each with its own picture to mesh from ("The Leafkin picks" below); all eleven are meshed, built and shipped, windows lit; eleven of their twelve props are shipped (`props/list.md` "Leafkin") |
 | Bonewardens | three looks drawn from its own concept art, awaiting Topher's pick ("The Bonewardens" below) |
-| Windsworn | the look is picked, woven teardrop nests; the building lineups are drawn, awaiting Topher's picks ("The Windsworn" below) |
+| Windsworn | woven teardrop nests: the 13 buildings and the buttress are picked and meshed; no placer yet ("The Windsworn" below) |
 | Rememberers | five looks drawn from its own concept art, awaiting Topher's pick ("The Rememberers" below) |
 | Everything else | ideas in text |
 
@@ -128,7 +128,7 @@ The lineups are `canyon-hoodoos-houses-a` to `-d` and `canyon-hoodoos-inns`, `-t
 
 ## The Bonewardens
 
-Nothing here is ruled. Three looks are drawn, each as five houses and a whole village (`../art/villages-bonewardens/`); Topher picks one, or none, before the shops, the inn and the hall are drawn.
+Nothing here is ruled. Three looks are drawn, each as five houses and a whole village (`../art/villages-bonewardens/`); Topher picks one, or none, before the shops, the inn and the hall are drawn. The village may stand in a hollow inside the mountain, whichever look wins (`../35-hollow.md`, a trial). Topher is iffy on `sleepers`: these people worship giant creatures, so a house must never read as a gutted one.
 
 | Look | The odd idea | For | Against |
 |---|---|---|---|
@@ -156,33 +156,33 @@ Nothing here is ruled. Three looks are drawn, each as five houses and a whole vi
 
 ## The Windsworn
 
-Ruled (00 "Windsworn villages are woven nests on the cliff's edge"): woven teardrop nests with round bottoms, on the sides of cliffs, each door a full oval with no flat sill, flush with walkable ground, the inside round-bottomed too, the belly cradled by rugged wood buttresses. No planks and nothing hanging for now. No enchanter and no creature handler. The rest is proposal. Topher picks the buildings from the `windsworn-oval-*` lineups in `../art/villages-windsworn/`; the `windsworn-nest-*` lineups they were redrawn from, with flat sills, and the other looks there are kept as art only.
+Ruled (00 "Windsworn villages are woven nests on the cliff's edge"): woven teardrop nests with round bottoms, on the sides of cliffs, each door a full oval with no flat sill, flush with walkable ground, the inside round-bottomed too, the belly cradled by rugged wood buttresses. No planks and nothing hanging for now. No enchanter and no creature handler. The rest is proposal. The buildings were picked from the `windsworn-oval-*` lineups in `../art/villages-windsworn/`, whose other looks are kept as art only, and drawn one by one for the mesh in `tools/concept/windsworn-mesh.json`.
 
-**The look:** pale straw basket weave painted on a smooth, solid shell; fat bands of rust-red hide; thick slate-blue rims on doors and windows; a bent neck ending in a knot. Doors are 2.6 m, homes 4 to 8 m tall.
+**The look:** pale straw basket weave painted on a smooth, solid shell; fat bands of rust-red hide; thick slate-blue rims on doors and windows; a bent neck ending in a knot. A door's opening is about 2.5 m tall, since a Windsworn stands 2.1 to 2.3 m, which makes a home 9 to 13.5 m from its round bottom to its knot.
 
 - **Nothing is shut.** Freedom is their highest value, so doorways are hung with a tied-back hide curtain. No latched doors, fences, pens or cages. An open doorway needs the dark inside that the "no seeing through a building" rule asks for.
 - **Nothing is heavy.** Stone is the weight that keeps a wing on the ground, so they build in straw, hide and wood, and own only what can be carried up a crag. That sets them against their neighbours, the human canyon's stone drums under slabs.
 
 **Where the houses stand.** Each house sits just outside a cliff's edge, its back over the drop and its door toward the land, the lowest point of the oval level with the rock. So the placer needs a stretch of rim with level ground behind it and a sheer face below, and the rim of the door must sink into the rock enough that no gap shows. Inside, the floor is a shallow bowl you walk down into, gentle enough for the walker's step, and furniture needs a level spot or a shape that sits in the curve (proposal). From the canyon you see only backs, so each back needs a lit window or two. `windsworn-nest-village` has the cradles right but its doors have flat sills and face the drop, and half its houses stand on the flat top: ignore all three.
 
-**The rugged wood buttress:** a thick, rough-hewn beam, a prop of its own. Three or four per house jut diagonally up out of the rock and meet under the belly. One shape, turned and scaled, merged into the village's mesh, its foot buried in the rock.
+**The rugged wood buttress:** a thick, rough-hewn beam, a prop of its own. Three or four per house jut diagonally up out of the rock and meet under the belly. One shape (`windsworn-buttress` in `town-props-mesh.json`: 4 m, 150 triangles, 128 px), turned and scaled, merged into the village's mesh, its foot buried in the rock.
 
 **The buildings:**
 
-| Building | Lineup | What it is |
+| Building | Mesh | What it is |
 |---|---|---|
-| Homes (nine to pick) | `windsworn-oval-houses-a` to `-d` | 16 drawn, 10 different: `-a` all four; `-c` the patched one and the tall gourd; `-d` twin pods (its second door becomes a window when drawn for the mesh), pinched waist, two horns, windblown |
-| Guest roost (inn) | `-inns` | a cluster of drops with the lantern standing on the tip of its highest neck |
-| Barter ledge (trading post) | `-trading` | the red-and-white awning over a hatch. They trade with no other people, so it opens to you only with trust |
-| Alchemist | `-alchemist` | the copper still, its pipe running into the neck |
-| Great roost (landmark) | `-roost` | the elder's, on the highest point, with painted wooden vanes fanned like a wing. The seep map is on its inner wall |
-| Open perch tower | `-perch` | below |
+| Homes (eight) | `windsworn-flop-house`, `-hook-house`, `-twin-house`, `-bud-house`, `-patched-house`, `-gourd-house`, `-waist-house`, `-gale-house` | low and fat; tall and hooked; two drops grown together; a small room budding from the shoulder; mended with hide patches; a three-storey gourd; an hourglass; blown over by a gale |
+| Guest roost (inn) | `windsworn-inn` | one great nest with four little guest rooms budding from it, the lantern standing on the tip of its neck |
+| Barter ledge (trading post) | `windsworn-trading-post` | twin drops, the red-and-white awning over a shuttered hatch. They trade with no other people, so it opens to you only with trust |
+| Alchemist | `windsworn-alchemist` | the copper still, its pipe running into the neck |
+| Great roost (landmark) | `windsworn-great-roost` | the elder's, on the highest point: three drops with painted wooden vanes fanned like a wing. The seep map is on its inner wall |
+| Open perch tower | `windsworn-perch-tower` | below |
 
-**The open perch tower** stands where a human town has its creature handler: a tall nest full of open round holes, a thick perch beam under each. Wild birds come and go by their own will, with no door, cage or keeper. The falconer who keeps no birds lives at its foot. The birds are props or creatures of their own, never part of the mesh.
+**The open perch tower** stands where a human town has its creature handler: a tall nest with four open round holes, a thick bare perch beam jutting from each. Real wildlife flies in and out and lands on the beams (ruled), by its own will, with no door, cage or keeper; no bird is part of the mesh. The falconer who keeps no birds lives at its foot (proposal).
 
 **Never ask for the enchanter or the handler.** One makes Pockets and the other pens creatures: `../systems/talk-material.md` "What you never ask the Windsworn".
 
-**Props:** the buttress (`windsworn-nest-buttress`), perch posts, a wind vane, bound-feather streamers, a rack of long spears, rope coils, a clay water jar, a sentinel's lookout perch.
+**Props:** the buttress, perch posts, a wind vane, bound-feather streamers, a rack of long spears, rope coils, a clay water jar, a sentinel's lookout perch.
 
 ## The Rememberers
 
@@ -234,7 +234,7 @@ Ruled: their villages stand deep in caverns (00 "The Rememberers' villages are d
 
 ## Town props
 
-Every prop is remade in the new style (00 "Town props are all remade in the new style"). The roster, each prop's purpose and the intent behind it are in `tools/concept/town-props-mesh.json`; review the art with comments at `/design/pocket/art/town-props.html` on the dev server (`#canyon`, `#snow` and so on show one biome's own). Every set is meshed; the canyon's, snow's, desert's, jungle's and swamp's are shipped and in their villages' kits (`props/list.md`).
+Every prop is remade in the new style (00 "Town props are all remade in the new style"). The roster, each prop's purpose and the intent behind it are in `tools/concept/town-props-mesh.json`; review the art with comments at `/design/pocket/art/town-props.html` on the dev server (`#canyon`, `#snow` and so on show one biome's own). Every set is meshed; the canyon's, snow's, desert's, jungle's and swamp's are shipped and in their villages' kits, and the Leafkin's are shipped except the stump well, with no village to stand in yet (`props/list.md`).
 
 - **Shared or not:** a prop is shared when it is a shop's signature (signs, the handler's trough and hay, the alchemist's herb pots, the enchanter's crystals), a sign every road uses, or everyday clutter in painted wood that fits any village. It belongs to a biome when it is built in the village's own materials (well, stall, fence, gate, woodpile, lantern post) or tells that village's own story (the forest's bear statue, beehives, cider press).
 - **Shop signs:** one post and board for all five shops. The board's ground colour is the shop's: inn red, trading post cream framed in the awning's red-and-white stripes, alchemist green, enchanter midnight blue, handler ochre. The board hangs along the path, so both faces show.

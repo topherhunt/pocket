@@ -36,9 +36,9 @@ RIM_M = 0.15           # an occluder's band at its open side, which may show thr
 SKIN_M = 0.15          # past the seal's skin round an occluder's wall (2 to 3 cells), where its leak test starts
 
 
-def grounded_grid(dense, res, close):
+def grounded_grid(dense, res, close, hangs=False):
     # remesh.solid_grid for what stands on the ground: it stands in for a missing floor, so the hollow inside fills, and every slit
-    # that leads into it fills flush with the wall. A gap that is not a way in (a dragon's jaws) stays open.
+    # that leads into it fills flush with the wall. A gap that is not a way in (a dragon's jaws) stays open. hangs: it has a floor of its own.
     co = A.verts(dense)
     lo, hi = co.min(0), co.max(0)
     cell = float((hi - lo).max()) / res
@@ -50,7 +50,8 @@ def grounded_grid(dense, res, close):
     shell[ijk[:, 0], ijk[:, 1], ijk[:, 2]] = True
     tight = ~R.flood_outside(~shell)
     floored = shell.copy()
-    floored[pad:-pad, pad:-pad, pad:pad + 2] = True
+    if not hangs:
+        floored[pad:-pad, pad:-pad, pad:pad + 2] = True
     closed = ~R.repeat(R.dilate, R.flood_outside(~R.repeat(R.dilate, floored, close)), close)
     added = closed & ~tight
     added[:, :, :pad + 1] = False
@@ -85,10 +86,11 @@ def points_on(obj, faces, lift, fine):
     return np.concatenate([c[:, None], c[:, None] + (to - c[:, None]) * 0.8], 1), n
 
 
-def seen(rays, size, eye, n, fine, ground=None, faces=None):
+def seen(rays, size, eye, n, fine, ground=None, faces=None, hangs=False):
     # Per face, the share of directions a player's eye could be in. A level or rising ray must leave the building; a falling one
     # must reach eye height (the player under the eaves, looking up) at a spot open to the outside. fine: the best of points_on()'s
     # seven. ground: its height, where the mesh goes on below it (a skirt). faces: a mask of those to test; the rest are 0.
+    # hangs: it is seen from below too, so a falling ray need only leave it.
     obj, far = rays.obj, 10 * size
     floor = (A.verts(obj)[:, 2].min() if ground is None else ground) + eye
     level = np.stack([np.cos(np.arange(8) * math.pi / 4), np.sin(np.arange(8) * math.pi / 4), np.full(8, 0.05)], 1) / math.sqrt(1.0025)
@@ -110,13 +112,13 @@ def seen(rays, size, eye, n, fine, ground=None, faces=None):
         of[facing] += c[facing]
         q, at = P[facing].reshape(-1, 3), np.repeat(facing, k) * k + np.tile(np.arange(k), len(facing))
         reach = np.full(len(q), far, np.float32)
-        if d[2] < 0:
+        if d[2] < 0 and not hangs:
             drop = q[:, 2] - floor
             live = (drop > 0) | (d[2] > -0.2)
             q, at, drop = q[live], at[live], drop[live]
             reach = np.where(drop > 0, drop / -d[2], far)
         clear = rays.cast(q, np.broadcast_to(d, q.shape), reach)[0] < 0
-        if d[2] < 0:
+        if d[2] < 0 and not hangs:
             lands = np.flatnonzero(clear & (drop > 0))
             clear[lands] = outside(q[lands] + d * reach[lands, None])
         got.ravel()[at[clear]] += c[at[clear] // k]
@@ -180,11 +182,11 @@ def looked_at(rays, size, eye, ground, count=8000000, spots=800):
     return show
 
 
-def visible(obj, size, eye, n, fine, ground, least):
+def visible(obj, size, eye, n, fine, ground, least, hangs):
     # The faces any of the three tests finds, cheapest first.
     with Rays(obj) as rays:
         show = looked_at(rays, size, eye, ground)
-        show |= seen(rays, size, eye, n, fine, ground, ~show) > least
+        show |= seen(rays, size, eye, n, fine, ground, ~show, hangs) > least
         return show | glimpsed(rays, ~show, size, eye, fine, ground)
 
 
@@ -208,8 +210,8 @@ def all_round(obj, size, n):
     return out
 
 
-def sealed(dense, size, res=SEAL_RES, snap=1.5):
-    R.solid_grid = grounded_grid
+def sealed(dense, size, res=SEAL_RES, snap=1.5, hangs=False):
+    R.solid_grid = lambda *grid: grounded_grid(*grid, hangs)
     base, info = R.seal(dense, res, 0.002, res // 32)
     A.snap(base, BVHTree.FromObject(dense, bpy.context.evaluated_depsgraph_get()), snap * size / res)
     R.drop_small_parts(base, 0.0001)
@@ -264,14 +266,14 @@ def building_mesh(dense, tris, *args):
     raise RuntimeError(f'no seal collapses cleanly to {tris} triangles: {"; ".join(tried)}')
 
 
-def building_rung(dense, tris, res, snap, eye, size, ground, check=None, settle=None):
+def building_rung(dense, tris, res, snap, eye, size, ground, hangs, check=None, settle=None):
     # Rid of what nobody sees, before the collapse and after it, at --tris triangles that show. check, settle: run on the sealed mesh.
-    base, info = sealed(dense, size, res, snap)
+    base, info = sealed(dense, size, res, snap, hangs)
     if settle:
         settle(base)
     if check:
         check(base)
-    keep = visible(base, size, eye, 48, False, ground, HIDDEN)
+    keep = visible(base, size, eye, 48, False, ground, HIDDEN, hangs)
     area = A.face_areas(base)
     # The collapse draws a cut edge back by up to one of its own, far larger triangles, so the cut is made that far out of sight.
     edge = math.sqrt(float(area.mean()) * 4 / math.sqrt(3))
@@ -282,7 +284,7 @@ def building_rung(dense, tris, res, snap, eye, size, ground, check=None, settle=
     total = tris * 1.15
     for _ in range(6):
         low = collapsed(base, total)
-        shown = visible(low, size, eye, 96, True, ground, HIDDEN / 2)
+        shown = visible(low, size, eye, 96, True, ground, HIDDEN / 2, hangs)
         if abs(shown.sum() - tris) <= 0.02 * tris:
             break
         total *= tris / shown.sum()
@@ -478,8 +480,10 @@ def main():
     p.add_argument('--px', type=int, required=True)
     p.add_argument('--any-way-up', action='store_true', help='seen from below too: held, or lying rolled')
     p.add_argument('--building', action='store_true')
+    p.add_argument('--hangs', action='store_true', help='a building off the ground: it keeps its underside')
     p.add_argument('--doors', type=json.loads, default=[], help='a building: boxes in game metres (game_frame) round its doors and doorframes')
     p.add_argument('--patches', type=json.loads, default=[], help='a building: repairs to its source mesh (patches.py)')
+    p.add_argument('--panes', type=json.loads, default=[], help='a building: window holes to fill with a drawn pane (patches.py)')
     p.add_argument('--skirt', type=json.loads, help='a building: its snowbank carried down below the ground (patches.py)')
     p.add_argument('--occluders', type=json.loads, default=[], help="a building: boxes in game metres to close behind its see-through openings, each with the side it is open on ('+z')")
     p.add_argument('--pages', type=int, default=1, help='its map ships as pages x pages texture-array layers, as a plant or building does (warp_texels.nest)')
@@ -504,7 +508,7 @@ def main():
     to_dense, to_game = game_frame(dense, float(span[2]) / per_m)
     T.apply(dense, a.shaft, a.floors, to_dense)
     if a.building:
-        P.apply(dense, a.patches, a.skirt, to_dense, to_game)
+        P.apply(dense, a.patches, a.skirt, a.panes, to_dense, to_game)
     if a.occluders:
         add_occluders(dense, a.occluders, to_dense)
     plane = mirror_plane(dense, per_m, a.mirror) if a.mirror else None
@@ -513,14 +517,14 @@ def main():
     else:
         check = (lambda base: check_enclosed(base, a.occluders, to_dense)) if a.occluders else None
         settle = (lambda base: P.settled(base, dense, to_game)) if a.skirt else None
-        low, base, mesh = building_mesh(dense, a.tris, eye, size, ground, check, settle) if a.building else prop_mesh(T.smoothed(dense, a.smooth, to_dense, to_game) if a.smooth else dense, a.tris, size, plane, a.seal)
+        low, base, mesh = building_mesh(dense, a.tris, eye, size, ground, a.hangs, check, settle) if a.building else prop_mesh(T.smoothed(dense, a.smooth, to_dense, to_game) if a.smooth else dense, a.tris, size, plane, a.seal)
         for f in low.data.polygons:
             f.use_smooth = True
     mesh['tris'] = len(low.data.polygons)
 
     def shares(obj):
         with Rays(obj) as rays:
-            return all_round(obj, size, 96) if a.any_way_up else seen(rays, size, eye, 96, True, ground if a.building else None)
+            return all_round(obj, size, 96) if a.any_way_up else seen(rays, size, eye, 96, True, ground if a.building else None, hangs=a.hangs)
 
     vis = shares(low)
     E.log('mesh', seconds=round(time.time() - t0, 1), **mesh)

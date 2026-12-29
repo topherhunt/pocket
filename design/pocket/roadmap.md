@@ -66,7 +66,7 @@ Village windows glow at night, cloth ripples in the wind, and lantern posts ligh
 The human villages' 84 buildings are finished. The other five peoples have an idea each ([peoples/villages.md](peoples/villages.md) "The ideas"), one early painting each (`art/architecture/`) and, on the 42-room island, huts built in code that these replace. Each takes the human villages' steps: concept art, Topher's picks, meshes, props of its own, then a place on the ground.
 
 - [ ] **Leafkin** (forest): giant tree stumps with leaf and forest-litter roofs and stolen human things, for people 1 m tall, hidden in the open world
-- [ ] **Windsworn** (canyon): woven teardrop nests with round bottoms on the cliff's edge, doors flush with walkable ground, cradled by rugged wood buttresses. The look is picked; the buildings are next
+- [ ] **Windsworn** (canyon): woven teardrop nests with round bottoms on the cliff's edge, doors flush with walkable ground, cradled by rugged wood buttresses. The 13 buildings and the buttress are picked and meshed (batch 29 in `/models.html`). Next: a placer for a cliff's edge, and real wild birds that fly in and out of the open perch tower's four holes and land on its beams
 - [ ] **Mirefolk** (swamp, jungle): dugouts in the ground and in the shells of huge dead beasts, never on stilts
 - [ ] **Bonewardens** (snow): mounds with horns for chimneys and flowers on the roof
 - [ ] **Rememberers** (caves): melted black stone full of holes, no lit window; the cavern city, besides the listening posts above it

@@ -1,6 +1,7 @@
 {
   "style": "Rendered as one finished 3D model from a stylized fantasy video game, sculpted in solid volume with real shading: chunky, hand-built and a little crooked, with smooth rounded worn edges and few, oversized, thick parts. Cheerful saturated colour with some flair: warm honey and russet wood, accents painted in bright but weathered colours, dark iron fittings. Whimsical storybook proportions, every outline slightly lopsided. Every part is thick, solid and attached; nothing thin, and no loose ropes, chains or strings. A single object alone, whole and uncropped, centred with a clear margin on all sides, standing on the floor, seen from a three-quarter front angle slightly above eye level. Even, soft, shadowless light on a plain mid-grey background where floor and backdrop are one flat tone. The image contains the object alone and no lettering or writing of any kind.",
   "styles": {
+    "windsworn": "Rendered as one finished 3D game model in a stylized fantasy world, mildly cartoonish: large simple sculpted forms with smooth matte surfaces and soft rounded bevels, coloured in broad areas of clear, slightly weathered colour with gentle gradients. The wood is bare, plain, weathered warm brown timber with a few wide, shallow, flowing grooves. Every part is thick, solid and attached; nothing thin. A single object alone, whole and uncropped, centred with a clear margin on all sides, seen from a three-quarter front angle slightly above eye level. Even, soft, shadowless light on a plain mid-grey background where floor and backdrop are one flat tone. The image contains the object alone and no lettering or writing of any kind.",
     "leafkin": "Rendered as one finished 3D game model in a stylized fantasy world, mildly cartoonish: large simple sculpted forms with smooth matte surfaces and soft rounded bevels, coloured in broad areas of clear, slightly weathered colour with gentle gradients. The wood is smooth, carved warm brown timber with a few wide, shallow, flowing grooves. Moss is a few smooth, bright green pads. Leaves are few, giant, thick and plain, in orange and gold. Metal is clean, polished copper or brass. Whimsical storybook proportions, crooked and lopsided. Every part is thick, solid and attached; nothing thin, and no loose ropes, chains or strings. A single object alone, whole and uncropped, centred with a clear margin on all sides, seen from a three-quarter front angle slightly above eye level, on bare ground. Even, soft, shadowless light on a plain mid-grey background where floor and backdrop are one flat tone. The image contains the object alone and no lettering or writing of any kind.",
     "natural": "Rendered as one finished 3D model from a stylized fantasy video game, sculpted in solid volume with real shading: chunky, hand-built and a little crooked, with smooth rounded worn edges and few, oversized, thick parts. Cheerful saturated natural colour. A thing that grew in the wild, untouched: only its own skin, leaf, bark or flesh, bare and whole. Whimsical storybook proportions, every outline slightly lopsided. Every part is thick, solid and attached; nothing thin, and no loose ropes, chains or strings. A single object alone, whole and uncropped, centred with a clear margin on all sides, standing on the floor, seen from a three-quarter front angle slightly above eye level. Even, soft, shadowless light on a plain mid-grey background where floor and backdrop are one flat tone. The image contains the object alone and no lettering or writing of any kind.",
     "side": "Rendered as one finished 3D model from a stylized fantasy video game, sculpted in solid volume with real shading: chunky, hand-built and a little crooked, with smooth rounded worn edges and few, oversized, thick parts. Cheerful saturated natural colour. A thing that grew in the wild, untouched: only its own skin, leaf, bark or flesh, bare and whole. Every part is thick, solid and attached; nothing thin, and no loose ropes, chains or strings. A single object alone, whole and uncropped, centred with a clear margin on all sides, floating level, seen in flat side profile from exactly beside it, at its own height. Even, soft, shadowless light on a plain mid-grey background where floor and backdrop are one flat tone. The image contains the object alone and no lettering or writing of any kind.",
@@ -1774,6 +1775,10 @@
     },
     {
       "id": "leafkin-bucket-scarecrow",
+      "floors": [
+        { "at": [-0.06, 1.14, 0.06], "r": 0.055, "upright": true },
+        { "at": [0.14, 1.15, 0.06], "r": 0.055, "upright": true }
+      ],
       "tris": 500,
       "group": "Stolen",
       "scope": "leafkin",
@@ -1881,6 +1886,29 @@
         ]
       },
       "prompt": "The reference picture shows a home in a village of small forest people, and is there for its art style only. Draw a prop from the same village in exactly the same art style: the same smooth surfaces, the same simple bark with a few wide grooves, the same clear colours. The prop, alone, with no house, door or window anywhere: a big, round, cosy bed for a pet creature, 1.8 m across: one very fat, smooth, rounded brown root curled into a closed ring like a doughnut, lower at the front, filled with one plump, soft cushion of giant orange and golden leaves laid flat."
+    },
+    {
+      "id": "windsworn-buttress",
+      "tris": 150,
+      "texPx": 128,
+      "group": "Structure",
+      "scope": "windsworn",
+      "style": "windsworn",
+      "name": "Rugged wood buttress",
+      "longestM": 4,
+      "aspect": "1:1",
+      "about": "Several jut from the cliff to cradle each nest.",
+      "intent": "One shape, turned and scaled, its foot buried in the rock.",
+      "from": {
+        "image": "villages-windsworn/windsworn-nest-buttress.jpg",
+        "crop": [
+          355,
+          70,
+          335,
+          645
+        ]
+      },
+      "prompt": "Draw the prop of the reference picture by itself, standing upright: one thick, rough-hewn, squared timber beam 4 m long with one natural bend halfway up, a shallow hollow cut across its top end for a round thing to rest in, a few broad axe-cut faces and two or three wide cracks, all one piece of bare, unpainted, weathered brown wood from end to end."
     }
   ]
 }

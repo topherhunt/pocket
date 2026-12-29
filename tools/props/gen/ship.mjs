@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // Ships props into public/gen-props/ and village buildings (the entries of
-// tools/concept/villages-mesh.json and leafkin-mesh.json) into public/gen-buildings/, the only bridge
+// tools/concept/villages-mesh.json, leafkin-mesh.json and windsworn-mesh.json) into public/gen-buildings/, the only bridge
 // between the gitignored prop workspace and the world.
 //
 //   node tools/props/gen/ship.mjs <id ...>

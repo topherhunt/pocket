@@ -2,7 +2,7 @@
 #   shaft:  {at: [x, y, z], r, top}     a well: a black floor of radius r at `at`, and the wall inside r darkened from its own colour at
 #                                       height `top` to black at the floor
 #   floors: [{at: [x, y, z], r, like: {at: [x, y, z], across: 'x', r}}]   a level floor where the generator left none, wearing the
-#                                       picture within like.r of like.at, read across x or z and up y
+#                                       picture within like.r of like.at, read across x or z and up y, or black without `like`
 #                                       with `upright`, a wall facing +z instead, the back of a niche: a thin hollow shell behind it then
 #                                       fills solid, where its two sides would collapse through each other
 #   smooth: [{at: [x, z], r, lip, low, blur, high?}]   what lies within r above height `low` (and below `high`), a heap of small round things, becomes one soft mound
@@ -77,6 +77,9 @@ def apply(dense, shaft, floors, to_dense):
             at = np.array(f['at'], float)
             corners = at + (corners - at)[..., [0, 2, 1]] * [1, -1, 1]
             off[:, 1] *= -1
+        if 'like' not in f:
+            add_disc(dense, corners, to_dense, black())
+            continue
         side, like = {'x': [1, 0, 0], 'z': [0, 0, 1]}[f['like']['across']], np.array(f['like']['at'], float)
         off *= f['like']['r'] / f['r']
         uv, mat = picture_at(dense, to_dense(like + off[:, :1] * side + off[:, 1:] * np.array([0, 1, 0])))

@@ -17,6 +17,6 @@ export const SPECS = new Map([
   ...readManifest('nests-mesh').map((n) => ({ ...n, id: `nest-${n.id}` })),
 ].map((p) => [p.id, withLights(p)]))
 
-/** Every village building's entry by id: the humans' and the Leafkin's. */
-export const BUILDINGS = new Map(['villages-mesh', 'leafkin-mesh'].flatMap(readManifest).map((b) => [b.id, withLights(b)]))
+/** Every village building's entry by id: the humans', the Leafkin's and the Windsworn's. */
+export const BUILDINGS = new Map(['villages-mesh', 'leafkin-mesh', 'windsworn-mesh'].flatMap(readManifest).map((b) => [b.id, withLights(b)]))
 for (const id of Object.keys(LIGHTS)) if (!SPECS.has(id) && !BUILDINGS.has(id)) throw new Error(`night-lights.json: ${id} is in no roster or manifest`)

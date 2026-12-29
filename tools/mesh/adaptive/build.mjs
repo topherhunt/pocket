@@ -58,7 +58,8 @@ const prop = id => {
   if (BUILDINGS.has(id)) {
     const b = BUILDINGS.get(id)
     if (!b.doors?.length) throw new Error(`${id}: give its concept manifest entry doors, boxes in metres round each door and doorframe (still.py game_frame)`)
-    const regions = ['doors', 'occluders', 'patches', 'skirt'].flatMap(k => b[k] ? [`--${k}`, JSON.stringify(b[k])] : [])
+    const regions = ['doors', 'occluders', 'patches', 'panes', 'skirt'].flatMap(k => b[k] ? [`--${k}`, JSON.stringify(b[k])] : [])
+    if (b.hangs) regions.push('--hangs')
     return { ...at, kind: 'building', metres: ['--height', b.heightM], regions, tris: BUILDING_TRIS, shipTex: BUILDING_TEX_PX, pages: 2, out: `tmp/buildings/${id}` }
   }
   const spec = SPECS.get(id)

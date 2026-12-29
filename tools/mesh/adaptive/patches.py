@@ -3,6 +3,8 @@
 #            [{from: box, to: box, turn?: 180, facing?: '+x', eaves?: true}]  copies that part of the house, or only its faces that look that way,
 #                                              texture and all, over a hole or onto a bare wall; `eaves` pulls
 #                                              what would rise past the roof down to just inside it
+#   panes: [{at: [x, y, z], to: [x, y, z], r: [across, up]}]   a window whose thin glass and bars the collapse would shred: what fills its hole goes,
+#                                              and a solid plug wearing a drawn pane takes its place; `at` is the middle of the rim's ridge, `to` faces out
 #   skirt: {depth, like: [x, y, z]}           carries the footprint's edge down and out below the ground, in the colour at `like`
 # Every box reads the mesh as generated, so patches do not depend on their order.
 import bmesh
@@ -20,6 +22,9 @@ SKIRT = [(0, 0), (0.35, 0.25), (1.1, 1)]   # the skirt's rings: metres out from 
 EAVES = 0.12                               # metres below the roof's outer surface that an `eaves` copy stops
 LAP = 0.04                                 # metres the skirt starts above the ground, inside the bank's thin edge
 BAY = 1.8                                  # a dip in the edge up to twice this wide, such as at a door, is bridged, so the rings never cross
+
+PANE = {'sunk': 0.1, 'deep': 0.35, 'lap': 1.2, 'px': 96}   # a pane's face behind the rim's ridge and its thickness, metres; its size against the hole's; its picture
+GLASS, BAR = ((0.80, 0.45, 0.13), (0.96, 0.70, 0.26)), (0.27, 0.27, 0.28)   # the glass at its top and foot, and its cross, sRGB
 
 
 def in_box(g, b):
@@ -176,12 +181,70 @@ def settled(base, dense, to_game):
     base.data.update()
 
 
-def apply(dense, patches, skirt, to_dense, to_game):
+def pane_material():
+    # The hole's edge falls at 1 / lap of the way to the picture's, so the cross meets the rim.
+    n = PANE['px']
+    v, u = np.meshgrid((np.arange(n) + 0.5) / n * 2 - 1, (np.arange(n) + 0.5) / n * 2 - 1, indexing='ij')
+    rgb = np.array(GLASS[1]) + (np.array(GLASS[0]) - GLASS[1]) * np.clip(v[..., None] / 2 + 0.5, 0, 1)
+    rgb[(np.abs(u) < 0.09) | (np.abs(v) < 0.09)] = BAR
+    image = bpy.data.images.new('pane', n, n)
+    image.pixels.foreach_set(np.dstack([rgb, np.ones((n, n))]).astype(np.float32).ravel())
+    image.pack()
+    mat = bpy.data.materials.new('pane')
+    mat.use_nodes = True
+    node = mat.node_tree.nodes.new('ShaderNodeTexImage')
+    node.image = image
+    mat.node_tree.links.new(node.outputs['Color'], R.principled(mat).inputs['Base Color'])
+    return mat
+
+
+def pane_frame(p):
+    to = np.array(p['to'], float) / np.linalg.norm(p['to'])
+    across = np.cross([0, 1, 0], to)
+    across /= np.linalg.norm(across)
+    return np.array(p['at'], float), across, np.cross(to, across), to
+
+
+def glazed(dense, p, mat, to_dense):
+    # A closed elliptical plug, both faces and its wall wearing the pane.
+    at, across, up, to = pane_frame(p)
+    n, rings = 32, (0.5, 1)
+    turn = np.arange(n) / n * 2 * np.pi
+    flat = np.concatenate([[[0, 0]], *[np.stack([np.cos(turn), np.sin(turn)], 1) * k for k in rings]])
+    m = len(flat)
+    out = at + (flat[:, :1] * p['r'][0] * across + flat[:, 1:] * p['r'][1] * up) * PANE['lap']
+    verts = np.concatenate([out - to * PANE['sunk'], out - to * (PANE['sunk'] + PANE['deep'])])
+    ring = lambda k, i: 1 + k * n + i % n
+    front = [(0, ring(0, i), ring(0, i + 1)) for i in range(n)] + [(ring(0, i), ring(1, i), ring(1, i + 1), ring(0, i + 1)) for i in range(n)]
+    wall = [(ring(1, i), m + ring(1, i), m + ring(1, i + 1), ring(1, i + 1)) for i in range(n)]
+    faces = front + [tuple(m + v for v in reversed(f)) for f in front] + wall
+    me = bpy.data.meshes.new('pane')
+    me.from_pydata(to_dense(verts).tolist(), [], faces)
+    uv = np.tile(flat / 2 + 0.5, (2, 1))
+    loops = np.concatenate([np.array(f) for f in faces])
+    me.uv_layers.new(name=dense.data.uv_layers.active.name).data.foreach_set('uv', uv[loops].astype(np.float32).ravel())
+    me.materials.append(mat)
+    obj = bpy.data.objects.new('pane', me)
+    bpy.context.collection.objects.link(obj)
+    R.triangulate(obj)
+    return obj
+
+
+def in_hole(g, p):
+    at, across, up, to = pane_frame(p)
+    d = g - at
+    return (np.hypot(d @ across / p['r'][0], d @ up / p['r'][1]) < 1) & (np.abs(d @ to + 0.3) < 0.4)
+
+
+def apply(dense, patches, skirt, panes, to_dense, to_game):
     centres = to_game(A.face_centres(dense))
     parts = [copied(dense, centres, p, to_dense, to_game) for p in patches if 'from' in p]
     if skirt:
         parts.append(skirted(dense, skirt, to_dense, to_game))
-    gone = np.any([in_box(centres, p['cut']) for p in patches if 'cut' in p] or [np.zeros(len(centres), bool)], 0)
+    if panes:
+        mat = pane_material()
+        parts += [glazed(dense, p, mat, to_dense) for p in panes]
+    gone = np.any([in_box(centres, p['cut']) for p in patches if 'cut' in p] + [in_hole(centres, p) for p in panes] or [np.zeros(len(centres), bool)], 0)
     if gone.any():
         keep_faces(dense, ~gone)
     if parts:
