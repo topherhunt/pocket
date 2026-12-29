@@ -9,7 +9,9 @@
   "oh_eat": "quadruped/eat",
   "oh_idle": "quadruped/idle",
   "oh_walk": "quadruped/walk",
-  "oh_alert": "quadruped/lookout"
+  "oh_alert": "quadruped/lookout",
+  "oh_swim": "quadruped/swim",
+  "oh_swimidle": "quadruped/swim-idle"
  },
  "tweaks": {
   "oh_flinch": {

@@ -7,7 +7,9 @@
   "oh_knockdown": "quadruped/low-knockdown-roll",
   "oh_sleep": "quadruped/sleep",
   "oh_attack": "quadruped/low-attack-tail-club",
-  "oh_alert": "quadruped/lookout"
+  "oh_alert": "quadruped/lookout",
+  "oh_swim": "quadruped/swim",
+  "oh_swimidle": "quadruped/swim-idle"
  },
  "tweaks": {
   "oh_idle": {
@@ -733,5 +735,12 @@
    },
    "floor": false
   }
+ },
+ "ships": {
+  "attack": [
+   "attack",
+   "oh_attack",
+   "oh_attack2"
+  ]
  }
 }

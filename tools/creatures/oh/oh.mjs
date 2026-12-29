@@ -34,7 +34,7 @@ import { tunedSpec as currentSpec } from '../anim/build.mjs'
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const WORK = path.join(HERE, '../work')
 export const REQUIRED = ['oh_idle', 'oh_walk', 'oh_attack', 'oh_flinch', 'oh_knockdown']
-const LOOPS = /^oh_(idle|walk|run|fly|sleep|eat|alert)\d*$/
+const LOOPS = /^oh_(idle|walk|run|fly|swim|swimidle|sleep|eat|alert)\d*$/
 
 const rigOf = (id) => path.join(WORK, id, 'rig-fixed.glb')
 const recipeFile = (id) => path.join(HERE, 'creatures', `${id}.json`)

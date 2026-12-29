@@ -371,7 +371,13 @@
       "wings": {
        "spread": 0,
        "sweep": 0,
-       "open": 0
+       "open": 0,
+       "left": {
+        "spread": 0,
+        "sweep": 0,
+        "tuck": 0,
+        "open": 0
+       }
       },
       "legs": {
        "hindLeft": {
@@ -508,7 +514,13 @@
       "wings": {
        "spread": 0,
        "sweep": -0.2,
-       "open": 1
+       "open": 1,
+       "left": {
+        "spread": 0,
+        "sweep": 0,
+        "tuck": 0,
+        "open": 0
+       }
       }
      }
     },
@@ -539,6 +551,12 @@
         "spread": 0.075,
         "sweep": -0.637,
         "tuck": -1.912
+       },
+       "left": {
+        "spread": -0.909,
+        "sweep": 0.787,
+        "tuck": 0.113,
+        "open": -0.45
        }
       },
       "legs": {
@@ -593,6 +611,12 @@
         "spread": 0.075,
         "sweep": -0.637,
         "tuck": -1.912
+       },
+       "left": {
+        "spread": -2.02,
+        "sweep": 1.75,
+        "tuck": 0.25,
+        "open": -1
        }
       },
       "tail": {
@@ -628,6 +652,12 @@
         "spread": 0.075,
         "sweep": -0.637,
         "tuck": -1.912
+       },
+       "left": {
+        "spread": -2.02,
+        "sweep": 1.75,
+        "tuck": 0.25,
+        "open": -1
        }
       },
       "legs": {
@@ -685,6 +715,12 @@
         "spread": 0.075,
         "sweep": -0.637,
         "tuck": -1.912
+       },
+       "left": {
+        "spread": -2.02,
+        "sweep": 1.75,
+        "tuck": 0.25,
+        "open": -1
        }
       }
      }
@@ -719,6 +755,12 @@
         "spread": 0.075,
         "sweep": -0.637,
         "tuck": -1.912
+       },
+       "left": {
+        "spread": -2.02,
+        "sweep": 1.75,
+        "tuck": 0.25,
+        "open": -1
        }
       },
       "tail": {
@@ -751,6 +793,12 @@
         "spread": 1.5,
         "sweep": 0.1,
         "tuck": 0
+       },
+       "left": {
+        "spread": 0,
+        "sweep": 0,
+        "tuck": 0,
+        "open": 0
        }
       },
       "legs": {

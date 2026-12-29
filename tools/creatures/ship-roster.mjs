@@ -71,6 +71,8 @@ const CANON = {
   sleep: { slot: 'sleep', from: ['sleep-idle', 'sleep-in'], loop: true, or: 'idle' },
   graze: { slot: 'eat', from: ['eat-loop', 'eat', 'peck', 'dig', 'idle', 'hover', 'pulse', 'drift'], loop: true },
   fly: { slot: 'fly', from: ['fly', 'glide'], loop: true, optional: true },
+  swim: { slot: 'swim', loop: true, optional: true },
+  'swim-idle': { slot: 'swimidle', loop: true, optional: true },
 }
 /** Library clips Topher has approved on one creature, so every creature with the clip plays it. */
 const APPROVED = new Set(JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/creatures/oh/approved.json'), 'utf8')))

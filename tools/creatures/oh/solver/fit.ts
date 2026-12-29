@@ -422,13 +422,15 @@ function reachDown(file: string, map: RigMap, spec: ClipSpec, skin: Skin, nudge:
 }
 
 /** How far a sleeper's thighs may sink out of sight, in heights, before they hold its trunk up. */
-const SINKS = 0.08;
+const SINKS = 0.15;
 /** How far the ground presses into a lying body, in heights, and how far it may be pitched or its head bowed, radians. */
 const PRESS = 0.015;
 const SLOPE = 0.3;
 /** How far off the ground a jaw may lie, in heights, before the spine slumps to bring it down. */
 const REACH = 0.05;
 const BOW = 1.3;
+/** How far a sleeper's muzzle may point up or down, radians, before it looks stuck in the ground. */
+const NOSES = 0.15;
 /** How far under the ground a sleeper's wing may reach, in heights, before it is drawn up. */
 const DRAGS = 0.04;
 
@@ -515,7 +517,7 @@ function lieDown(
       const span = Math.max(0.1 * map.height, run(ends[1]!) - run(ends[0]!));
       // About the lateral axis, a positive turn takes the front down.
       const turn = 0.7 * Math.atan2(front - rear, span);
-      dip = Math.max(-0.08, Math.min(SLOPE, dip + turn));
+      dip = Math.max(-0.08 - 0.35 * chin.slump, Math.min(SLOPE, dip + turn));
       const down = look();
       const sunk = thighs.length ? rests(down, thighs) + SINKS * map.height : Number.POSITIVE_INFINITY;
       lift -= Math.min(rests(down, trunk) + PRESS * map.height, sunk);
@@ -523,15 +525,24 @@ function lieDown(
       for (const f of feet) if (f.verts.length) leg[f.id]! -= lowest(now, f.verts);
     }
   };
+  const front = [...head].sort((a, b) => along(bind, b, forward) - along(bind, a, forward));
+  const [muzzle, nape] = [front.slice(0, head.length >> 2), front.slice(-(head.length >> 2))];
+  /** How far the muzzle points below where it stands, radians. */
+  const slopes = (at: Float32Array) => {
+    const mean = (vs: number[], k: number) => vs.reduce((sum, v) => sum + at[v * 3 + k]!, 0) / vs.length;
+    const [x, y, z] = [0, 1, 2].map((k) => mean(muzzle, k) - mean(nape, k)) as Vec3;
+    return Math.atan2(-y, Math.hypot(x, z));
+  };
+  const dips = (at: Float32Array) => slopes(at) - Math.min(SLOPE, slopes(bind));
   const layHead = () => {
     const face = jaw.length ? jaw : head;
     const floor = -PRESS * map.height;
     const weight = face.reduce((sum, v) => sum + area[v]!, 0);
-    // The bow and cheek that lay the jaw lowest without burying it, or much of its horns.
+    // The bow and cheek that lay the jaw lowest, the muzzle level, without burying the head.
     let best = Number.POSITIVE_INFINITY;
     let laidBest = chin;
     const tries = [1, 0.5, 0, -0.5, -1].flatMap((turned) =>
-      [0, 0.5, 1].flatMap((level) =>
+      [0, 0.4, 0.8, 1.2].flatMap((level) =>
         Array.from({ length: 18 }, (_, i) => ({ bow: BOW * (i / 8 - 1), level, turned })),
       ),
     );
@@ -539,12 +550,17 @@ function lieDown(
       chin = { ...chin, bow, level, turned };
       const at = look();
       const high = face.reduce((sum, v) => sum + area[v]! * at[v * 3 + 1]!, 0) / weight;
-      const buried = 4 * Math.max(0, floor - rests(at, face)) + 2 * Math.max(0, floor - rests(at, throat));
-      const miss = (high + buried) / map.height + 0.05 * (1 - turned) + 0.02 * (Math.abs(bow) + level);
+      const buried =
+        4 * Math.max(0, floor - rests(at, face)) +
+        4 * Math.max(0, floor - rests(at, throat)) +
+        0.5 * Math.max(0, -lowest(at, head));
+      const nosed = Math.max(0, Math.abs(dips(at)) - NOSES);
+      const miss = (high + buried) / map.height + 0.2 * nosed + 0.05 * (1 - turned) + 0.02 * (Math.abs(bow) + level);
       if (miss < best) [best, laidBest] = [miss, chin];
     }
     chin = laidBest;
-    return rests(look(), face) / map.height;
+    // Slumping to reach the ground must not leave the rump in the air either.
+    return best + Math.max(0, rests(look(), ends[0]!)) / map.height;
   };
   /** Wings that hang lower than a lying body reaches are drawn up out of the ground, close against it. */
   const hitchUp = () => {
@@ -579,17 +595,15 @@ function lieDown(
   settle();
   if (lies === "chin" && head.length) {
     // A short neck reaches the ground only from a spine slumped over; a body it does not help keeps its own.
-    const straight = layHead();
-    if (straight > REACH) {
-      const [was, height] = [{ lift, dip, chin, leg: { ...leg } }, straight];
-      let least = height;
+    let least = layHead();
+    if (rests(look(), jaw.length ? jaw : head) > REACH * map.height) {
+      const was = { lift, dip, chin, leg: { ...leg } };
       let kept = was;
-      for (const slump of [0.3, 0.6, 0.9]) {
+      for (const slump of [0.3, 0.6, 0.9, 1.2]) {
         chin = { ...chin, slump, bow: 0, level: 0, turned: 1 };
         settle();
         const at = layHead();
         if (at < least - 0.03) [least, kept] = [at, { lift, dip, chin, leg: { ...leg } }];
-        if (at < REACH) break;
       }
       ({ lift, dip, chin } = kept);
       Object.assign(leg, kept.leg);

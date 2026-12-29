@@ -5,7 +5,7 @@
   "oh_attack": "quadruped/heavy-attack-stomp",
   "oh_flinch": "quadruped/heavy-flinch",
   "oh_attack2": "quadruped/heavy-attack-ram",
-  "oh_sleep": "quadruped/sleep",
+  "oh_sleep": "quadruped/hoof-sleep",
   "oh_run": "quadruped/heavy-bound",
   "oh_alert": "quadruped/heavy-alert"
  },

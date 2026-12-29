@@ -738,5 +738,17 @@
    },
    "floor": false
   }
+ },
+ "ships": {
+  "run": [
+   "run"
+  ],
+  "hit": [
+   "flinch",
+   "oh_flinch"
+  ],
+  "sleep": [
+   "sleep-idle"
+  ]
  }
 }

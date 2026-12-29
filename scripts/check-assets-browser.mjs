@@ -243,6 +243,14 @@ try {
   const tip = await js(`document.querySelector('.qa-tip')?.textContent`)
   const named = others.map((o) => assets.find((a) => a.id === o).name)
   check(b[1].right - b[0].right < 12 && b[0].top - b[1].top < 12 && tip?.startsWith(common) && named.every((o) => tip.includes(o)), `${walker.id}'s shared walk has a badge top right that names the clip and its ${others.length} other creatures`, tip)
+  const onTop = await js(`(() => {
+    const t = document.querySelector('.qa-tip'), r = t.getBoundingClientRect()
+    t.style.pointerEvents = 'auto'
+    const seen = t.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+    t.style.pointerEvents = ''
+    return seen
+  })()`)
+  check(onTop && await js(`!${badge}.title`), 'and it is drawn over the detail view, not behind it, with no browser tooltip')
   await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 5 })
   await sleep(100)
   check(await js(`document.querySelector('.qa-tip') === null`), 'and the list goes when the mouse leaves')

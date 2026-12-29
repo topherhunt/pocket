@@ -266,7 +266,13 @@
       "wings": {
        "spread": 0,
        "sweep": 0,
-       "open": 0
+       "open": 0,
+       "left": {
+        "spread": 0,
+        "sweep": 0,
+        "tuck": 0,
+        "open": 0
+       }
       },
       "legs": {
        "hindLeft": {
@@ -403,7 +409,13 @@
       "wings": {
        "spread": 0,
        "sweep": -0.2,
-       "open": 1
+       "open": 1,
+       "left": {
+        "spread": 0,
+        "sweep": 0,
+        "tuck": 0,
+        "open": 0
+       }
       }
      }
     },
@@ -434,6 +446,12 @@
         "spread": 1.35,
         "sweep": 0.15,
         "tuck": 1.35
+       },
+       "left": {
+        "spread": -0.257,
+        "sweep": 0.675,
+        "tuck": -1.35,
+        "open": -0.45
        }
       },
       "legs": {
@@ -488,6 +506,12 @@
         "spread": 1.35,
         "sweep": 0.15,
         "tuck": 1.35
+       },
+       "left": {
+        "spread": -0.57,
+        "sweep": 1.5,
+        "tuck": -3,
+        "open": -1
        }
       },
       "tail": {
@@ -523,6 +547,12 @@
         "spread": 1.35,
         "sweep": 0.15,
         "tuck": 1.35
+       },
+       "left": {
+        "spread": -0.57,
+        "sweep": 1.5,
+        "tuck": -3,
+        "open": -1
        }
       },
       "legs": {
@@ -580,6 +610,12 @@
         "spread": 1.35,
         "sweep": 0.15,
         "tuck": 1.35
+       },
+       "left": {
+        "spread": -0.57,
+        "sweep": 1.5,
+        "tuck": -3,
+        "open": -1
        }
       }
      }
@@ -614,6 +650,12 @@
         "spread": 1.35,
         "sweep": 0.15,
         "tuck": 1.35
+       },
+       "left": {
+        "spread": -0.57,
+        "sweep": 1.5,
+        "tuck": -3,
+        "open": -1
        }
       },
       "tail": {
@@ -646,6 +688,12 @@
         "spread": 1.5,
         "sweep": 0.1,
         "tuck": 0
+       },
+       "left": {
+        "spread": 0,
+        "sweep": 0,
+        "tuck": 0,
+        "open": 0
        }
       },
       "legs": {
@@ -963,9 +1011,15 @@
        "pitch": -0.35
       },
       "legs": {
-       "all": {
-        "under": 1,
-        "lift": 0.09
+       "hindLeft": {
+        "fore": 0.3,
+        "lat": -0.3,
+        "lift": 0
+       },
+       "hindRight": {
+        "fore": 0.3,
+        "lat": 0.3,
+        "lift": 0
        }
       }
      }
@@ -988,9 +1042,15 @@
        "pitch": -0.35
       },
       "legs": {
-       "all": {
-        "under": 1,
-        "lift": 0.09
+       "hindLeft": {
+        "fore": 0.3,
+        "lat": -0.3,
+        "lift": 0
+       },
+       "hindRight": {
+        "fore": 0.3,
+        "lat": 0.3,
+        "lift": 0
        }
       }
      }
@@ -1013,9 +1073,15 @@
        "pitch": -0.35
       },
       "legs": {
-       "all": {
-        "under": 1,
-        "lift": 0.09
+       "hindLeft": {
+        "fore": 0.3,
+        "lat": -0.3,
+        "lift": 0
+       },
+       "hindRight": {
+        "fore": 0.3,
+        "lat": 0.3,
+        "lift": 0
        }
       }
      }

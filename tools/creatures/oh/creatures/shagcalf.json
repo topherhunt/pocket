@@ -4,9 +4,8 @@
   "oh_walk": "quadruped/walk",
   "oh_flinch": "quadruped/flinch",
   "oh_attack": "quadruped/hoof-attack-hop-butt",
-  "oh_knockdown": "quadruped/hoof-knockdown-kneel",
-  "oh_sleep": "quadruped/sleep",
-  "oh_alert": "quadruped/lookout"
+  "oh_knockdown": "quadruped/odd-knockdown-side",
+  "oh_sleep": "quadruped/hoof-sleep"
  },
  "tweaks": {
   "oh_walk": {
@@ -19,14 +18,6 @@
    "headBob": 0.09,
    "tailSway": 0.4,
    "headYaw": 0.18
-  },
-  "oh_knockdown": {
-   "scale": {
-    "root": 0.65
-   },
-   "fit": {
-    "returns": true
-   }
   }
  }
 }

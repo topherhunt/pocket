@@ -5,9 +5,8 @@
   "oh_flinch": "quadruped/flinch",
   "oh_attack": "quadruped/hoof-attack-gore",
   "oh_attack2": "quadruped/hoof-attack-hop-butt",
-  "oh_knockdown": "quadruped/hoof-knockdown-splay",
-  "oh_sleep": "quadruped/sleep",
-  "oh_alert": "quadruped/lookout"
+  "oh_knockdown": "quadruped/odd-knockdown-side",
+  "oh_sleep": "quadruped/sleep"
  },
  "tweaks": {
   "oh_walk": {

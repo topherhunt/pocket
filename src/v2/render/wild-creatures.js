@@ -15,6 +15,8 @@ export const DRAW = {
 export const FAR_GUESTS = 64 // people the shared marionettes have room for beside `max` creatures
 const AIR_FLY_M = 0.4
 const FLOWN = new Set(['idle', 'walk', 'run', 'alert', 'graze'])
+/** What a creature that lives in water plays there for each loop the world gives it, if its form can swim. */
+const AFLOAT = { walk: 'swim', run: 'swim', idle: 'swim-idle', alert: 'swim-idle', graze: 'swim-idle' }
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v)
 
@@ -397,7 +399,7 @@ export class WildCreatures {
     const scale = c.scale === undefined ? 1 : c.scale
     if (c.oneShot && now - c.oneShotAt >= body.clips[c.oneShot].dur) c.oneShot = null
     // Aloft above a hop's height, a form with a fly clip flies whatever moving or standing loop the world gave it; asleep or knocked down it keeps that clip.
-    const name = c.oneShot ? c.oneShot : c.air > AIR_FLY_M && body.clips.fly && FLOWN.has(c.anim) ? 'fly' : c.anim
+    const name = c.oneShot ? c.oneShot : c.air > AIR_FLY_M && body.clips.fly && FLOWN.has(c.anim) ? 'fly' : c.swims && body.clips.swim && c.anim in AFLOAT ? AFLOAT[c.anim] : c.anim
     const since = c.oneShot ? c.oneShotAt : c.animAt
     if (e.anim !== name || e.animAt !== since) {
       if (e.anim !== null) { e.prev = e.anim; e.prevAt = e.animAt; e.xfAt = now }

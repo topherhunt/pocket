@@ -675,6 +675,18 @@ for (const reaction of ['defend', 'display']) {
   wcFar.update({ x: goneM(size) * 0.8, z: 0 }, T((clock += 0.05)), 0.05)
   check(wcFar.far.b.getW(0) > 0.5 && wcFar.far.b.getX(0) === wcFar.bodies.bowerstag.clips.idle.start && wcFar.far.a.getX(0) === wcFar.bodies.bowerstag.clips.walk.start, 'a marionette cross-fades between clips as a mesh does')
 
+  // Afloat: a water creature swims wherever it would walk or stand.
+  const lacks = Object.values(HABITATS).filter((H) => H.lair === 'pool' || H.ground.every((g) => WATER.includes(g))).flatMap((H) => Object.keys(H.forms)).map((f) => wcFar.bodies[f.toLowerCase()]).filter((b) => b.plan === 'quadruped' && !(b.clips.swim && b.clips['swim-idle'])).map((b) => b.id)
+  check(lacks.length === 0, 'every four-legged form that lives in water has a swim and a swim-idle', lacks.join(', '))
+  const wet = { ...still, id: 8, key: 'paddlebill', form: 'Paddlebill', swims: true }, plays = (swims, anim, oneShot = null) => {
+    Object.assign(wet, { swims, anim, oneShot, animAt: clock, oneShotAt: clock })
+    wcWet.update({ x: 1, z: 0 }, T((clock += 0.01)), 0.01)
+    return Object.entries(wcWet.bodies.paddlebill.clips).find(([, c]) => c.start === wcWet.pools.get('paddlebill').a.getX(0))[0]
+  }
+  const wcWet = new WildCreatures(new THREE.Scene(), { creatures: [wet], byId: new Map([[8, wet]]), height: () => 0, update() {} }, { roster: rosterJson, geo: buf('geo.bin'), anim: buf('anim.bin'), atlas: new THREE.DataTexture(new Uint8Array(4), 1, 1) }, { max: 40, marionettes: shippedMarionettes() })
+  const got = [[true, 'walk'], [true, 'run'], [true, 'idle'], [true, 'graze'], [true, 'sleep'], [true, 'idle', 'hit'], [false, 'walk']].map((a) => plays(...a)).join()
+  check(got === 'swim,swim,swim-idle,swim-idle,sleep,hit,walk', 'in water a paddlebill swims, treads water, and sleeps and flinches as ever; on land it walks', got)
+
   // Extras (labyrinth patrols, trainers' parties) hold themselves like the wild: a fly-only form hovers, a fight's pin lifts or lands one.
   const bodies = Object.values(wcFar.bodies)
   const floater = bodies.find((b) => flyOnly(b)), walker = bodies.find((b) => !flies(b))

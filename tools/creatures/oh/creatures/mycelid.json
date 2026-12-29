@@ -5,7 +5,7 @@
   "oh_flinch": "quadruped/flinch",
   "oh_attack": "quadruped/hoof-attack-antler-sweep",
   "oh_knockdown": "quadruped/knockdown-buckle",
-  "oh_sleep": "quadruped/sleep"
+  "oh_sleep": "quadruped/hoof-sleep"
  },
  "tweaks": {
   "oh_walk": {
