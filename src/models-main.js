@@ -262,8 +262,8 @@ async function makeBody(a, clip) {
 }
 
 // Candidate clips (tools/creatures/oh), each shown after the clip it would replace.
-const BESIDE = { idle: ['idle'], walk: ['walk'], run: ['run'], fly: ['fly'], attack: ['attack'], hit: ['flinch', 'knockdown'], alert: ['alert'], sleep: ['sleep'], graze: ['eat'] }
-const OH_LOOPS = ['idle', 'walk', 'run', 'fly', 'alert', 'sleep', 'eat']
+const BESIDE = { idle: ['idle'], walk: ['walk'], run: ['run'], fly: ['fly'], swim: ['swim'], 'swim-idle': ['swimidle'], attack: ['attack'], hit: ['flinch', 'knockdown'], alert: ['alert'], sleep: ['sleep'], graze: ['eat'] }
+const OH_LOOPS = ['idle', 'walk', 'run', 'fly', 'swim', 'swimidle', 'alert', 'sleep', 'eat']
 const ohKind = (clip) => /^oh_([a-z]+)\d*$/.exec(clip)[1]
 const ohBody = async (a, clip) => {
   const gltf = await loadGlb(a.oh)

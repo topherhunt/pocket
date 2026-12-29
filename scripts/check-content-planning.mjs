@@ -1,35 +1,19 @@
-// What the content planning page stands on v19's bake: trees of their own biome off the paths, banyans apart, open rooms and wooded ones, the desert in stands, giants in the swamp's deep water, palms along the coast, and boulders of 2 to 10 m, the same ones whatever order the packs load in.
+// What the content planning page stands on v19's bake: trees of their own biome off the paths, banyans apart, open rooms and wooded ones, the desert in stands, giants in the swamp's deep water, palms along the coast, and boulders of 2 to 10 m, the same ones whatever order the packs are settled in, baked as they stand, and never over 5,000 trees drawn.
 //
 //   node scripts/check-content-planning.mjs
 import { readFileSync } from 'node:fs'
-import { inflateRawSync } from 'node:zlib'
-import { groundOf } from '../src/content/ground.js'
-import { BOULDER, GIANT, candidates, settle } from '../src/content/scatter.js'
-import { treeSizes } from '../src/content/tree-sizes.js'
-import { loadFloraBank } from '../src/props/flora-bank.js'
-import { BIOME_TREES, TREE_SCALE, buildNature } from '../src/props/nature.js'
+import { decodePlaced, encodePlaced, stampOf } from '../src/content/placed.js'
+import { BOULDER, GIANT, settle } from '../src/content/scatter.js'
+import { BOULDER_CULL } from '../src/game/world/boulders.js'
+import { REACHES, THIN, cullDistance, groupTrees, metres, rankAt, woodOf } from '../src/game/world/tree-swap.js'
+import { BIOME_TREES, TREE_SCALE } from '../src/props/nature.js'
 import { STONE_GAIN } from '../src/props/rock-bank.js'
-import { BIOMES, HALF } from '../src/v19/world.js'
+import { BIOMES } from '../src/v19/world.js'
+import { file, placeContent, sectorAt, toWrite } from './lib/content-placement.mjs'
 
 let failures = 0
 const check = (ok, label, detail = '') => { if (!ok) failures++; console.log(`${ok ? '  ok  ' : '  FAIL '} ${label}${detail ? `   ${detail}` : ''}`) }
-const bytes = (p) => readFileSync(new URL(`../public/${p}`, import.meta.url)), file = (p) => { const b = bytes(`world-v19/${p}`); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) }
-const json = (p) => JSON.parse(bytes(`world-v19/${p}`)), inflated = (p) => new Uint8Array(inflateRawSync(bytes(`world-v19/${p}`)))
-
-globalThis.fetch = async (url) => new Response(bytes(String(url).replace(/^\//, '')))
-const flora = await loadFloraBank(), ids = [...new Set(Object.values(BIOME_TREES).flat())]
-const sizes = treeSizes(new Map(ids.map((id) => {
-  const geometry = flora.find((s) => s.id === id)?.geometry ?? buildNature(id)
-  geometry.computeBoundingBox()
-  const { min, max } = geometry.boundingBox
-  return [id, { geometry, crown: (max.x - min.x + max.z - min.z) / 2 }]
-})))
-const owner = new Uint8Array(file('sectors.bin')), side = Math.sqrt(owner.length), cell = (v) => Math.min(side - 1, Math.max(0, Math.floor(((v + HALF) / (2 * HALF)) * side)))
-const packs = Array.from({ length: 10 }, (_, s) => {
-  const walk = json(`s${s}/walk.json`), ground = groundOf({ index: json(`s${s}/index.json`), walk, land: file(`s${s}/land.bin`), waterBin: file(`s${s}/water.bin`), cells: inflated(`s${s}/walk.bin`), soil: inflated(`s${s}/soil.bin`) })
-  return { ground, list: candidates(ground, (x, z) => owner[cell(z) * side + cell(x)] === s, { palms: new Float32Array(file(`s${s}/trees.bin`)), picks: BIOME_TREES, scales: TREE_SCALE, sizes }) }
-})
-const { trees, boulders } = settle(packs.flatMap((p) => p.list))
+const placed = await placeContent(), { packs, trees, boulders } = placed, ids = [...new Set(Object.values(BIOME_TREES).flat())]
 const groundAt = new Map(packs.flatMap((p) => p.list.map((o) => [o, p.ground]))), count = (list, f) => { const n = {}; for (const o of list) n[f(o)] = (n[f(o)] ?? 0) + 1; return n }
 const nearest = (list, others) => list.map((a) => Math.min(...others.filter((b) => b !== a).map((b) => Math.hypot(a.x - b.x, a.z - b.z)))).sort((a, b) => a - b)
 
@@ -41,10 +25,10 @@ check(trees.every((t) => t.scale >= range(t)[0] && t.scale <= range(t)[1]), 'eve
 
 // Trees a hectare of each biome's open floor: how wooded it is, whatever share of the island it holds.
 const area = {}
-const owned = (g, x, z) => (owner[cell(z) * side + cell(x)] === packs.findIndex((p) => p.ground === g) ? g.at(x, z) : null)
+const owned = (g, x, z) => (sectorAt(x, z) === packs.findIndex((p) => p.ground === g) ? g.at(x, z) : null)
 for (const { ground: g } of packs) for (let z = g.z0; z < g.z1; z += 4) for (let x = g.x0; x < g.x1; x += 4) { const p = owned(g, x, z); if (p) area[BIOMES[p.biome].name] = (area[BIOMES[p.biome].name] ?? 0) + 0.0016 }
 const each = count(trees, (t) => t.biome), dense = Object.fromEntries(Object.keys(area).map((b) => [b, each[b] / area[b]]))
-check(Object.entries({ forest: 50, jungle: 30, desert: 16, canyon: 40, swamp: 45, snow: 70 }).every(([b, least]) => dense[b] >= least), 'every biome is well wooded', Object.entries(dense).map(([b, d]) => `${b} ${d.toFixed(0)}/ha`).join(', '))
+check(Object.entries({ forest: 80, jungle: 30, desert: 16, canyon: 40, swamp: 45, snow: 110 }).every(([b, least]) => dense[b] >= least), 'every biome is well wooded', Object.entries(dense).map(([b, d]) => `${b} ${d.toFixed(0)}/ha`).join(', '))
 
 const banyans = trees.filter((t) => t.id === 'jungle-banyan'), apart = nearest(banyans, banyans)
 let touching = 0
@@ -80,7 +64,26 @@ check(widths.every((w) => w >= BOULDER[0] && w <= BOULDER[1]) && Math.max(...wid
 check(boulders.length > 2000 && walled.length > 20 && widths.filter((w) => w > 5).length > boulders.length * 0.4, 'boulders are common, many over 5 m, and some cut into a wall', `${boulders.length - walled.length} and ${walled.length}`)
 check(boulders.every((b) => groundAt.get(b).wayFrom(b.x, b.z) >= b.size * 0.5 + 1), 'no boulder reaches a way')
 check(boulders.every((b) => STONE_GAIN[b.biome]?.length > 0), 'every boulder has a stone of its biome to be')
-check(JSON.stringify(settle([...packs].reverse().flatMap((p) => p.list))) === JSON.stringify({ trees, boulders }), 'the same things stand whatever order the packs load in')
+check(JSON.stringify(settle([...packs].reverse().flatMap((p) => p.list))) === JSON.stringify({ trees, boulders }), 'the same things stand whatever order the packs are settled in')
+const baked = file('content.bin')
+check(Buffer.from(encodePlaced(toWrite(placed))).equals(Buffer.from(baked)), 'the baked trees and boulders are the ones the rule places now', 'if not: node scripts/bake-content.mjs')
+const read = decodePlaced(baked), back = [...read.values()]
+check(back.flatMap((p) => p.trees).length === trees.length && back.flatMap((p) => p.boulders).length === boulders.length && back.flatMap((p) => p.trees).filter((t) => t.giant).length === giants.length && packs.every((p) => read.get(p.name).stamp === p.stamp), 'they read back whole')
+const flat = stampOf({ map: {}, tiles: [], water: [] }), sunk = stampOf({ map: {}, tiles: [{ y0: 1 }], water: [] })
+check(flat !== sunk, 'ground baked again has another stamp')
+
+// What is drawn from all over the island and off it, low and high: at rest, before her or behind.
+const wood = groupTrees(trees.map((t) => ({ x: t.x, z: t.z, wood: woodOf(t) })), REACHES).map((g) => ({ ...g, y: g.members.reduce((s, m) => s + trees[m].y, 0) / g.members.length, cull: cullDistance(rankAt(g.x, g.z), THIN.clump) })), last = trees.map((t) => cullDistance(rankAt(t.x, t.z), THIN.tree)), group = new Map(wood.flatMap((g, k) => g.members.map((m) => [m, k])))
+const heads = []
+for (const y of [2, 100, 200, 400]) for (let x = -1800; x <= 1800; x += 300) for (let z = -1800; z <= 1800; z += 300) heads.push({ x, y, z })
+for (const y of [2, 1500]) for (const r of [2600, 3500]) for (let a = 0; a < 6; a++) heads.push({ x: r * Math.cos(a), y, z: r * Math.sin(a) })
+let most = { n: 0 }, stones = 0
+for (const head of heads) {
+  const on = wood.map((g) => metres(g, head) - g.r > g.at), clumps = wood.filter((g, k) => on[k] && metres(g, head) < g.cull).length, lone = trees.filter((t, i) => !on[group.get(i)] && metres(t, head) < last[i]).length
+  if (clumps + lone > most.n) most = { n: clumps + lone, clumps, lone, head }
+  stones = Math.max(stones, boulders.filter((b) => metres(b, head) < b.size * BOULDER_CULL).length)
+}
+check(most.n > 1000 && most.n <= 5000, 'never over 5,000 trees and clumps drawn at once', `${most.n} at most, ${most.clumps} clumps and ${most.lone} trees, from ${Object.values(most.head).join(', ')}; ${stones} boulders at most`)
 check(!readFileSync(new URL('../content-planning.html', import.meta.url), 'utf8').includes('class="qa-'), "the page's parts are v19.html's own, not a copy that can fall behind view.js")
 console.log(`  ${trees.length} trees (${Object.entries(each).map(([b, n]) => `${b} ${n}`).join(', ')}), ${boulders.length} boulders (${Object.entries(count(boulders, (b) => b.biome)).map(([b, n]) => `${b} ${n}`).join(', ')})`)
 if (failures) { console.error(`${failures} failed`); process.exit(1) }

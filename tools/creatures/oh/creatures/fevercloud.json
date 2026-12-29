@@ -10,10 +10,5 @@
   "oh_sleep": "quadruped/sleep",
   "oh_alert": "quadruped/lookout",
   "oh_eat": "quadruped/eat"
- },
- "tweaks": {
-  "oh_fly": {
-   "wingRoll": 1.15
-  }
  }
 }

@@ -8,7 +8,7 @@
   "oh_knockdown": "serpent/serpent-knockdown-roll",
   "oh_sleep": "serpent/sleep-coil",
   "oh_alert": "serpent/alert",
-  "oh_eat": "serpent/eat"
+  "oh_run": "serpent/move"
  },
  "tweaks": {
   "oh_attack2": {
@@ -19,6 +19,570 @@
   },
   "oh_alert": {
    "crouch": 1.123
+  },
+  "oh_run": {
+   "duration": 0.7,
+   "pathAmp": 0.11,
+   "pathWaves": 1.6
   }
- }
+ },
+ "own": {
+  "oh_attack3": {
+   "kind": "pose",
+   "bodyPath": true,
+   "waves": 1.5,
+   "note": "Battle attack: the head lifts and draws back while the body bunches into a tight S behind it, then the coil springs straight -- the body stretched out on a line, pushing off the tail -- and the head drives forward and down onto the target past where it stood, worries it, and draws back to rest. Root pitch negative is nose-up. The world closes the distance; the lunge is a reach, not travel.",
+   "samples": 36,
+   "keys": [
+    {
+     "t": 0,
+     "pose": {
+      "tail": {
+       "wave": 0.06
+      }
+     }
+    },
+    {
+     "t": 0.32,
+     "pose": {
+      "root": {
+       "pitch": -0.55,
+       "lift": 0.06,
+       "fore": -0.3
+      },
+      "tail": {
+       "wave": 0.2,
+       "phase": 0.1
+      },
+      "head": {
+       "pitch": 0.45
+      }
+     }
+    },
+    {
+     "t": 0.44,
+     "pose": {
+      "root": {
+       "pitch": -0.6,
+       "lift": 0.07,
+       "fore": -0.34
+      },
+      "tail": {
+       "wave": 0.22,
+       "phase": 0.1
+      },
+      "head": {
+       "pitch": 0.5
+      }
+     }
+    },
+    {
+     "t": 0.56,
+     "pose": {
+      "root": {
+       "pitch": 0.12,
+       "fore": 0.4
+      },
+      "tail": {
+       "wave": 0
+      },
+      "head": {
+       "pitch": 0.45
+      }
+     }
+    },
+    {
+     "t": 0.68,
+     "pose": {
+      "root": {
+       "pitch": 0.1,
+       "fore": 0.38
+      },
+      "tail": {
+       "wave": 0.02
+      },
+      "head": {
+       "pitch": 0.4,
+       "yaw": 0.3,
+       "roll": 0.25
+      }
+     }
+    },
+    {
+     "t": 0.8,
+     "pose": {
+      "root": {
+       "pitch": 0.1,
+       "fore": 0.36
+      },
+      "tail": {
+       "wave": 0.02
+      },
+      "head": {
+       "pitch": 0.4,
+       "yaw": -0.3,
+       "roll": -0.25
+      }
+     }
+    },
+    {
+     "t": 1.05,
+     "pose": {
+      "root": {
+       "pitch": -0.1,
+       "fore": 0.1
+      },
+      "tail": {
+       "wave": 0.05
+      },
+      "head": {
+       "pitch": 0.1
+      }
+     }
+    },
+    {
+     "t": 1.35,
+     "pose": {
+      "tail": {
+       "wave": 0.06
+      }
+     }
+    }
+   ],
+   "hitAt": [
+    0.56
+   ],
+   "loops": false
+  },
+  "oh_flinch2": {
+   "kind": "pose",
+   "bodyPath": true,
+   "note": "Battle flinch: struck, the front is knocked back and up, the head snaps aside, the body kinks into a sharp S, and it settles back onto its resting S.",
+   "samples": 30,
+   "keys": [
+    {
+     "t": 0,
+     "pose": {
+      "tail": {
+       "wave": 0.06
+      }
+     }
+    },
+    {
+     "t": 0.1,
+     "pose": {
+      "root": {
+       "pitch": -0.35,
+       "lift": 0.03,
+       "fore": -0.14,
+       "roll": 0.1
+      },
+      "tail": {
+       "wave": 0.16,
+       "phase": 0.25
+      },
+      "head": {
+       "pitch": -0.6,
+       "yaw": 0.6
+      }
+     }
+    },
+    {
+     "t": 0.36,
+     "pose": {
+      "root": {
+       "pitch": -0.2,
+       "lift": 0.02,
+       "fore": -0.1,
+       "roll": 0.05
+      },
+      "tail": {
+       "wave": 0.1,
+       "phase": 0.1
+      },
+      "head": {
+       "pitch": -0.25,
+       "yaw": 0.3
+      }
+     }
+    },
+    {
+     "t": 0.6,
+     "pose": {
+      "root": {
+       "pitch": -0.05,
+       "fore": -0.04
+      },
+      "tail": {
+       "wave": 0.07
+      },
+      "head": {
+       "pitch": -0.05,
+       "yaw": 0.1
+      }
+     }
+    },
+    {
+     "t": 0.85,
+     "pose": {
+      "tail": {
+       "wave": 0.06
+      }
+     }
+    }
+   ],
+   "loops": false
+  },
+  "oh_eat": {
+   "kind": "pose",
+   "bodyPath": true,
+   "note": "Rummages for food under the ground: the head is thrust down through the surface and roots about, and the body left above squirms after it.",
+   "samples": 96,
+   "duration": 4,
+   "floor": false,
+   "keys": [
+    {
+     "t": 0,
+     "pose": {
+      "root": {
+       "lift": -2.6,
+       "fore": 0,
+       "pitch": 0.801,
+       "yaw": 0,
+       "roll": 0.09
+      },
+      "head": {
+       "pitch": 0.35,
+       "yaw": 0.251
+      },
+      "tail": {
+       "wave": 0.11,
+       "phase": 0
+      }
+     }
+    },
+    {
+     "t": 0.25,
+     "pose": {
+      "root": {
+       "lift": -2.353,
+       "fore": 0.011,
+       "pitch": 0.817,
+       "yaw": 0.203,
+       "roll": 0.157
+      },
+      "head": {
+       "pitch": 0.5,
+       "yaw": 0.321
+      },
+      "tail": {
+       "wave": 0.11,
+       "phase": 0.125
+      }
+     }
+    },
+    {
+     "t": 0.5,
+     "pose": {
+      "root": {
+       "lift": -2.25,
+       "fore": 0.021,
+       "pitch": 0.765,
+       "yaw": 0.156,
+       "roll": 0.132
+      },
+      "head": {
+       "pitch": 0.35,
+       "yaw": -0.005
+      },
+      "tail": {
+       "wave": 0.11,
+       "phase": 0.25
+      }
+     }
+    },
+    {
+     "t": 0.75,
+     "pose": {
+      "root": {
+       "lift": -2.353,
+       "fore": 0.028,
+       "pitch": 0.674,
+       "yaw": -0.084,
+       "roll": 0.029
+      },
+      "head": {
+       "pitch": 0.2,
+       "yaw": -0.325
+      },
+      "tail": {
+       "wave": 0.11,
+       "phase": 0.375
+      }
+     }
+    },
+    {
+     "t": 1,
+     "pose": {
+      "root": {
+       "lift": -2.6,
+       "fore": 0.03,
+       "pitch": 0.599,
+       "yaw": -0.22,
+       "roll": -0.09
+      },
+      "head": {
+       "pitch": 0.35,
+       "yaw": -0.244
+      },
+      "tail": {
+       "wave": 0.11,
+       "phase": 0.5
+      }
+     }
+    },
+    {
+     "t": 1.25,
+     "pose": {
+      "root": {
+       "lift": -2.847,
+       "fore": 0.028,
+       "pitch": 0.583,
+       "yaw": -0.084,
+       "roll": -0.157
+      },
+      "head": {
+       "pitch": 0.5,
+       "yaw": 0.139
+      },
+      "tail": {
+       "wave": 0.11,
+       "phase": 0.625
+      }
+     }
+    },
+    {
+     "t": 1.5,
+     "pose": {
+      "root": {
+       "lift": -2.95,
+       "fore": 0.021,
+       "pitch": 0.635,
+       "yaw": 0.156,
+       "roll": -0.132
+      },
+      "head": {
+       "pitch": 0.35,
+       "yaw": 0.35
+      },
+      "tail": {
+       "wave": 0.11,
+       "phase": 0.75
+      }
+     }
+    },
+    {
+     "t": 1.75,
+     "pose": {
+      "root": {
+       "lift": -2.847,
+       "fore": 0.011,
+       "pitch": 0.726,
+       "yaw": 0.203,
+       "roll": -0.029
+      },
+      "head": {
+       "pitch": 0.2,
+       "yaw": 0.129
+      },
+      "tail": {
+       "wave": 0.11,
+       "phase": 0.875
+      }
+     }
+    },
+    {
+     "t": 2,
+     "pose": {
+      "root": {
+       "lift": -2.6,
+       "fore": 0,
+       "pitch": 0.801,
+       "yaw": 0,
+       "roll": 0.09
+      },
+      "head": {
+       "pitch": 0.35,
+       "yaw": -0.251
+      },
+      "tail": {
+       "wave": 0.11,
+       "phase": 1
+      }
+     }
+    },
+    {
+     "t": 2.25,
+     "pose": {
+      "root": {
+       "lift": -2.353,
+       "fore": -0.011,
+       "pitch": 0.817,
+       "yaw": -0.203,
+       "roll": 0.157
+      },
+      "head": {
+       "pitch": 0.5,
+       "yaw": -0.321
+      },
+      "tail": {
+       "wave": 0.11,
+       "phase": 1.125
+      }
+     }
+    },
+    {
+     "t": 2.5,
+     "pose": {
+      "root": {
+       "lift": -2.25,
+       "fore": -0.021,
+       "pitch": 0.765,
+       "yaw": -0.156,
+       "roll": 0.132
+      },
+      "head": {
+       "pitch": 0.35,
+       "yaw": 0.005
+      },
+      "tail": {
+       "wave": 0.11,
+       "phase": 1.25
+      }
+     }
+    },
+    {
+     "t": 2.75,
+     "pose": {
+      "root": {
+       "lift": -2.353,
+       "fore": -0.028,
+       "pitch": 0.674,
+       "yaw": 0.084,
+       "roll": 0.029
+      },
+      "head": {
+       "pitch": 0.2,
+       "yaw": 0.325
+      },
+      "tail": {
+       "wave": 0.11,
+       "phase": 1.375
+      }
+     }
+    },
+    {
+     "t": 3,
+     "pose": {
+      "root": {
+       "lift": -2.6,
+       "fore": -0.03,
+       "pitch": 0.599,
+       "yaw": 0.22,
+       "roll": -0.09
+      },
+      "head": {
+       "pitch": 0.35,
+       "yaw": 0.244
+      },
+      "tail": {
+       "wave": 0.11,
+       "phase": 1.5
+      }
+     }
+    },
+    {
+     "t": 3.25,
+     "pose": {
+      "root": {
+       "lift": -2.847,
+       "fore": -0.028,
+       "pitch": 0.583,
+       "yaw": 0.084,
+       "roll": -0.157
+      },
+      "head": {
+       "pitch": 0.5,
+       "yaw": -0.139
+      },
+      "tail": {
+       "wave": 0.11,
+       "phase": 1.625
+      }
+     }
+    },
+    {
+     "t": 3.5,
+     "pose": {
+      "root": {
+       "lift": -2.95,
+       "fore": -0.021,
+       "pitch": 0.635,
+       "yaw": -0.156,
+       "roll": -0.132
+      },
+      "head": {
+       "pitch": 0.35,
+       "yaw": -0.35
+      },
+      "tail": {
+       "wave": 0.11,
+       "phase": 1.75
+      }
+     }
+    },
+    {
+     "t": 3.75,
+     "pose": {
+      "root": {
+       "lift": -2.847,
+       "fore": -0.011,
+       "pitch": 0.726,
+       "yaw": -0.203,
+       "roll": -0.029
+      },
+      "head": {
+       "pitch": 0.2,
+       "yaw": -0.129
+      },
+      "tail": {
+       "wave": 0.11,
+       "phase": 1.875
+      }
+     }
+    },
+    {
+     "t": 4,
+     "pose": {
+      "root": {
+       "lift": -2.6,
+       "fore": 0,
+       "pitch": 0.801,
+       "yaw": 0,
+       "roll": 0.09
+      },
+      "head": {
+       "pitch": 0.35,
+       "yaw": 0.251
+      },
+      "tail": {
+       "wave": 0.11,
+       "phase": 2
+      }
+     }
+    }
+   ]
+  }
+ },
+ "ships": {}
 }

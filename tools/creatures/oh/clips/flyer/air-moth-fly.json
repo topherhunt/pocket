@@ -15,11 +15,9 @@
  "tailLift": 0.12,
  "headBob": 0.02,
  "wingSpread": 0.2,
- "wingBeat": 1.1,
+ "wingOpen": 1, "wingFlat": 1, "wingBeat": 1.1,
  "wingTwist": 0.3,
  "wingFreq": 2,
- "wingLevel": 1,
  "legDangle": 0.15,
- "wingRoll": 0,
  "headPitch": -0.7
 }

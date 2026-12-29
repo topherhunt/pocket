@@ -6,7 +6,6 @@
   "oh_knockdown": "quadruped/low-knockdown-slam",
   "oh_sleep": "quadruped/low-curl",
   "oh_run": "quadruped/low-run-scuttle",
-  "oh_attack2": "openheroes/basilisk-attack-side-snap",
   "oh_alert": "quadruped/lookout",
   "oh_eat": "quadruped/low-eat"
  },
@@ -18,12 +17,162 @@
    "stride": 0.18,
    "stepHeight": 0.07
   },
-  "oh_attack2": {
-   "scale": {
-    "root": 0.4,
-    "legs": 0.45,
-    "spine": 0.7
-   }
+  "oh_sleep": {
+   "keys": [
+    {
+     "t": 0,
+     "pose": {
+      "root": {
+       "lift": -0.42,
+       "yaw": -0.5
+      },
+      "spine": {
+       "pitch": 0.04,
+       "yaw": 1.9
+      },
+      "head": {
+       "pitch": 0.2,
+       "yaw": 0.9
+      },
+      "tail": {
+       "pitch": 0,
+       "yaw": -0.7
+      },
+      "legs": {
+       "frontLeft": {
+        "fore": -0.04,
+        "lat": -0.08,
+        "under": 1,
+        "ground": 1,
+        "carried": 1
+       },
+       "frontRight": {
+        "fore": -0.04,
+        "lat": 0.08,
+        "under": 1,
+        "ground": 1,
+        "carried": 1
+       },
+       "hindLeft": {
+        "fore": 0.1,
+        "lat": -0.1,
+        "under": 1,
+        "ground": 1,
+        "carried": 1
+       },
+       "hindRight": {
+        "fore": 0.1,
+        "lat": 0.1,
+        "under": 1,
+        "ground": 1,
+        "carried": 1
+       }
+      }
+     }
+    },
+    {
+     "t": 1.8,
+     "pose": {
+      "root": {
+       "lift": -0.39,
+       "yaw": -0.5
+      },
+      "spine": {
+       "pitch": -0.01,
+       "yaw": 1.9
+      },
+      "head": {
+       "pitch": 0.2,
+       "yaw": 0.9
+      },
+      "tail": {
+       "pitch": 0,
+       "yaw": -0.7
+      },
+      "legs": {
+       "frontLeft": {
+        "fore": -0.04,
+        "lat": -0.08,
+        "under": 1,
+        "ground": 1,
+        "carried": 1
+       },
+       "frontRight": {
+        "fore": -0.04,
+        "lat": 0.08,
+        "under": 1,
+        "ground": 1,
+        "carried": 1
+       },
+       "hindLeft": {
+        "fore": 0.1,
+        "lat": -0.1,
+        "under": 1,
+        "ground": 1,
+        "carried": 1
+       },
+       "hindRight": {
+        "fore": 0.1,
+        "lat": 0.1,
+        "under": 1,
+        "ground": 1,
+        "carried": 1
+       }
+      }
+     }
+    },
+    {
+     "t": 4,
+     "pose": {
+      "root": {
+       "lift": -0.42,
+       "yaw": -0.5
+      },
+      "spine": {
+       "pitch": 0.04,
+       "yaw": 1.9
+      },
+      "head": {
+       "pitch": 0.2,
+       "yaw": 0.9
+      },
+      "tail": {
+       "pitch": 0,
+       "yaw": -0.7
+      },
+      "legs": {
+       "frontLeft": {
+        "fore": -0.04,
+        "lat": -0.08,
+        "under": 1,
+        "ground": 1,
+        "carried": 1
+       },
+       "frontRight": {
+        "fore": -0.04,
+        "lat": 0.08,
+        "under": 1,
+        "ground": 1,
+        "carried": 1
+       },
+       "hindLeft": {
+        "fore": 0.1,
+        "lat": -0.1,
+        "under": 1,
+        "ground": 1,
+        "carried": 1
+       },
+       "hindRight": {
+        "fore": 0.1,
+        "lat": 0.1,
+        "under": 1,
+        "ground": 1,
+        "carried": 1
+       }
+      }
+     }
+    }
+   ]
   }
  },
  "own": {
@@ -734,5 +883,6 @@
    },
    "floor": false
   }
- }
+ },
+ "ships": {}
 }

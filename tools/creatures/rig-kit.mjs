@@ -317,6 +317,7 @@ export function expandRig(rig) {
   const out = { ...rig, joints, legs: pairs(rig.legs), wings: pairs(rig.wings), arms: pairs(rig.arms), ...(rig.ripple ? { ripple } : {}) }
   for (const c of ripple) for (const n of c) if (!names.has(n)) throw new Error(`ripple names ${n}, which is not a joint`)
   for (const g of ['spine', 'head', 'tail']) for (const n of out[g] ?? []) if (!names.has(n)) throw new Error(`${g} names ${n}, which is not a joint`)
+  if (out.maw && !names.has(out.maw.joint)) throw new Error(`maw names ${out.maw.joint}, which is not a joint`)
   for (const g of ['legs', 'wings', 'arms']) {
     for (const c of out[g]) for (const n of c.chain) if (!names.has(n)) throw new Error(`${g} ${c.id} names ${n}, which is not a joint`)
   }
@@ -484,6 +485,7 @@ export function rigMap(rig) {
     ...(rig.extraTails ? { extraTails: rig.extraTails } : {}),
     ...(rig.ripple ? { ripple: rig.ripple } : {}),
     ...(rig.perch ? { perch: rig.perch } : {}),
+    ...(rig.maw ? { maw: rig.maw } : {}),
     ...(rig.hover ? { hover: rig.hover } : {}),
     ...(rig.styles ? { styles: rig.styles } : {}),
     clips: rig.clips ?? [],

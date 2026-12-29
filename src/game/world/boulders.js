@@ -1,14 +1,14 @@
-// Boulders: Aurora's one rock (props/rock-bank.js) at any size, squashed, turned and tinted one by one. Each is its full mesh near her and, past BOULDER_SWAP of its own widths, a card in the shared pool that turns to face her both ways; swaps dissolve. Design: design/pocket/27-placing-content.md "Where to look at it".
+// Boulders: Aurora's one rock (props/rock-bank.js) at any size, squashed, turned and tinted one by one. Each is its full mesh near her, past BOULDER_SWAP of its own widths a card in the shared pool that turns to face her both ways, and past BOULDER_CULL nothing; swaps dissolve. The card frames each rock as it is squashed and turned, flat from the side and full from above. Design: design/pocket/27-placing-content.md "Where to look at it".
 import THREE from '../../three-instance.js'
 import { PROP_FADE_SECONDS, createPropMaterial, dissolvesOn, getPropClock, setPropFadeTimerAt, setPropSolidAt } from '../../material.js'
 import { ROCK_IMPOSTOR_LAYERS, STONE_GAIN, bakeRockImpostor, buildRockBank } from '../../props/rock-bank.js'
 import { PropArena, PropMeshes } from '../../v2/render/prop-arena.js'
 import { addRockPicture } from '../../v2/render/rocks.js'
-import { isFar } from './tree-swap.js'
+import { isFar, metres } from './tree-swap.js'
 
-/** How many of its own widths off a boulder is its card. */
-export const BOULDER_SWAP = 8
-const SQUASH = { x: [0.75, 1], y: [0.7, 1.25], z: [0.75, 1] }, LEAN = 0.22 // what each axis is stretched by; how far (radians) one tips
+/** How many of its own widths off a boulder is its card, and how many off it is no longer drawn, about 10 pixels wide in the headset. */
+export const BOULDER_SWAP = 5, BOULDER_CULL = 120
+const SQUASH = { x: [0.75, 1], y: [0.35, 1.2], z: [0.75, 1] }, FLAT = 1.7, LEAN = 0.22 // what each axis is stretched by; how far the heights lean to flat; how far (radians) one tips
 const SUNK = 0.16 // the share of its height that is under the ground
 const REST = -1
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color()
@@ -42,15 +42,14 @@ export class Boulders {
     for (let i = 0; i < this.max; i++) { this.near.setVisibleAt(i, false); this.far.setVisibleAt(i, false) }
     const { width, height, depth } = this.shape.measured
     this.list = list.map((b, i) => {
-      const roll = (salt) => { const v = Math.sin(b.x * 12.9898 + b.z * 78.233 + salt) * 43758.5453; return v - Math.floor(v) }, lean = (salt) => LEAN * (2 * roll(salt) - 1), k = b.size / Math.max(width, depth), by = (salt, [least, most]) => k * (least + (most - least) * roll(salt))
-      _s.set(by(1, SQUASH.x), by(2, SQUASH.y), by(3, SQUASH.z))
+      const roll = (salt) => { const v = Math.sin(b.x * 12.9898 + b.z * 78.233 + salt) * 43758.5453; return v - Math.floor(v) }, lean = (salt) => LEAN * (2 * roll(salt) - 1), k = b.size / Math.max(width, depth), by = (salt, [least, most], power = 1) => k * (least + (most - least) * roll(salt) ** power)
+      _s.set(by(1, SQUASH.x), by(2, SQUASH.y, FLAT), by(3, SQUASH.z))
       _m.compose(_p.set(b.x, b.y - SUNK * height * _s.y, b.z), _q.setFromEuler(_e.set(lean(4), b.yaw, lean(5))), _s)
       const tints = STONE_GAIN[b.biome]
       _c.fromArray(tints[Math.floor(roll(6) * tints.length)])
       for (const arena of [this.near, this.far]) { arena.setMatrixAt(i, _m); arena.setColorAt(i, _c) }
       this.far.setLayerShiftAt(i, this.picture)
-      this.#show(this.far, i, true)
-      return { x: b.x, z: b.z, swap: b.size * BOULDER_SWAP, far: true, since: REST }
+      return { x: b.x, y: b.y, z: b.z, swap: b.size * BOULDER_SWAP, cull: b.size * BOULDER_CULL, far: true, gone: true, since: REST }
     })
     this.fresh = true
   }
@@ -68,17 +67,19 @@ export class Boulders {
         b.since = REST
         this.near.setGeometryIdAt(i, 0)
         this.#show(this.near, i, !b.far)
-        this.#show(this.far, i, b.far)
+        this.#show(this.far, i, b.far && !b.gone)
       }
-      const far = isFar(Math.hypot(b.x - head.x, b.z - head.z), b.swap, b.far)
-      if (far === b.far) return
+      const d = metres(b, head), far = isFar(d, b.swap, b.far), gone = isFar(d, b.cull, b.gone)
+      if (far === b.far && gone === b.gone) return
+      const turns = [[this.near, !b.far, !far], [this.far, b.far && !b.gone, far && !gone]].filter(([, was, on]) => was !== on)
       b.far = far
-      if (!dissolve) { this.#show(this.near, i, !far); this.#show(this.far, i, far); return }
-      this.near.setGeometryIdAt(i, 1)
-      for (const [arena, on] of [[this.near, !far], [this.far, far]]) { arena.setVisibleAt(i, true); setPropFadeTimerAt(arena, i, now, on) }
+      b.gone = gone
+      if (!dissolve) { for (const [arena, , on] of turns) this.#show(arena, i, on); return }
+      if (turns.some(([arena]) => arena === this.near)) this.near.setGeometryIdAt(i, 1)
+      for (const [arena, , on] of turns) { arena.setVisibleAt(i, true); setPropFadeTimerAt(arena, i, now, on) }
       b.since = now
     })
   }
 
-  get stats() { const cards = this.list.filter((b) => b.far).length; return { boulders: this.list.length, meshes: this.list.length - cards, cards } }
+  get stats() { const count = (f) => this.list.filter(f).length; return { boulders: this.list.length, meshes: count((b) => !b.far), cards: count((b) => b.far && !b.gone) } }
 }

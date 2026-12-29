@@ -28,6 +28,8 @@ const ROCK = 5
 const VIEWS = 6
 /** How far above the horizon a VIEWS card's crown picture is taken from, and how high she must stand over its middle for it to show, in radians. */
 export const CROWN_VIEW = (40 * Math.PI) / 180, CROWN_FROM = (20 * Math.PI) / 180
+/** A VIEWS card past `from` metres is drawn `(d / from) ** power` times its size, up to `most`, about its foot: the far wood is thinned (game/world/tree-swap.js THIN) and what is left fills in for the rest. */
+export const GROW = { from: 200, power: 0.33, most: 1.5 }
 
 const VERTEX_COMMON = /* glsl */ `
   #define PROP_FADE_ATTRIBUTE
@@ -83,7 +85,7 @@ const VERTEX_BODY = /* glsl */ `
       vec2 cq = vec2( cb.x + 2.0 * position.x * cb.z, ( cb.y + 2.0 * position.y * cb.w ) * ct );
       float cp = cOver ? max( 0.0, cb.w - cb.y ) * ct / tan( ce ) : 0.0;
       vec2 cg = vec2( cf.y, -cf.x ) * cq.x + cf * ( cp * cos( ca ) - cq.y * sin( ca ) );
-      transformed = vec3( dot( cg, cx ), cq.y * cos( ca ) + cp * sin( ca ), dot( cg, cz ) );
+      transformed = clamp( pow( length( cd ) / ${GROW.from.toFixed(1)}, ${GROW.power.toFixed(3)} ), 1.0, ${GROW.most.toFixed(3)} ) * vec3( dot( cg, cx ), cq.y * cos( ca ) + cp * sin( ca ), dot( cg, cz ) );
     } else if ( abs( ck - 5.0 ) < 0.5 ) {
       // Assumes the group's modelMatrix carries no rotation: the card is built in world space and carried back.
       mat4 cim = modelMatrix * instanceMatrix;

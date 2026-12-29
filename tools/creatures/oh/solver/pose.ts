@@ -113,11 +113,13 @@ import {
   bodyPath,
   checkTracks,
   faceForward,
+  flattenWing,
   foldWing,
   headsOf,
   namesOf,
   pairsOf,
   perchOf,
+  reachesOf,
   record,
   rippleAngle,
   rippleDir,
@@ -364,6 +366,7 @@ export function poseClip(rigFile: string, map: RigMap, rawSpec: ClipSpec, nudge?
     return k;
   };
 
+  const reaches = reachesOf(wings, spec.wingReach ?? 1);
   const n = spec.samples;
   const times: number[] = [];
   const tracks = new Map<number, number[]>();
@@ -397,6 +400,7 @@ export function poseClip(rigFile: string, map: RigMap, rawSpec: ClipSpec, nudge?
     // The root is a track like any other once a key turns it, so every frame
     // has to carry it, including the ones where the turn is zero.
     seed(pose, [root, ...driven]);
+    for (const [j, k] of reaches) pose.setReach(j, k);
 
     let offset = add(
       add(
@@ -482,9 +486,10 @@ export function poseClip(rigFile: string, map: RigMap, rawSpec: ClipSpec, nudge?
     for (const w of wings) {
       const limp = nudge?.wings[w.id];
       const u = limp ? limp.amount[i]! : 0;
-      const shut = 1 - wingAt(t, w.side, "open");
+      const shut = Math.max(0, 1 - wingAt(t, w.side, "open") - (spec.wingOpen ?? 0));
       if (limp && !w.fold.length) foldWing(pose, skel, { ...w, fold: limp.fold }, u);
       else foldWing(pose, skel, w, shut + (1 - shut) * u);
+      flattenWing(pose, skel, w, (spec.wingFlat ?? 0) * (w.fold.length ? 1 - shut : 1) * (1 - u));
       const wing = (f: "spread" | "sweep" | "tuck") =>
         ((wingAt(t, w.side, f) + (map.wingRest?.[f] ?? 0) * shut) * (1 - u) + (limp?.hitch?.[f] ?? 0)) * w.side;
       bend(pose, w.chain, fwd, wing("spread"));
@@ -595,6 +600,7 @@ export function poseClip(rigFile: string, map: RigMap, rawSpec: ClipSpec, nudge?
     tracks,
     root,
     rootTranslations,
+    reaches,
     ...(scales.size ? { scales } : {}),
     legs,
     stride: 0,

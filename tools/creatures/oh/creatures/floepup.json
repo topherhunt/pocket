@@ -7,7 +7,9 @@
   "oh_idle": "quadruped/idle",
   "oh_sleep": "quadruped/side-sleep",
   "oh_alert": "quadruped/lookout",
-  "oh_eat": "quadruped/eat"
+  "oh_eat": "quadruped/eat",
+  "oh_swim": "quadruped/low-swim",
+  "oh_swimidle": "quadruped/swim-idle"
  },
  "tweaks": {
   "oh_flinch": {

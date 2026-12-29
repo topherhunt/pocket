@@ -344,21 +344,20 @@ export const DEFAULTS: GaitParams = {
   // "roll the left one +0.6 and the right one -0.6". The map's `side` carries
   // the sign, so a spec never has to know which way round the rig is built.
   // `wingTuck` is pose.ts's `tuck`: a roll about forward after the sweep.
-  // `wingLevel` 0..1 swings each wing from its bind elevation toward horizontal before
-  // the spread, so a moth bound with its wings raised in a V flies with them flat.
-  // `wingRoll` (radians, + brings the upper edge forward) then pitches each whole wing about the
-  // lateral axis at its root: a wing bound facing forward like a sail needs it to show the air a
-  // flat face, which no amount of spread or sweep does. Which sign is right depends on whether
-  // the bones run along the wing's top edge or its bottom -- check a top-view sheet.
   wingSpread: 0,
   wingSweep: 0,
   wingTuck: 0,
   wingBeat: 0,
   wingTwist: 0,
   wingFreq: 1,
-  wingLevel: 0,
+  // `wingFlat` 0..1 lays each wing level and straight out to the side, however it was bound, so its beat
+  // pushes air down (see wings.ts): every airborne clip sets it, and the other handles start from there.
+  // `wingTips` 0..1 moves the beat from every joint alike to the outer ones, so the shoulders stay still.
+  // `wingReach` draws the outer joints out to this many times their distance, for a wing too short to fly on.
   // `wingOpen` 0..1 opens a wing that names a `fold`: 0 stands with it folded, 1 is its spread bind.
-  wingRoll: 0,
+  wingFlat: 0,
+  wingTips: 0,
+  wingReach: 1,
   wingOpen: 0,
   armPitch: 0,
   armSpread: 0,
@@ -413,14 +412,29 @@ export interface Pair {
   side: number;
   chain: number[];
   fold: { joint: number; axis: Vec3; angle: number }[];
+  /** The turn at its root that lays it level for flight, see wings.ts. */
+  flat?: { axis: Vec3; angle: number };
+}
+
+/** Lay a wing `amount` (0..1) of the way flat for flight, the axis riding along with the body. */
+export function flattenWing(pose: Pose, skel: Skeleton, wing: Pair, amount: number): void {
+  if (!amount) return;
+  if (!wing.flat) throw new Error(`the spec lays wing ${wing.id} flat, and the rig map has no turn for it`);
+  const { axis, angle } = wing.flat;
+  pose.rotateWorld(wing.chain[0]!, qAxisAngle(qRotate(bodyTurn(pose, skel, wing), axis), angle * amount));
+}
+
+/** How far the clip has turned what a wing hangs from. */
+function bodyTurn(pose: Pose, skel: Skeleton, wing: Pair) {
+  const body = skel.parent.get(wing.chain[0]!);
+  if (!jointAt(skel, body)) throw new Error(`wing ${wing.id} hangs off no joint`);
+  return qMul(pose.rotation(body), qConj(decompose(skel.world(body)).rotation));
 }
 
 /** Turn a wing `amount` (0..1) of the way to its `fold`, the axes riding along with the body. */
 export function foldWing(pose: Pose, skel: Skeleton, wing: Pair, amount: number): void {
   if (!wing.fold.length || !amount) return;
-  const body = skel.parent.get(wing.chain[0]!);
-  if (!jointAt(skel, body)) throw new Error(`wing ${wing.id} hangs off no joint`);
-  const turn = qMul(pose.rotation(body), qConj(decompose(skel.world(body)).rotation));
+  const turn = bodyTurn(pose, skel, wing);
   for (const f of wing.fold)
     pose.rotateWorld(f.joint, qAxisAngle(qRotate(turn, f.axis), f.angle * amount));
 }
@@ -441,9 +455,13 @@ export function pairsOf(list: readonly PairMap[] | undefined, key: string, named
       axis: norm(f.axis),
       angle: f.angle,
     }));
-    return { id: p.id, side: p.side, chain, fold };
+    return { id: p.id, side: p.side, chain, fold, ...(p.flat ? { flat: p.flat } : {}) };
   });
 }
+
+/** Every wing joint past its root drawn out by `reach`. */
+export const reachesOf = (wings: readonly Pair[], reach: number): Map<number, number> =>
+  new Map(reach === 1 ? [] : wings.flatMap((w) => w.chain.slice(1).map((j): [number, number] => [j, reach])));
 
 /**
  * The map's arms split by kind: `jointed` ones carry shoulder/elbow/wrist and
@@ -518,6 +536,8 @@ export interface Solved {
   rootTranslations: number[];
   /** Node index -> flat [x,y,z, ...], for the joints a clip stretches. */
   scales?: Map<number, number[]>;
+  /** Node index -> how many times its bound distance from its parent it stands off, for the whole clip. */
+  reaches?: Map<number, number>;
   frames: { u: number; t: number; bob: number; sway: number; feet: Foot[] }[];
   legs: Limb[];
   stride: number;
@@ -594,6 +614,7 @@ export function solveClip(rigFile: string, map: RigMap, rawSpec: ClipSpec): Solv
   // touchdown the arm is furthest back. A body with no leg on that side swings it from phase 0.
   const armPhase = arms.jointed.map((a) => sameSideLeg(legs, a.side, lat)?.phase ?? 0);
 
+  const reaches = reachesOf(wings, spec.wingReach);
   const n = spec.samples;
   const times: number[] = [];
   const tracks = new Map<number, number[]>();
@@ -606,6 +627,7 @@ export function solveClip(rigFile: string, map: RigMap, rawSpec: ClipSpec): Solv
     times.push(u * spec.duration);
     const pose = poser(skel);
     seed(pose, driven);
+    for (const [j, k] of reaches) pose.setReach(j, k);
     if (root === null) root = rootOf(pose);
 
     // Body: the standing crouch, a vertical bob at twice the stride rate -- each
@@ -628,10 +650,12 @@ export function solveClip(rigFile: string, map: RigMap, rawSpec: ClipSpec): Solv
       freq: number,
       lagPer: number,
       phase = 0,
+      tips = 0,
     ) => {
       if (!amp || !list.length) return;
       list.forEach((j, k) => {
-        const a = (Math.sin(TAU * u * freq - k * lagPer + phase) * amp) / list.length;
+        const share = (1 - tips) / list.length + (tips * 2 * k) / (list.length * Math.max(1, list.length - 1));
+        const a = Math.sin(TAU * u * freq - k * lagPer + phase) * amp * (list.length > 1 ? share : 1);
         pose.rotateWorld(j, qAxisAngle(axis, a));
       });
     };
@@ -686,20 +710,11 @@ export function solveClip(rigFile: string, map: RigMap, rawSpec: ClipSpec): Solv
     // mirrored -- that is a phase offset, not a sign flip.
     for (const w of wings) {
       foldWing(pose, skel, w, 1 - spec.wingOpen);
-      if (spec.wingLevel) {
-        const v = sub(pose.pos(w.chain[w.chain.length - 1]!), pose.pos(w.chain[0]!));
-        bend(
-          pose,
-          w.chain,
-          fwd,
-          -Math.atan2(dot(v, up), Math.abs(dot(v, lat))) * spec.wingLevel * w.side,
-        );
-      }
-      if (spec.wingRoll) pose.rotateWorld(w.chain[0]!, qAxisAngle(lat, spec.wingRoll));
+      flattenWing(pose, skel, w, spec.wingFlat * (w.fold.length ? spec.wingOpen : 1));
       bend(pose, w.chain, fwd, (spec.wingSpread + (map.wingRest?.spread ?? 0) * (1 - spec.wingOpen)) * w.side);
       bend(pose, w.chain, up, (spec.wingSweep + (map.wingRest?.sweep ?? 0) * (1 - spec.wingOpen)) * w.side);
       bend(pose, w.chain, fwd, (spec.wingTuck + (map.wingRest?.tuck ?? 0) * (1 - spec.wingOpen)) * w.side);
-      wave(w.chain, spec.wingBeat * w.side, fwd, spec.wingFreq, 0.7);
+      wave(w.chain, spec.wingBeat * w.side, fwd, spec.wingFreq, 0.7, 0, spec.wingTips);
       wave(w.chain, spec.wingTwist, lat, spec.wingFreq, 0.5, Math.PI / 2);
     }
     for (const a of arms.plain) {
@@ -787,6 +802,7 @@ export function solveClip(rigFile: string, map: RigMap, rawSpec: ClipSpec): Solv
     tracks,
     root,
     rootTranslations,
+    reaches,
     frames,
     legs,
     stride,

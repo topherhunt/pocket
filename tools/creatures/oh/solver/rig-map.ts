@@ -32,6 +32,8 @@ export interface PairMap {
   chain: string[];
   /** A wing's standing carriage: turns in order about body-frame axes, taking it from its spread bind to the flank. */
   fold?: { bone: string; axis: Vec3; angle: number }[];
+  /** The turn at its root that lays it level for flight, see wings.ts. */
+  flat?: { axis: Vec3; angle: number };
 }
 
 /** An arm; one naming `shoulder`, `elbow` and `wrist` is posed joint by joint (arm.ts). */
@@ -73,6 +75,13 @@ export interface Spin {
   turns: number;
 }
 
+/** A lower jaw modelled hanging open, which works in every clip, see restless.ts; `shut` radians close it. */
+export interface Maw {
+  joint: string;
+  tip: Vec3;
+  shut: number;
+}
+
 export interface RigMap {
   note: string;
   plan: Plan;
@@ -108,6 +117,7 @@ export interface RigMap {
   dangle?: Dangle[];
   flicker?: Flicker[];
   spin?: Spin;
+  maw?: Maw;
   unclaimed: string[];
 }
 
@@ -204,8 +214,9 @@ export interface GaitParams {
   wingBeat: number;
   wingTwist: number;
   wingFreq: number;
-  wingLevel: number;
-  wingRoll: number;
+  wingFlat: number;
+  wingTips: number;
+  wingReach: number;
   wingOpen: number;
   armPitch: number;
   armSpread: number;

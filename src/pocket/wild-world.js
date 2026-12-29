@@ -9,7 +9,7 @@
 import { LIE_S, easeAir, pickClip } from './posture.js'
 import { mulberry32 } from '../sim/mathx.js'
 import { cellGroup, SPAWN } from './spawn.js'
-import { HABITATS, TIER_ORDER, WATER, reactionOf } from './habitat.js'
+import { HABITATS, TIER_ORDER, WATER, reactionOf, swimShareOf } from './habitat.js'
 import { STANDS_ABOVE } from './gather.js'
 import { CLEARING } from './clearing.js'
 import { levelScale } from './stats.js'
@@ -348,12 +348,12 @@ export class WildWorld {
     const swims = SWIMS.has(g.family) || g.pool === true
     let hx = m.x, hz = m.z
     if (!this.#ok(swims, hx, hz)) { hx = g.x; hz = g.z }
-    const amphibious = HABITATS[g.family].amphibious !== undefined
-    // An amphibious group lives together on the bank of its nearest water deep enough to swim in; a guard or blocker keeps its post.
-    const pool = amphibious && !m.guard && !m.blocks ? this.#ring(g.x, g.z, 0, (x, z) => this.#afloat(DRAFT, x, z)) : null
+    const banked = HABITATS[g.family].amphibious !== undefined, amphibious = swimShareOf(g.family, m.form) > 0
+    // A group with amphibious forms lives together on the bank of its nearest water deep enough to swim in; a guard or blocker keeps its post.
+    const pool = banked && !m.guard && !m.blocks ? this.#ring(g.x, g.z, 0, (x, z) => this.#afloat(DRAFT, x, z)) : null
     const den = (pool && this.#ring(pool.x, pool.z, 0, (x, z) => this.#ok(false, x, z))) ?? { x: g.x, z: g.z }
     hx += den.x - g.x; hz += den.z - g.z
-    if (amphibious && !this.#ok(false, hx, hz)) {
+    if (banked && !this.#ok(false, hx, hz)) {
       const bank = this.#ring(hx, hz, 0, (x, z) => this.#ok(false, x, z))
       if (bank) { hx = bank.x; hz = bank.z }
     }
@@ -449,7 +449,7 @@ export class WildWorld {
       const shore = this.#shore(cx, cz, rand() * 2 * Math.PI)
       if (shore) { cx = shore.x; cz = shore.z; reach = Math.min(reach, 3); wp.kind = 'drink'; wp.face = shore.face }
     }
-    if (c.amphibious && wp.kind !== 'drink' && wp.kind !== 'rest' && hash(...(c.herd ? c.gseed : c.seedKey), k, 0xd3)() < HABITATS[c.family].amphibious) {
+    if (c.amphibious && wp.kind !== 'drink' && wp.kind !== 'rest' && hash(...(c.herd ? c.gseed : c.seedKey), k, 0xd3)() < swimShareOf(c.family, c.form)) {
       const a0 = rand() * 2 * Math.PI, near = (WILD.walkShare * WILD.epoch * c.walkV) / 2, afloat = (x, z) => this.#afloat(c.draft, x, z)
       const dip = this.#ring(cx, cz, a0, afloat, near) ?? this.#ring(c.anchor.x, c.anchor.z, a0, afloat, near)
       if (dip) {

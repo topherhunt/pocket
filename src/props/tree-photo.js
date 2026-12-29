@@ -67,6 +67,7 @@ export const photoClump = (renderer, atlas, stems) => shootViews(renderer, atlas
     const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw)
     // The ribbons turn first: applyMatrix4 makes every normal unit length, which wipes the mark that tells one.
     const part = facing(id, geometry, out.clone().applyQuaternion(q.clone().invert())).applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, 0, z), q, new THREE.Vector3().setScalar(scale)))
+    for (const own of ['aMoss', 'aSnow']) part.deleteAttribute(own) // only some trees carry them, and a merge takes what all have
     part.setAttribute('color', new THREE.BufferAttribute(part.attributes.color.array.map((v) => v * (CARD_GAIN[id] ?? 1)), 3))
     return part
   })

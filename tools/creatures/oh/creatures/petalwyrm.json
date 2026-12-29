@@ -9,7 +9,8 @@
   "oh_fly": "quadruped/fly",
   "oh_idle": "quadruped/idle",
   "oh_walk": "quadruped/walk",
-  "oh_alert": "quadruped/lookout"
+  "oh_alert": "quadruped/lookout",
+  "oh_run": "quadruped/walk"
  },
  "tweaks": {
   "oh_attack2": {
@@ -34,8 +35,11 @@
     "head": 0.45
    }
   },
-  "oh_fly": {
-   "wingRoll": 1.15
+  "oh_run": {
+   "stride": 0.41,
+   "crouch": 0.05,
+   "duration": 0.62,
+   "stepHeight": 0.13
   }
  }
 }

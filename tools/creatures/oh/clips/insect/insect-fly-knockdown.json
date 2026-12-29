@@ -32,6 +32,7 @@
   "leg5Left",
   "leg5Right"
  ],
+ "wingOpen": 1, "wingFlat": 1,
  "keys": [
   {
    "t": 0,

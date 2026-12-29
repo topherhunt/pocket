@@ -4,7 +4,7 @@ import THREE from '../src/three-instance.js'
 import { RAGGED_TREES } from '../src/props/ragged/index.js'
 import { MOSS_STATES, shownIndex } from '../src/props/ragged/moss.js'
 import { BIOME_TREES, CARD_GAIN, TREE_SCALE } from '../src/props/nature.js'
-import { CLUMP_M, CLUMP_COUNT, CLUMP_REACH, SWAP_M, groupTrees, isFar, swapDistance } from '../src/game/world/tree-swap.js'
+import { CLUMP_COUNT, CLUMP_M, CLUMP_REACH, REACHES, SWAP_M, THIN, THIN_FROM, cullDistance, groupTrees, isFar, swapDistance } from '../src/game/world/tree-swap.js'
 
 const TRIANGLES = 1020, GIANT = 1500, PIECES = 60, SLIVER = 0.06, LEAF_FLOOR = 2, SKIRT = 0.75
 const LEAF = 2, RIBBON = 1, WOOD = 0
@@ -166,12 +166,15 @@ for (const [id, bare] of [['pine-ragged-white', 'pine-ragged'], ['pine-scots-whi
   assert.ok(mean('oak-ragged') >= pine, 'oaks average at least a pine')
   assert.ok(mean('mangrove-stilt') < pine && size['mangrove-stilt'][1] > size['pine-ragged'][0] * 0.85, 'mangroves average under the pines')
 
-  const wood = Array.from({ length: 400 }, (_, i) => ({ x: (i % 20) * 5 + (i * 7) % 3, z: Math.floor(i / 20) * 5 + (i * 5) % 4, clumps: i % 9 !== 0 })), groups = groupTrees(wood), all = groups.flatMap((g) => g.members)
+  const wood = Array.from({ length: 400 }, (_, i) => ({ x: (i % 20) * 5 + (i * 7) % 3, z: Math.floor(i / 20) * 5 + (i * 5) % 4, wood: i % 9 ? 'forest' : null })), groups = groupTrees(wood, { forest: [CLUMP_REACH] }), all = groups.flatMap((g) => g.members)
   assert.equal(new Set(all).size, all.length, 'no tree is in two clumps')
-  assert.ok(all.length > 200 && all.every((i) => wood[i].clumps), 'most of a wood gathers, and only trees that may')
+  assert.ok(all.length > 200 && all.every((i) => wood[i].wood), 'most of a wood gathers, and only trees that may')
   for (const g of groups) assert.ok(g.members.length === CLUMP_COUNT && g.members.every((m) => Math.hypot(wood[m].x - g.x, wood[m].z - g.z) <= g.r + 1e-9) && g.members.every((m) => Math.hypot(wood[m].x - wood[g.members[0]].x, wood[m].z - wood[g.members[0]].z) <= CLUMP_REACH), 'a clump is 4 near neighbours, all within its reach')
-  assert.deepEqual(groupTrees([0, 1, 2].map((x) => ({ x, z: 0, clumps: true }))), [], 'three trees stay three cards')
-  assert.ok(!isFar(100, CLUMP_M, true), 'nothing within 100 m is a clump')
+  assert.deepEqual(groupTrees([0, 1, 2].map((x) => ({ x, z: 0, wood: 'forest' })), REACHES), [], 'three trees stay three cards')
+  const loose = groupTrees(wood.filter((_, i) => i % 3 === 0), REACHES)
+  assert.ok(loose.some((g) => g.at > CLUMP_M) && loose.every((g) => !isFar(100, g.at, true)), 'nothing within 100 m is a clump, and a looser one starts farther off')
+  const left = (d, thin) => Array.from({ length: 1000 }, (_, i) => (i + 0.5) / 1000).filter((rank) => d < cullDistance(rank, thin)).length / 1000
+  for (const thin of Object.values(THIN)) assert.ok(left(THIN_FROM - 1, thin) === 1 && Math.abs(left(THIN_FROM * 2, thin) - 2 ** -thin.power) < 0.01 && Math.abs(left(1e5, thin) - thin.least) < 0.01, 'a wood stands whole to 200 m, then thins evenly to its least share')
   assert.equal(swapDistance(6), SWAP_M)
   assert.ok(isFar(SWAP_M * 0.95, SWAP_M, true) && !isFar(SWAP_M * 0.95, SWAP_M, false), 'a swap comes back nearer than it goes')
   console.log(`  ok   sizes and swaps      mean heights ${Object.keys(size).map((id) => `${id} ${mean(id).toFixed(1)}`).join(', ')}`)

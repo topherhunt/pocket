@@ -27,6 +27,7 @@ import { IDLE_MOTION, motionOf } from './solver/motion.ts'
 import { poseClip } from './solver/pose.ts'
 import { ragdollClip } from './solver/ragdoll.ts'
 import { stir } from './solver/restless.ts'
+import { flatTurns } from './solver/wings.ts'
 import { bodyFaults, footFaults, restFaults } from './solver/build.ts'
 import { drawSheet } from './sheet.mjs'
 import { tunedSpec as currentSpec } from '../anim/build.mjs'
@@ -54,8 +55,10 @@ export function candidateMap(id) {
   if (missing.length) throw new Error(`${id}: no ${missing.join(', ')}`)
   const idle = map.wings && map.clips.includes('idle') ? currentSpec('idle', map) : {}
   const wingRest = { spread: idle.wingSpread ?? 0, sweep: idle.wingSweep ?? 0, tuck: idle.wingTuck ?? 0 }
+  const flat = map.wings ? flatTurns(rigOf(id), map) : {}
   return {
     ...map,
+    ...(map.wings ? { wings: map.wings.map((w) => ({ ...w, flat: flat[w.id] })) } : {}),
     styles: undefined,
     clips: slots,
     extraClips: { ...own, ...Object.fromEntries(Object.entries(clips).map(([s, as]) => [s, { as }])) },
@@ -95,7 +98,7 @@ export function solveSlot(id, slot, map) {
   const solve = (s) => (s.kind !== 'pose' ? solveClip(source, map, s) : s.fit ? fitClip(source, map, s) : poseClip(source, map, s))
   const ragdoll = spec.kind === 'ragdoll' ? ragdollClip(source, map, spec, spec.ragdoll.from ? solve(read('oh_idle')) : null) : null
   const ending = LOOPS.test(slot) ? 'loop' : returns(spec) ? 'return' : 'stay'
-  const solved = stir(swingChains(ragdoll ?? solve(spec), map, ending), map, ending)
+  const solved = stir(swingChains(ragdoll ?? solve(spec), map, ending), map, ending, spec)
   return { spec, solved, ending, ragdoll }
 }
 
@@ -163,7 +166,7 @@ function build(id) {
     const bad = faultsOf(id, slot, map, clip)
     faults += bad.length
     const { solved } = clip
-    bakeClip({ source: rigOf(id), out: tmp, name: slot, times: solved.times, tracks: solved.tracks, root: solved.root, rootTranslations: solved.rootTranslations, scales: solved.scales })
+    bakeClip({ source: rigOf(id), out: tmp, name: slot, times: solved.times, tracks: solved.tracks, root: solved.root, rootTranslations: solved.rootTranslations, scales: solved.scales, reaches: solved.reaches })
     const a = readGlb(tmp)
     const anim = a.json.animations[0]
     const seen = new Map()

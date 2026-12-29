@@ -1,16 +1,17 @@
 /**
- * Parts that are never still, whatever the clip: the tongues of a fire, which wave, and a whirl of
- * smoke, which turns. A rig's `flicker` and `spin` name the joints, and once a clip is solved their
+ * Parts that are never still, whatever the clip: the tongues of a fire, which wave, a whirl of
+ * smoke, which turns, and a great maw, which gapes and gnashes. A rig's `flicker`, `spin` and `maw` name the joints, and once a clip is solved their
  * motion is laid over whatever it gave them. A flame is first drawn out of the bend it was modelled
- * in, to stand straight up off the body: a wave over a hooked tongue only ever looks like a hook. Both are functions of time alone and close over a
+ * in, to stand straight up off the body: a wave over a hooked tongue only ever looks like a hook. All are functions of time alone and close over a
  * clip that ends in the pose it began in, so every clip can cut to the idle without a jump.
  */
 
 import { type Quat, type Vec3, decompose } from "../glb.ts";
 import type { Ending } from "./dangle.ts";
 import { type Solved, namesOf } from "./gait.ts";
-import type { RigMap } from "./rig-map.ts";
-import { norm, qAxisAngle, qBetween, qConj, qMul, qNorm, qRotate, sub } from "./skeleton.ts";
+import { hitsOf } from "./library.ts";
+import type { ClipSpec, RigMap } from "./rig-map.ts";
+import { cross, norm, qAxisAngle, qBetween, qConj, qMul, qNorm, qRotate, sub } from "./skeleton.ts";
 
 /** Keys a second the clip is filled out to, since a solved idle has too few to carry a flicker. */
 const KEYS = 30;
@@ -23,12 +24,21 @@ const LAG = 0.2;
 /** The share of a death after which the fire dies down and the whirl runs out. */
 const SPENT = 0.6;
 
+/** Slow gapes of a maw a second, awake and asleep. */
+const GAPE = { awake: 0.4, asleep: 0.25 };
+/** How far past its modelled gape a maw opens before a bite, as a share of `shut`. */
+const WIDE = -0.3;
+
 const TAU = 2 * Math.PI;
 const IDENTITY: Quat = [0, 0, 0, 1];
 const UP: Vec3 = [0, 1, 0];
 const FORE: Vec3 = [1, 0, 0];
 const SIDE: Vec3 = [0, 0, 1];
 const frac = (v: number) => v - Math.floor(v);
+const ease = (a: number, b: number, t: number) => {
+  const u = Math.min(1, Math.max(0, (t - a) / (b - a)));
+  return u * u * (3 - 2 * u);
+};
 
 /** The turn `q`, its axis seen from inside a joint. */
 const qAbout = (q: Quat, inside: (v: Vec3) => Vec3): Quat => [...inside([q[0], q[1], q[2]]), q[3]];
@@ -63,9 +73,25 @@ function filled(solved: Solved): Solved {
   };
 }
 
-/** Lays the rig's flickering flames and spinning whirl over a solved clip. */
-export function stir(solved: Solved, map: RigMap, ending: Ending): Solved {
-  if (!map.flicker?.length && !map.spin) return solved;
+/**
+ * How far shut a maw is `t` seconds into a clip, 0 as modelled and 1 closed: a slow gape whose shut end
+ * gnashes three times, thrown wide ahead of each blow and snapped shut on it.
+ */
+function closure(t: number, cycle: number, spec: ClipSpec): number {
+  if (spec.fit?.lies) return 0.88 + 0.08 * Math.cos(TAU * cycle);
+  const p = frac(cycle);
+  const gnash = p > 0.3 && p < 0.75 ? 0.3 * Math.sin((3 * Math.PI * (p - 0.3)) / 0.45) ** 2 : 0;
+  let c = 0.52 - 0.42 * Math.cos(TAU * p) - gnash;
+  for (const hit of hitsOf(spec)) {
+    const held = ease(hit - 0.5, hit - 0.2, t) * (1 - ease(hit + 0.15, hit + 0.45, t));
+    c += (WIDE + (1 - WIDE) * ease(hit - 0.07, hit + 0.03, t) - c) * held;
+  }
+  return c;
+}
+
+/** Lays the rig's flickering flames, spinning whirl and working maw over a solved clip. */
+export function stir(solved: Solved, map: RigMap, ending: Ending, spec: ClipSpec): Solved {
+  if (!map.flicker?.length && !map.spin && !map.maw) return solved;
   const out = filled(solved);
   const { skel, times } = out;
   const { named } = namesOf(skel);
@@ -151,6 +177,19 @@ export function stir(solved: Solved, map: RigMap, ending: Ending): Solved {
         return k ? qMul(qAxisAngle(about[k - 1]!, -a), own) : own;
       }),
     );
+  }
+
+  if (map.maw) {
+    const { joint, tip, shut } = map.maw;
+    const [{ j, along, inside }] = bones([joint], tip) as [ReturnType<typeof bones>[number]];
+    const hinge = inside(norm(cross(along, UP)));
+    const whole = cycles(spec.fit?.lies ? GAPE.asleep : GAPE.awake);
+    turn(j, (q, i) => {
+      const u = times[i]! / span;
+      const slack = ending === "stay" ? ease(SPENT, 0.9, u) : 0;
+      const c = closure(times[i]!, whole * u, spec);
+      return qMul(q, qAxisAngle(hinge, shut * (c + (0.2 - c) * slack)));
+    });
   }
   return out;
 }

@@ -50,7 +50,7 @@ export function buildClip(id: string, name: string, map: RigMap = readRigMap(id)
   // Battles repeat only these two; every other clip is cut to from the idle, and played once.
   const repeats = /^(idle|move)\b/.test(baseName(name));
   const ending = repeats ? "loop" : returns(spec) ? "return" : "stay";
-  const solved = stir(swingChains(ragdoll ?? solve(spec), map, ending), map, ending);
+  const solved = stir(swingChains(ragdoll ?? solve(spec), map, ending), map, ending, spec);
   const out = path.join(workDir(id), `anim-${baseName(name)}.glb`);
   const baked = bakeClip({
     source,
@@ -61,6 +61,7 @@ export function buildClip(id: string, name: string, map: RigMap = readRigMap(id)
     root: solved.root,
     rootTranslations: solved.rootTranslations,
     scales: solved.scales,
+    reaches: solved.reaches,
   });
   const stats = diagnose(solved);
   if (ragdoll) stats.penetration = ragdoll.sunk;

@@ -12,6 +12,7 @@ import { launchChrome } from '../tmp/headless-chrome.mjs'
 import { Page, sleep } from './lib/cdp.mjs'
 import { readBatches } from '../tools/assets/batch.mjs'
 import { assetIndex } from '../tools/assets/index.mjs'
+import { glbJson } from '../tools/mesh/adaptive/stamp.mjs'
 
 const VITE_PORT = Number(process.env.ASSETS_VITE_PORT ?? 5491)
 const CDP_PORT = Number(process.env.ASSETS_CDP_PORT ?? 9491)
@@ -272,6 +273,18 @@ try {
     await until(`document.querySelectorAll('.qa-clip').length > 3`, 20000)
     const lit = JSON.parse(await js(`JSON.stringify(window.__assets.detailViews.map((v) => { const keys = []; v.scene.traverse((o) => { if (o.isMesh && o.geometry.attributes._glow) keys.push(o.material.customProgramCacheKey()) }); return keys }))`))
     check(lit.length > 3 && lit.every((keys) => keys.some((k) => k.includes('glow-'))), `every clip of ${id} glows, current and candidate`, `${lit.filter((k) => k.some((x) => x.includes('glow-'))).length} of ${lit.length} views`)
+  }
+  // Every kind of candidate clip has a place on the page.
+  const candidates = (a) => glbJson(`tools/creatures/work/${a.id}/oh.glb`).animations.map((c) => c.name)
+  const bySlot = new Map()
+  for (const a of assets.filter((x) => x.oh)) for (const name of candidates(a)) bySlot.set(name.replace(/\d+$/, ''), a)
+  check(bySlot.has('oh_swim') && bySlot.has('oh_swimidle'), 'some creature under review has swimming candidates', [...bySlot.keys()].join(', '))
+  for (const a of new Set(bySlot.values())) {
+    await open(a, 'lod0')
+    await until(`document.querySelectorAll('.qa-clip').length > 3`, 20000)
+    const have = JSON.parse(await js(`JSON.stringify([...document.querySelectorAll('#clips .cell')].map((c) => [...c.classList].find((n) => n.startsWith('qa-cell-')).slice(8)))`))
+    const want = candidates(a)
+    check(want.every((c) => have.includes(c)), `${a.id}'s page shows every candidate it has`, `missing ${want.filter((c) => !have.includes(c)).join(', ') || 'none'}`)
   }
   const flier = pick((a) => a.id === 'ashwing', 'ashwing')
   await open(flier, 'lod0')

@@ -90,9 +90,9 @@ The new style is the forest set's: colour, paint and fat shapes. About half of a
 Soon after the terrain is locked (00-requirements.md "Leafy and needly trees are cut from solid sheets", "Which plants stand"). The method and the 29 trees built are in [flora/ragged-trees.md](flora/ragged-trees.md), to be seen in `models.html?batch=24`. v17 and v18 plant only stand-ins (`src/v18/plant.js`).
 
 - [x] **Topher picks the trees of each biome** (00-requirements.md "The trees of each biome"; `BIOME_TREES` in `src/props/nature.js`).
-- [x] **Give each pick its far card**, and forest and snow their clump cards ([flora/ragged-trees.md](flora/ragged-trees.md) "What the game draws").
+- [x] **Give each pick its far card**, and their clump cards ([flora/ragged-trees.md](flora/ragged-trees.md) "What the game draws").
 - [ ] **Look at the test wood in the headset** (`tools/trees/wood/headset.html`, ready to run): the sizes, the swap, and whether 128 px pictures are sharp enough. Its speed test is under Performance testing.
-- [ ] **Plant them in the real terrain** once Topher says it is ready (v19) and its towns and roads are placed, which trees must keep clear of ([27-placing-content.md](27-placing-content.md)), in place of the stand-ins. The rule that places them is built and shown in `content-planning.html`; what is left is the game client's loading of it, planting only what is near the player. The older client at `/` still plants the discarded species (`src/game/world/foliage-art.js`).
+- [ ] **Plant them in the real terrain** once Topher says it is ready (v19) and its towns and roads are placed, which trees must keep clear of ([27-placing-content.md](27-placing-content.md)), in place of the stand-ins. They are placed, baked and shown in `content-planning.html`; what is left is the game client's loading of that bake. The older client at `/` still plants the discarded species (`src/game/world/foliage-art.js`).
 - [ ] **Fill the jobs the discarded plants had**, or drop them: see "Verdicts" in [flora/species.md](flora/species.md).
 
 ## The game content placer

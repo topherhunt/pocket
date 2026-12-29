@@ -1,4 +1,4 @@
-// The picked trees as the game draws them, on the test wood's page in a real browser: each species' far card is as bright as its mesh, averaged over the day and all round the sun, and walking through each biome's wood leaves every tree drawn exactly once.
+// The picked trees as the game draws them, on the test wood's page in a real browser: each species' far card is as bright as its mesh, averaged over the day and all round the sun, and walking through each biome's wood leaves every tree drawn exactly once, or not at all past its last distance.
 //
 //   node scripts/check-tree-cards-browser.mjs        (ASSETS_BASE=http://localhost:6271 to use a running dev server)
 import { spawn } from 'node:child_process'
@@ -59,8 +59,8 @@ async function walk() {
   for (let z = 0; z > -60; z -= 0.6) { w.rig.position.set(0, 0, z); await frame(); dissolved = Math.max(dissolved, t.stats.dissolving); clumped = Math.max(clumped, t.stats.clumps) }
   await new Promise((r) => setTimeout(r, 800))
   await frame()
-  const inClump = new Map(t.clumps.flatMap((c) => c.members.map((m) => [m, t.far.getVisibleAt(c.id)])))
-  const wrong = t.trees.flatMap((_, i) => { const n = t.near.getVisibleAt(i) + t.far.getVisibleAt(i) + (inClump.get(i) ?? 0); return n === 1 ? [] : [`${i}: ${n} times`] })
+  const inClump = new Map(t.clumps.flatMap((c) => c.members.map((m) => [m, t.far.getVisibleAt(c.id)]))), culled = new Set([...t.trees.flatMap((o, i) => (o.gone && !o.clumped ? [i] : [])), ...t.clumps.flatMap((c) => (c.on && c.gone ? c.members : []))])
+  const wrong = t.trees.flatMap((_, i) => { const n = t.near.getVisibleAt(i) + t.far.getVisibleAt(i) + (inClump.get(i) ?? 0); return n === (culled.has(i) ? 0 : 1) ? [] : [`${i}: ${n} times`] })
   return { trees: t.trees.length, dissolved, clumped, left: t.stats.dissolving, wrong: wrong.slice(0, 5) }
 }
 
@@ -76,8 +76,8 @@ try {
   for (const biome of await js('() => Object.keys(window.__wood.biomes)')) {
     await js(`() => window.__wood.show('${biome}')`)
     const w = await js(walk)
-    check(w.wrong.length === 0 && w.left === 0 && w.dissolved > 0, `${biome}: after a walk through ${w.trees} trees each is drawn once`, w.wrong.join(', ') || `${w.dissolved} dissolving at once, ${w.clumped} clumps`)
-    check((w.clumped > 0) === ['forest', 'snow'].includes(biome), `${biome}: ${w.clumped ? 'clumps' : 'no clumps'} far off`)
+    check(w.wrong.length === 0 && w.left === 0 && w.dissolved > 0, `${biome}: after a walk through ${w.trees} trees each is drawn once, or culled`, w.wrong.join(', ') || `${w.dissolved} dissolving at once, ${w.clumped} clumps`)
+    if (['forest', 'snow'].includes(biome)) check(w.clumped > 0, `${biome}: clumps far off`)
   }
   const problems = page.events.filter((e) => e.method === 'Runtime.exceptionThrown' || (e.method === 'Runtime.consoleAPICalled' && e.params.type === 'error')).map((e) => e.params.exceptionDetails?.exception?.description ?? e.params.args?.map((a) => a.value ?? a.description).join(' '))
   check(problems.length === 0, 'no errors on the way', [...new Set(problems)].slice(0, 4).join(' | ').slice(0, 600))

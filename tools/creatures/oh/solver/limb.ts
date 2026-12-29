@@ -16,6 +16,7 @@ import {
   qRotate,
   sub,
   xformDir,
+  scale,
 } from "./skeleton.ts";
 
 const IDENTITY: M34 = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0];
@@ -32,6 +33,8 @@ export interface Pose {
   rotation(j: number): Quat;
   localRotation(j: number): Quat;
   localTranslation(j: number): Vec3;
+  /** Draw joint `j` out to `k` times its distance from its parent. */
+  setReach(j: number, k: number): void;
   /** Rotate joint `j` by `delta` about its own origin, `delta` given in world space. */
   rotateWorld(j: number, delta: Quat): void;
   posed(): Map<number, Quat>;
@@ -54,6 +57,7 @@ export function poser(skel: Skeleton): Pose {
       return [r, p === undefined ? IDENTITY : skel.world(p)];
     }),
   );
+  const reach = new Map<number, number>();
   let offset: Vec3 = [0, 0, 0];
   let cache: Map<number, M34> | null = null;
 
@@ -63,7 +67,7 @@ export function poser(skel: Skeleton): Pose {
     // A world offset on the root has to be expressed in the root's parent space,
     // which is also the space glTF's translation channel is written in.
     const top = above.get(j);
-    const t = top ? add(rest.translation, xformDir(invert(top), offset)) : rest.translation;
+    const t = top ? add(rest.translation, xformDir(invert(top), offset)) : scale(rest.translation, reach.get(j) ?? 1);
     return compose(t, q, rest.scale);
   };
 
@@ -82,6 +86,10 @@ export function poser(skel: Skeleton): Pose {
     roots,
     setLocal(j, q) {
       local.set(j, q);
+      cache = null;
+    },
+    setReach(j, k) {
+      reach.set(j, k);
       cache = null;
     },
     setOffset(v) {

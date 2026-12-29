@@ -1,9 +1,5 @@
 {
- "ships": {
-  "fly": [
-   "fly"
-  ]
- },
+ "ships": {},
  "clips": {
   "oh_idle": "bird/idle",
   "oh_walk": "bird/walk",
@@ -1095,6 +1091,47 @@
    "fit": {
     "returns": true
    }
+  }
+ },
+ "own": {
+  "oh_fly": {
+   "note": "For a creature that lives on the wing: a moth, a bat-thing, a wisp with wings. The map names `wings` (and may name several pairs, each a mirrored pair). Flying in place: fast deep beats with the wings levelled out to horizontal (`wingLevel`) whatever elevation they were modelled at, the body hanging slightly nose-up and bobbing on each downstroke, any legs dangling and swinging under it.",
+   "duration": 1.5,
+   "samples": 90,
+   "airborne": true,
+   "stride": 0,
+   "duty": 1,
+   "stepHeight": 0,
+   "toeOff": 0,
+   "crouch": -0.05,
+   "bodyBob": 0.03,
+   "bobFreq": 6,
+   "bobPhase": 1.5708,
+   "spinePitch": 0.5,
+   "tailSway": 0.15,
+   "tailLift": 0.12,
+   "headBob": 0.02,
+   "wingSpread": 0.2,
+   "wingBeat": 1.05,
+   "wingTwist": 0.25,
+   "wingFreq": 6,
+   "legDangle": 0.25,
+   "tailLiftFreq": 6,
+   "dangleFreq": 1,
+   "legHold": {
+    "hindLeft": {
+     "fore": -0.12,
+     "lift": 0.08,
+     "pitch": 1.1
+    },
+    "hindRight": {
+     "fore": -0.12,
+     "lift": 0.08,
+     "pitch": 1.1
+    }
+   },
+   "wingOpen": 1,
+   "wingFlat": 1
   }
  }
 }

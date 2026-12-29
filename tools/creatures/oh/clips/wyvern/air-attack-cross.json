@@ -40,11 +40,12 @@
      "right": {
       "raise": 1.7,
       "elbow": 0.5,
-      "spread": 1.0
+      "spread": 1
      }
     },
     "wings": {
-     "spread": 0.6
+     "spread": 0.6,
+     "open": 1
     }
    }
   },
@@ -83,7 +84,7 @@
    "t": 0.58,
    "pose": {
     "root": {
-     "pitch": 0.0,
+     "pitch": 0,
      "fore": 0.02
     },
     "spine": {
@@ -93,7 +94,7 @@
      "left": {
       "raise": 1.7,
       "elbow": 0.6,
-      "spread": 1.0
+      "spread": 1
      },
      "right": {
       "raise": 1.6,
@@ -102,7 +103,8 @@
      }
     },
     "wings": {
-     "spread": 0.7
+     "spread": 0.7,
+     "open": 1
     },
     "tail": {
      "pitch": 0.35
@@ -152,6 +154,9 @@
       "elbow": 0.5,
       "spread": 0.2
      }
+    },
+    "wings": {
+     "open": 0.5
     }
    }
   },

@@ -33,5 +33,6 @@
    "headYaw": 0.14,
    "tailSway": 0.5
   }
- }
+ },
+ "ships": {}
 }

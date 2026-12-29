@@ -16,7 +16,7 @@
  "tailSway": 0.3,
  "tailLift": 0.2,
  "tailLag": 1.1,
- "wingBeat": 0.9,
+ "wingOpen": 1, "wingFlat": 1, "wingBeat": 0.9,
  "wingTwist": 0.25,
  "wingFreq": 4
 }

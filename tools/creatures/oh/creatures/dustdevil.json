@@ -9,7 +9,8 @@
   "oh_eat": "quadruped/eat",
   "oh_idle": "quadruped/idle",
   "oh_walk": "quadruped/walk",
-  "oh_alert": "quadruped/lookout"
+  "oh_alert": "quadruped/lookout",
+  "oh_attack3": "quadruped/low-attack-tail-club"
  },
  "tweaks": {
   "oh_attack": {
@@ -33,6 +34,149 @@
     "root": 0.55,
     "spine": 0.8
    }
+  }
+ },
+ "ships": {},
+ "own": {
+  "oh_attack2": {
+   "kind": "pose",
+   "note": "Battle bite, in place: the world closes the distance, so the feet never leave their rest spots and the root ends where it began. Sinks onto bent legs with the head reared back, lunges the body forward over the planted feet as the head snaps down into a bite, shakes it, and pulls back. Rigs pick another archetype with `styles: { attack: <style> }` (attack-ram, attack-maul, attack-tail, attack-stomp).",
+   "samples": 40,
+   "crouch": 0.03,
+   "limits": {
+    "fold": 2.6
+   },
+   "keys": [
+    {
+     "t": 0,
+     "pose": {}
+    },
+    {
+     "t": 0.28,
+     "pose": {
+      "root": {
+       "lift": -0.16,
+       "fore": -0.1,
+       "pitch": -0.06
+      },
+      "spine": {
+       "pitch": -0.15
+      },
+      "head": {
+       "pitch": -0.8
+      },
+      "tail": {
+       "pitch": 0.1
+      }
+     }
+    },
+    {
+     "t": 0.42,
+     "pose": {
+      "root": {
+       "lift": -0.18,
+       "fore": 0.2,
+       "pitch": 0.16
+      },
+      "spine": {
+       "pitch": 0.22
+      },
+      "head": {
+       "pitch": 0.7
+      },
+      "tail": {
+       "pitch": -0.3
+      }
+     }
+    },
+    {
+     "t": 0.52,
+     "pose": {
+      "root": {
+       "lift": -0.18,
+       "fore": 0.18,
+       "pitch": 0.15
+      },
+      "spine": {
+       "pitch": 0.2,
+       "yaw": 0.1
+      },
+      "head": {
+       "pitch": 0.59,
+       "yaw": 0.4,
+       "roll": 0.35
+      },
+      "tail": {
+       "pitch": -0.25,
+       "yaw": -0.35
+      }
+     }
+    },
+    {
+     "t": 0.62,
+     "pose": {
+      "root": {
+       "lift": -0.18,
+       "fore": 0.18,
+       "pitch": 0.15
+      },
+      "spine": {
+       "pitch": 0.2,
+       "yaw": -0.1
+      },
+      "head": {
+       "pitch": 0.59,
+       "yaw": -0.4,
+       "roll": -0.35
+      },
+      "tail": {
+       "pitch": -0.25,
+       "yaw": 0.35
+      }
+     }
+    },
+    {
+     "t": 0.72,
+     "pose": {
+      "root": {
+       "lift": -0.17,
+       "fore": 0.15,
+       "pitch": 0.13
+      },
+      "spine": {
+       "pitch": 0.17
+      },
+      "head": {
+       "pitch": 0.52,
+       "yaw": 0.2,
+       "roll": 0.15
+      },
+      "tail": {
+       "pitch": -0.2
+      }
+     }
+    },
+    {
+     "t": 0.94,
+     "pose": {
+      "root": {
+       "lift": -0.08,
+       "fore": -0.05,
+       "pitch": -0.03
+      },
+      "head": {
+       "pitch": -0.25
+      },
+      "tail": {
+       "pitch": -0.1
+      }
+     }
+    },
+    {
+     "t": 1.25,
+     "pose": {}
+    }
+   ]
   }
  }
 }

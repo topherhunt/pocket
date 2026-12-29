@@ -8,6 +8,7 @@
   "fold": 2.6,
   "hipLimit": 1.6
  },
+ "wingOpen": 1, "wingFlat": 1,
  "keys": [
   {
    "t": 0,

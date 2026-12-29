@@ -1690,3 +1690,8 @@
 {"at":"2026-12-29T10:48:59.781Z","manifest":"villages-leafkin","id":"leafkin-houses-a","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
 {"at":"2026-12-29T10:49:03.581Z","manifest":"villages-leafkin","id":"leafkin-village","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
 {"at":"2026-12-29T10:49:05.388Z","manifest":"villages-leafkin","id":"leafkin-props","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-29T12:10:26.626Z","manifest":"villages-leafkin","id":"leafkin-inns","model":"google/gemini-nano-banana-3","cost":0.052674}
+{"at":"2026-12-29T12:10:36.890Z","manifest":"villages-leafkin","id":"leafkin-houses-b-clean","model":"google/gemini-nano-banana-3","cost":0.0573465}
+{"at":"2026-12-29T12:10:37.422Z","manifest":"villages-leafkin","id":"leafkin-kettle-house","model":"google/gemini-nano-banana-3","cost":0.062061}
+{"at":"2026-12-29T12:10:56.411Z","manifest":"villages-leafkin","id":"leafkin-inns-flux","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-29T12:11:30.739Z","manifest":"villages-leafkin","id":"leafkin-kettle-house","model":"google/gemini-nano-banana-3","cost":0.055632}

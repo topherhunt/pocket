@@ -14,10 +14,10 @@ One small step at a time, each waiting for Topher: ideas in text, then concept a
 | Human, jungle | picked from its own concept art; the inn, the four shops and the nine houses are meshed and approved (2026-12-20) |
 | Human, desert | picked from its own concept art; the inn, the four shops and the nine houses are meshed and approved (2026-12-20) |
 | Human, canyon | picked from its own concept art; the inn, the four shops and the nine houses are meshed and approved (2026-12-20) |
-| Leafkin | first concept art, awaiting Topher's picks (`tools/concept/villages-leafkin.json`) |
+| Leafkin | houses, shops and elder's hall picked from concept art; the inn awaits a pick from `leafkin-inns` ("The Leafkin picks" below) |
 | Everything else | ideas in text |
 
-Art: `tools/concept/villages-desert.json`, `villages-canyon.json`, `villages-jungle.json` and `villages-swamp.json` (FLUX 3.1), `villages-v2.json` (forest and snow, gritty 3D look, made to be meshed) and `villages-v1.json` (hand-drawn look, kept), each output in `../art/` under its own name; browse both in `../art/index.html`. Each building to be meshed first gets a picture of its own, redrawn from its crop of the lineup with any fix asked for (`tools/concept/villages-mesh.json`), because the mesher reads one building per image. View the meshes in `/models.html` on the dev server.
+Art: `tools/concept/villages-desert.json`, `villages-canyon.json`, `villages-jungle.json` and `villages-swamp.json` (FLUX 3.1), `villages-leafkin.json` (FLUX 3.1, then Nano Banana 3 in its `clean` styles), `villages-v2.json` (forest and snow, gritty 3D look, made to be meshed) and `villages-v1.json` (hand-drawn look, kept), each output in `../art/` under its own name; browse both in `../art/index.html`. Each building to be meshed first gets a picture of its own, redrawn from its crop of the lineup with any fix asked for (`tools/concept/villages-mesh.json`), because the mesher reads one building per image. View the meshes in `/models.html` on the dev server.
 
 ## The picks
 
@@ -31,6 +31,16 @@ Topher's, forest and snow 2026-12-16 from the v2 lineups, swamp, jungle, canyon 
 | Alchemist | as drawn | as drawn | `alchemist` 2 | `alchemist` 2; its pot and pipe need not join up, since both go into the roof | `alchemist` 2 | `alchemist` 3 |
 | Trading post | add a front door beside the awning | as drawn | `trading` 3 | `trading` 3 | `trading` 3 | `trading` 3 |
 | Creature handler | larger, without the pen | slightly larger, without the pen | `handler` 1 | `handler` 3 | `handler` 1 | `handler` 1 |
+
+### The Leafkin picks
+
+Topher's, 2026-12-29, from `villages-leafkin`.
+
+- **Houses:** `leafkin-houses-a` 1 ("passable") and 3 ("great"); `leafkin-houses-b` 1, 2, 4 and 5 as drawn, and 3 as one taller stump, not two logs stacked (`leafkin-kettle-house`). `-a` 2 has no doorway, 4 no interior and 5 no door.
+- **Trading post:** as drawn in `leafkin-shops`. **Alchemist:** as drawn, but judge the mesh early: it is complex and its mushrooms may not show up.
+- **Elder's hall:** `leafkin-elder-hall` 2, the bell held in the branches.
+- **Inn:** bigger and grander than `leafkin-shops` drew it.
+- **Style:** simple, clean and sunny with clearly separate colours, like `forest-shops`. Use a `clean` style with Nano Banana 3. FLUX 3.1 takes the colours but keeps rough bark and ivy. Describe a building in words: redrawing it from a gritty picture carries the grit over.
 
 ## What makes a village vivid
 

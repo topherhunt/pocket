@@ -20,6 +20,7 @@
  "fit": {
   "returns": true
  },
+ "wingOpen": 1, "wingFlat": 1,
  "keys": [
   {
    "t": 0,

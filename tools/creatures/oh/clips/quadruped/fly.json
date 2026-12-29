@@ -22,7 +22,7 @@
   "tailSway": 0.15,
   "wingOpen": 1,
   "wingFreq": 2,
-  "wingBeat": 1.0,
+  "wingFlat": 1, "wingTips": 0.7, "wingBeat": 1.0,
   "wingTwist": 0.15,
   "legHold": {
     "frontLeft": {

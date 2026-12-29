@@ -9,7 +9,7 @@ export const REACTIONS = ['flee', 'stalk', 'ignore', 'display', 'defend'] // bib
 export const TIER_ORDER = ['H', 'C', 'S', 'F', 'A']
 
 // Each ground is a signal the spawn rule reads at a point (src/pocket/spawn.js GROUND_FIT). `stream` and `still`
-// are in the water; a family whose grounds are all water swims, and an `amphibious` one lives on the bank and swims for fun, for that share of its waypoints.
+// are in the water; a family whose grounds are all water swims, and an `amphibious` one lives on the bank and swims for fun, for that share of its waypoints: one share for the family, or one per form that swims.
 export const GROUNDS = {
   open: 'few or no trees on gentle ground: clearings, meadows, flats, dunes, snowfields',
   edge: 'where the wood thins into the open: glade and treeline edges, hedgerows, thickets',
@@ -107,7 +107,7 @@ export const HABITATS = {
   Shardback: { forms: { Pebblepup: 'H', Avalanche: 'F' }, biomes: ['snow'], ground: ['steep', 'high'], group: [1, 2], hours: ALL_DAY, diet: 'herb', active: 'day', reacts: { Pebblepup: 'flee', Avalanche: 'ignore' }, nest: ['steep'] },
   Glacite: { forms: { Rimeling: 'H', Shardreaper: 'S' }, biomes: ['snow'], ground: ['high', 'steep'], group: [1, 2], hours: ALL_DAY, diet: 'pred', active: 'day', reacts: { Rimeling: 'ignore', Shardreaper: 'stalk' }, nest: ['high'] },
   Peakstalker: { forms: { Snowcub: 'H', Peakstalker: 'F' }, biomes: ['snow'], ground: ['high', 'steep', 'far'], group: [1, 1], hours: ['dawn', 'dusk', 'night'], diet: 'pred', active: 'night', reacts: { Snowcub: 'flee', Peakstalker: 'stalk' } },
-  Floeseal: { forms: { Floepup: 'H', Bergtusk: 'F' }, biomes: ['snow'], ground: ['still', 'bank', 'cave'], group: [2, 6], hours: ALL_DAY, diet: 'herb', active: 'day', reacts: { Floepup: 'flee', Bergtusk: 'defend' }, nest: ['bank', 'still'] },
+  Floeseal: { forms: { Floepup: 'H', Bergtusk: 'F' }, biomes: ['snow'], amphibious: { Floepup: 0.5 }, ground: ['still', 'bank', 'cave'], group: [2, 6], hours: ALL_DAY, diet: 'herb', active: 'day', reacts: { Floepup: 'flee', Bergtusk: 'defend' }, nest: ['bank', 'still'] },
   Rimehorn: { forms: { Shagcalf: 'H', Rimehorn: 'S' }, biomes: ['snow'], ground: ['open', 'high'], group: [3, 8], hours: ['dawn', 'day', 'dusk'], diet: 'herb', active: 'day', reacts: { Shagcalf: 'flee', Rimehorn: 'defend' } },
   Whiteout: { forms: { Pallid: 'C', Whiteout: 'S' }, biomes: ['snow'], ground: ['open', 'high', 'far'], group: [1, 2], hours: ['night'], diet: 'pred', active: 'night', reacts: 'stalk', nest: ['far'] },
   Drifthare: { forms: { Drifthare: 'C' }, biomes: ['snow'], ground: ['open'], group: [1, 3], hours: ['dawn', 'dusk', 'night'], diet: 'herb', active: 'night', reacts: 'flee' },
@@ -142,6 +142,12 @@ export function reactionOf(family, form) {
   const r = H.reacts[form]
   if (!r) throw new Error(`reactionOf: ${family} has no reaction for ${form}`)
   return r
+}
+
+/** The share of its waypoints `form` of `family` spends in the water, 0 for one that never swims for fun. */
+export function swimShareOf(family, form) {
+  const share = HABITATS[family].amphibious
+  return (typeof share === 'object' ? share[form] : share) ?? 0
 }
 
 /** Whether `hour` (0..24) falls in one of `hours`. */

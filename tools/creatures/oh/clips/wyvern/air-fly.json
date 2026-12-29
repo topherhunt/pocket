@@ -40,7 +40,7 @@
  "armSpread": 0.14,
  "wingSpread": 0.34,
  "wingSweep": -0.12,
- "wingBeat": 1.0,
+ "wingOpen": 1, "wingFlat": 1, "wingBeat": 1.0,
  "wingTwist": 0.3,
  "wingFreq": 1
 }

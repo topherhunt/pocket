@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs'
 
 import * as THREE from 'three'
 
-import { ALL_DAY, GROUNDS, HABITATS, HOURS, REACTIONS, SURFACE, TIER_ORDER, UNSEEN, WATER, WOODED, inHours, reactionOf } from '../src/pocket/habitat.js'
+import { ALL_DAY, GROUNDS, HABITATS, HOURS, REACTIONS, SURFACE, TIER_ORDER, UNSEEN, WATER, WOODED, inHours, reactionOf, swimShareOf } from '../src/pocket/habitat.js'
 import { BIOME_TIER, START_RING, TierField, safeThreads, wildBand } from '../src/pocket/danger.js'
 import { SPAWN, WaterIndex, cellGroup, groupAt, regimeAt, siteQuery } from '../src/pocket/spawn.js'
 import { SEED } from '../src/v2/config.js'
@@ -443,26 +443,29 @@ for (const reaction of ['defend', 'display']) {
 }
 
 // The amphibious families live on the bank and swim for fun: both, by turns, and the same on every client.
-for (const [family, names, least, most] of [['Weirwright', 'Brookrunners and Weirwrights', 0.2, 0.6], ['Dirgetoad', 'Bogpips and Dirgetoads', 0.4, 0.6]]) {
-  const night = (seconds) => ({ day: 2, hour: 22, seconds })
+for (const [family, names, least, most] of [['Weirwright', 'Brookrunners and Weirwrights', 0.2, 0.6], ['Dirgetoad', 'Bogpips and Dirgetoads', 0.4, 0.6], ['Floeseal', 'Floepups', 0.2, 0.6]]) {
   const spent = new Map(), bad = []
-  let agreed = 0, apart = 0, jump = 0
-  const homes = spots(400, 71, (x, z) => { for (let a = 0; a < 8; a++) if (WI.waterLevel(x + 15 * Math.cos(a), z + 15 * Math.sin(a)) !== null) return true; return false })
+  let agreed = 0, apart = 0, jump = 0, ashore = 0
+  // Floeseals are too rare to meet at random: watch the groups with water in reach, from far enough off not to scare them.
+  const deepNear = (g) => [6, 10, 14, 18].some((r) => [0, 1, 2, 3, 4, 5, 6, 7].some((a) => { const x = g.x + r * Math.cos(a * Math.PI / 4), z = g.z + r * Math.sin(a * Math.PI / 4), wl = WI.waterLevel(x, z); return wl !== null && wl - WI.height(x, z) > 0.5 }))
+  const homes = family === 'Floeseal' ? groups.filter((g) => g.family === family && g.cell && deepNear(g)).map((g) => ({ x: g.x + 70, z: g.z, day: g.day, hour: g.hour }))
+    : spots(400, 71, (x, z) => { for (let a = 0; a < 8; a++) if (WI.waterLevel(x + 15 * Math.cos(a), z + 15 * Math.sin(a)) !== null) return true; return false }).map((s) => ({ ...s, day: 2, hour: 22 }))
   let packs = 0
   for (const spot of homes) {
     if (packs >= 4) break
-    const you = { ...spot, yaw: 0 }, w = WI.newWorld()
-    w.warm(you, night(0))
+    const you = { x: spot.x, z: spot.z, yaw: 0 }, w = WI.newWorld(), at = (seconds) => ({ day: spot.day, hour: spot.hour, seconds })
+    w.warm(you, at(0))
     const mine = w.creatures.filter((c) => c.family === family && !c.resting)
     if (!mine.length) continue
     packs++
     for (const o of w.creatures) o.calmUntil = Infinity
     const last = new Map()
     for (let t = 0.25; t <= 300; t += 0.25) {
-      w.update(you, night(t), 0.25)
+      w.update(you, at(t), 0.25)
       for (const c of mine) {
         if (c.mode !== 'wander' || c.rejoin !== null || c.dying !== null) { last.delete(c.id); continue }
         const wl = WI.waterLevel(c.x, c.z), deep = wl === null ? 0 : wl - WI.height(c.x, c.z)
+        if (swimShareOf(c.family, c.form) === 0) { ashore++; if (c.swims || c.anim.startsWith('swim')) bad.push(`${c.form} swims`); continue }
         if (c.swims !== deep > c.draft) bad.push(`${c.form} ${c.swims ? 'swims' : 'walks'} in ${deep.toFixed(2)} m`)
         const own = spent.get(c.id) ?? { bank: 0, water: 0, frolic: 0 }
         spent.set(c.id, own)
@@ -474,7 +477,7 @@ for (const [family, names, least, most] of [['Weirwright', 'Brookrunners and Wei
       }
     }
     const late = WI.newWorld()
-    late.warm(you, night(299)); late.update(you, night(300), 1)
+    late.warm(you, at(299)); late.update(you, at(300), 1)
     for (const c of mine) {
       const o = late.byId.get(c.id)
       if (!o || c.mode !== 'wander' || o.mode !== 'wander') continue
@@ -486,7 +489,8 @@ for (const [family, names, least, most] of [['Weirwright', 'Brookrunners and Wei
   const swam = [...spent.values()].filter((o) => o.water > 0), sum = (k) => swam.reduce((n, o) => n + o[k], 0)
   const share = sum('water') / (sum('water') + sum('bank')), both = swam.filter((o) => o.bank > 0).length
   check(both >= 3 && share >= least && share <= most && sum('frolic') > 0, `${names} near water spend ${100 * least}-${100 * most}% of their time in it, some of that swimming about`, `${(100 * share).toFixed(0)}%; ${both} of ${spent.size} did both, in ${packs} groups`)
-  check(bad.length === 0, `${names} swim wherever the water floats them and walk elsewhere`, bad.slice(0, 3).join('; '))
+  check(bad.length === 0, `${names} swim wherever the water floats them and walk elsewhere${family === 'Floeseal' ? ', and a Bergtusk never swims' : ''}`, bad.slice(0, 3).join('; '))
+  if (family === 'Floeseal') check(ashore > 0, 'a Bergtusk was watched beside them', `${ashore} samples`)
   check(jump < 1.6, `${names} never jump`, `fastest ${jump.toFixed(2)} of its walking speed`)
   check(agreed > 0 && apart <= 0.05, `a client that arrives later sees ${names} in the same place`, `${agreed} creatures, worst ${apart.toFixed(3)} m`)
 }

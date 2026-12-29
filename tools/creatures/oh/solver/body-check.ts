@@ -142,7 +142,7 @@ export function readSkin(file: string): Skin {
 
 /** Every joint's world matrix in frame `i` of a solved clip. */
 export function worldsAt(solved: Solved, i: number): Map<number, M34> {
-  const { skel, tracks, root, rootTranslations, scales } = solved;
+  const { skel, tracks, root, rootTranslations, scales, reaches } = solved;
   const out = new Map<number, M34>();
   const visit = (j: number, parent: M34 | null) => {
     const q = tracks.get(j);
@@ -156,6 +156,8 @@ export function worldsAt(solved: Solved, i: number): Map<number, M34> {
           size ?? [1, 1, 1],
         )
       : ([...local] as M34);
+    const reach = reaches?.get(j);
+    if (reach !== undefined) for (const k of [9, 10, 11] as const) turned[k] *= reach;
     if (j === root) {
       turned[9] = rootTranslations[i * 3]!;
       turned[10] = rootTranslations[i * 3 + 1]!;

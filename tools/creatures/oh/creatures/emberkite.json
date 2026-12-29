@@ -2,14 +2,15 @@
  "clips": {
   "oh_attack": "openheroes/gloomwing-attack",
   "oh_attack2": "quadruped/attack-tail",
-  "oh_flinch": "quadruped/odd-flinch-flare",
+  "oh_flinch": "quadruped/flinch",
   "oh_knockdown": "quadruped/odd-knockdown-flop",
   "oh_sleep": "quadruped/sleep",
   "oh_fly": "quadruped/fly",
   "oh_idle": "quadruped/idle",
   "oh_walk": "quadruped/walk",
   "oh_alert": "quadruped/lookout",
-  "oh_eat": "quadruped/low-eat"
+  "oh_eat": "quadruped/low-eat",
+  "oh_run": "quadruped/walk"
  },
  "tweaks": {
   "oh_attack": {
@@ -27,8 +28,12 @@
    "wingBeat": 0.09,
    "wingFreq": 1
   },
-  "oh_fly": {
-   "wingRoll": 1.15
+  "oh_run": {
+   "stride": 0.41,
+   "crouch": 0.06,
+   "stepHeight": 0.13,
+   "duration": 0.62
   }
- }
+ },
+ "ships": {}
 }
