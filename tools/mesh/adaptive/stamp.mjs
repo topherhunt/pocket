@@ -4,6 +4,8 @@
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { readGlbChunks, viewOf, webpSize } from '../../tripo-pack.mjs'
 
 /** Raised when the method improves enough that every mesh should be built again. */
@@ -34,9 +36,12 @@ export function shipMap(bytes, stamp, mask = null) {
   return { map, stamp: { ...stamp, map: mapHash(map) } }
 }
 
-/** An image's WebP bytes as an RGBA PAM: `{ pam, start }`, its texels from byte `start`. */
+/** An image's WebP bytes as an RGBA PAM: `{ pam, start }`, its texels from byte `start`. Through a file, since dwebp now and then hangs reading a pipe. */
 export function decodeMap(bytes) {
-  const r = spawnSync('dwebp', ['-quiet', '-pam', '-o', '-', '--', '-'], { input: bytes, maxBuffer: 1 << 28 })
+  const file = path.join(os.tmpdir(), `map-${process.pid}.webp`)
+  fs.writeFileSync(file, bytes)
+  const r = spawnSync('dwebp', ['-quiet', '-pam', '-o', '-', '--', file], { maxBuffer: 1 << 28 })
+  fs.unlinkSync(file)
   if (r.status !== 0) throw new Error(`dwebp failed (brew install webp): ${r.error?.message ?? r.stderr}`)
   const pam = r.stdout, start = pam.indexOf('ENDHDR\n') + 7
   if (start < 7 || !pam.toString('latin1', 0, start).includes('DEPTH 4')) throw new Error('dwebp wrote no RGBA PAM')

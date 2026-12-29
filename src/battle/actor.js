@@ -2,7 +2,7 @@
 import THREE from '../three-instance.js'
 import { loadRoster, lodGeometry, makeMaterial } from '../v2/render/wild-creatures.js'
 import { levelScale } from '../pocket/stats.js'
-import { flies, flyOnly, hoverM, knockdownAt, pickClip } from '../pocket/posture.js'
+import { flyOnly, hoverM, hovers, knockdownAt, pickClip } from '../pocket/posture.js'
 
 const BLEND_S = 0.18
 const SWIM_M = 1 // a fish out of water swims this high off the ground
@@ -36,7 +36,7 @@ export class Actor {
     this.tall = body.bounds.max[1] * this.full
     this.long = (body.bounds.max[0] - body.bounds.min[0]) * this.full
     this.swims = body.plan === 'fish'
-    this.floats = this.swims ? SWIM_M : flyOnly(body) ? hoverM(body.sizeM) : 0
+    this.fights(false)
     this.aloft = this.floats // eased, so a flyer knocked down sinks
     const base = bodies.geometry(key), g = new THREE.BufferGeometry()
     for (const [n, a] of Object.entries(base.attributes)) g.setAttribute(n, a)
@@ -51,15 +51,26 @@ export class Actor {
     this.play('idle')
   }
 
+  /** Takes up its fighting stance, rising off the ground if it hovers, or goes back to walking. */
+  fights(on) { this.floats = this.swims ? SWIM_M : flyOnly(this.body) || (on && hovers(this.body)) ? Math.max(hoverM(this.body.sizeM), this.rise) : 0 }
+  /** Metres of its height that its hover clip gives it, and every combat clip with it, so the mesh is raised only by the rest. */
+  get rise() { return (this.body.rise ?? 0) * this.full }
+  /** The state whose clip it plays for `name`: aloft, a creature with a hover clip holds it, and flies where it would walk or run. */
+  stateOf(name) { return (this.floats && 'hover' in this.body.clips && { idle: 'hover', alert: 'hover', walk: 'fly', run: 'fly' }[name]) || name }
+
   /** Starts a clip, one of the state's pool, blending over from the last; `rate` multiplies its own, and a knockdown stays down `lieS` seconds. Returns how long a one-shot lasts (s). */
   play(name, rate = 1, lieS = 0) {
-    if (this.now?.name === name && this.now.clip.loop) { this.now.rate = rate; return Infinity }
-    const clip = this.body.clips[flies(this.body) && this.floats && name === 'idle' && 'fly' in this.body.clips ? 'fly' : pickClip(this.body, name)]
+    const state = this.stateOf(name)
+    if (this.now?.state === state && this.now.clip.loop) { this.now.name = name; this.now.rate = rate; return Infinity }
+    const clip = this.body.clips[pickClip(this.body, state)]
     if (!clip) throw new Error(`${this.form} has no ${name} clip`)
     this.was = this.now
-    this.now = { name, clip, rate, lieS, t: 0 }
+    this.now = { name, state, clip, rate, lieS, t: 0 }
     return clip.loop ? Infinity : clip.dur / (clip.rate * rate) + lieS
   }
+
+  /** Metres its mesh is raised to stand `aloft`. */
+  get raised() { return this.floats ? this.aloft * (1 - this.rise / this.floats) : this.aloft }
 
   /** The middle of its body, where a blow lands. */
   get heart() { return new THREE.Vector3(this.x + this.push.x, this.y + this.lift + this.aloft + this.tall * 0.5 * this.grow, this.z + this.push.z) }
@@ -85,7 +96,7 @@ export class Actor {
     this.aloft += ((n.name === 'sleep' || (n.name === 'knockdown' && n.t < n.clip.lies + n.lieS) ? 0 : this.floats) - this.aloft) * Math.min(1, dt * 2.5)
     this.flash = Math.max(0, this.flash - dt * 4)
     const s = this.full * this.grow, bob = this.swims ? 0.06 * Math.sin(n.t * 2.4) : 0
-    _p.set(this.x + this.push.x, this.y + this.lift + this.aloft + bob, this.z + this.push.z)
+    _p.set(this.x + this.push.x, this.y + this.lift + this.raised + bob, this.z + this.push.z)
     _q.setFromAxisAngle(UP, -this.heading).multiply(_r.setFromAxisAngle(_z, this.tilt))
     this.mesh.setMatrixAt(0, _m.compose(_p, _q, _s.set(s * (1 + this.squash * 0.5), s * (1 - this.squash), s * (1 + this.squash * 0.5))))
     this.mesh.instanceMatrix.needsUpdate = true

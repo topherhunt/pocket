@@ -4,7 +4,7 @@ import THREE from '../src/three-instance.js'
 import { RAGGED_TREES } from '../src/props/ragged/index.js'
 import { MOSS_STATES, shownIndex } from '../src/props/ragged/moss.js'
 import { BIOME_BUSHES, BIOME_TREES, BUSH_SCALE, CARD_GAIN, TREE_SCALE } from '../src/props/nature.js'
-import { CULL_M, HIDE_M, Relief, outlook, worth } from '../src/game/world/far-cull.js'
+import { CULL_M, HIDE_M, Relief, SWEEP_MS, Sweep, outlook, worth } from '../src/game/world/far-cull.js'
 import { CLUMPS, CLUMP_WIDTHS, SWAP_M, groupTrees, isFar, layOf, layPicture, swapDistance } from '../src/game/world/tree-swap.js'
 
 const TRIANGLES = 1020, GIANT = 1500, PIECES = 60, SLIVER = 0.06, LEAF_FLOOR = 2, SKIRT = 0.75
@@ -193,6 +193,18 @@ for (const [id, bare] of [['pine-ragged-white', 'pine-ragged'], ['pine-scots-whi
     assert.ok(!far(0, 150, high), 'and so is one on the ridge when she looks down on it')
     assert.ok(far(-900, 20, low) && far(-600, 20, low), 'a tree in plain view is drawn within that')
     assert.ok(!far(200, 20, { ...low, x: -700 }) && far(200, 20, { ...high, x: -200 }), `a tree behind a rise is left out past ${HIDE_M} m, and never nearer`)
+  }
+  { // 3,600 cards on a clock of its own: 72 frames a second, each card taking `cost` ms to ask
+    const run = (cost, frames) => {
+      const s = new Sweep(3600), asked = new Array(3600).fill(0), per = []
+      let t = 0
+      for (let f = 0; f <= frames; f++) { t = (f * 1000) / 72; let n = 0; s.step((k) => { asked[k]++; n++; t += cost }, () => t); per.push(n) }
+      return { asked, per }
+    }
+    const quick = run(0.0001, 73), slow = run(0.01, 73)
+    assert.ok(quick.per[0] === 3600 && quick.asked.every((n) => n === 2 || n === 3) && quick.per.reduce((a, b) => a + b) < 3600 * 2.02, 'every far card is asked after at planting and once a second from then')
+    assert.ok(Math.max(...quick.per.slice(1)) <= 51, 'a few of them a frame')
+    assert.ok(Math.max(...slow.per.slice(1)) * 0.01 < SWEEP_MS + 0.16 && Math.min(...slow.per.slice(1)) > 0, 'and on a slow machine the rest wait, so no frame goes past its budget by more than a batch')
   }
   assert.ok(isFar(SWAP_M * 0.95, SWAP_M, true) && !isFar(SWAP_M * 0.95, SWAP_M, false), 'a swap comes back nearer than it goes')
   console.log(`  ok   sizes and swaps      mean heights ${Object.keys(size).map((id) => `${id} ${mean(id).toFixed(1)}`).join(', ')}`)

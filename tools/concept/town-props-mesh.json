@@ -1,6 +1,7 @@
 {
   "style": "Rendered as one finished 3D model from a stylized fantasy video game, sculpted in solid volume with real shading: chunky, hand-built and a little crooked, with smooth rounded worn edges and few, oversized, thick parts. Cheerful saturated colour with some flair: warm honey and russet wood, accents painted in bright but weathered colours, dark iron fittings. Whimsical storybook proportions, every outline slightly lopsided. Every part is thick, solid and attached; nothing thin, and no loose ropes, chains or strings. A single object alone, whole and uncropped, centred with a clear margin on all sides, standing on the floor, seen from a three-quarter front angle slightly above eye level. Even, soft, shadowless light on a plain mid-grey background where floor and backdrop are one flat tone. The image contains the object alone and no lettering or writing of any kind.",
   "styles": {
+    "leafkin": "Rendered as one finished 3D game model in a stylized fantasy world, mildly cartoonish: large simple sculpted forms with smooth matte surfaces and soft rounded bevels, coloured in broad areas of clear, slightly weathered colour with gentle gradients. The wood is smooth, carved warm brown timber with a few wide, shallow, flowing grooves. Moss is a few smooth, bright green pads. Leaves are few, giant, thick and plain, in orange and gold. Metal is clean, polished copper or brass. Whimsical storybook proportions, crooked and lopsided. Every part is thick, solid and attached; nothing thin, and no loose ropes, chains or strings. A single object alone, whole and uncropped, centred with a clear margin on all sides, seen from a three-quarter front angle slightly above eye level, on bare ground. Even, soft, shadowless light on a plain mid-grey background where floor and backdrop are one flat tone. The image contains the object alone and no lettering or writing of any kind.",
     "natural": "Rendered as one finished 3D model from a stylized fantasy video game, sculpted in solid volume with real shading: chunky, hand-built and a little crooked, with smooth rounded worn edges and few, oversized, thick parts. Cheerful saturated natural colour. A thing that grew in the wild, untouched: only its own skin, leaf, bark or flesh, bare and whole. Whimsical storybook proportions, every outline slightly lopsided. Every part is thick, solid and attached; nothing thin, and no loose ropes, chains or strings. A single object alone, whole and uncropped, centred with a clear margin on all sides, standing on the floor, seen from a three-quarter front angle slightly above eye level. Even, soft, shadowless light on a plain mid-grey background where floor and backdrop are one flat tone. The image contains the object alone and no lettering or writing of any kind.",
     "side": "Rendered as one finished 3D model from a stylized fantasy video game, sculpted in solid volume with real shading: chunky, hand-built and a little crooked, with smooth rounded worn edges and few, oversized, thick parts. Cheerful saturated natural colour. A thing that grew in the wild, untouched: only its own skin, leaf, bark or flesh, bare and whole. Every part is thick, solid and attached; nothing thin, and no loose ropes, chains or strings. A single object alone, whole and uncropped, centred with a clear margin on all sides, floating level, seen in flat side profile from exactly beside it, at its own height. Even, soft, shadowless light on a plain mid-grey background where floor and backdrop are one flat tone. The image contains the object alone and no lettering or writing of any kind.",
     "above": "Rendered as one finished 3D model from a stylized fantasy video game, sculpted in solid volume with real shading: chunky, hand-built and a little crooked, with smooth rounded worn edges and few, oversized, thick parts. Cheerful saturated natural colour. A thing that grew in the wild, untouched: only its own skin, leaf, bark or flesh, bare and whole. Whimsical storybook proportions, every outline slightly lopsided. Every part is thick, solid and attached; nothing thin, and no loose ropes, chains or strings. All the pieces whole, spread apart and uncropped, centred with a clear margin on all sides, standing on the floor, seen from high above, looking steeply down, so every piece shows its whole outline. Even, soft, shadowless light on a plain mid-grey background where floor and backdrop are one flat tone. The image contains the object alone and no lettering or writing of any kind.",
@@ -1616,6 +1617,270 @@
       "about": "In yards at the water's edge.",
       "intent": "Every swamp family keeps ducks, for eggs and for the warning they quack when something comes up the channel.",
       "prompt": "A little duck house standing on four short fat crooked timber stilts: a squat plank box with one dark open round doorway and two tiny closed faded plum shutters, under a fat shaggy golden reed-thatch roof with a cushion of bright green moss, and one wide plank ramp with thick cross slats leading from its doorway down to the floor. Only this one object: no buildings, houses or scenery anywhere."
+    },
+    {
+      "id": "leafkin-mushroom-lamp",
+      "tris": 500,
+      "group": "Light",
+      "scope": "leafkin",
+      "style": "leafkin",
+      "name": "Mushroom lamp",
+      "longestM": 1.6,
+      "aspect": "1:1",
+      "about": "Along the paths and at the doors.",
+      "intent": "The village light: the cap glows warm amber at night, as the human lantern posts do.",
+      "from": {
+        "image": "villages-leafkin/leafkin-kettle-house.jpg",
+        "crop": [
+          0,
+          0,
+          1376,
+          1376
+        ]
+      },
+      "prompt": "The reference picture shows a home in a village of small forest people, and is there for its art style only. Draw a prop from the same village in exactly the same art style: the same smooth surfaces, the same simple bark with a few wide grooves, the same clear colours. The prop, alone, with no house, door or window anywhere: a 1.6 m tall lamp: one fat crooked root growing up out of the ground and curling over at the tip like a shepherd's crook, with one very big, round, smooth mushroom cap hanging from the tip as the lampshade, the whole cap glowing flat warm amber."
+    },
+    {
+      "id": "leafkin-stump-well",
+      "tris": 500,
+      "group": "Water",
+      "scope": "leafkin",
+      "style": "leafkin",
+      "name": "Stump well",
+      "longestM": 1.6,
+      "aspect": "1:1",
+      "about": "The middle of the village.",
+      "intent": "A giant acorn cap for a bucket.",
+      "from": {
+        "image": "villages-leafkin/leafkin-kettle-house.jpg",
+        "crop": [
+          0,
+          0,
+          1376,
+          1376
+        ]
+      },
+      "prompt": "The reference picture shows a home in a village of small forest people, and is there for its art style only. Draw a prop from the same village in exactly the same art style: the same smooth surfaces, the same simple bark with a few wide grooves, the same clear colours. The prop, alone, with no house, door or window anywhere: a village well made from one wide, low, hollow tree stump with a thick smooth rim, filled nearly to the brim with flat, clear blue water. One thick crooked branch grows up from the back of the rim and bends over the water, and a big round brown acorn-cap bucket hangs right under its tip on one short, very fat wooden hook."
+    },
+    {
+      "id": "leafkin-root-fence",
+      "tris": 500,
+      "group": "Fence",
+      "scope": "leafkin",
+      "style": "leafkin",
+      "name": "Root fence",
+      "longestM": 1.8,
+      "aspect": "1:1",
+      "about": "Round gardens and along paths.",
+      "intent": "Grown rather than built. Repeats end to end.",
+      "from": {
+        "image": "villages-leafkin/leafkin-kettle-house.jpg",
+        "crop": [
+          0,
+          0,
+          1376,
+          1376
+        ]
+      },
+      "prompt": "The reference picture shows a home in a village of small forest people, and is there for its art style only. Draw a prop from the same village in exactly the same art style: the same smooth surfaces, the same simple bark with a few wide grooves, the same clear colours. The prop, alone, with no house, door or window anywhere: one straight section of low garden fence, 1.8 m long and 0.7 m tall: three short fat stump posts in a row, joined by two very thick, wavy, crooked roots that run along the whole length, one above the other. One small moss pad on a post."
+    },
+    {
+      "id": "leafkin-toadstool-seat",
+      "tris": 500,
+      "group": "Furniture",
+      "scope": "leafkin",
+      "style": "leafkin",
+      "name": "Toadstool seat",
+      "longestM": 0.6,
+      "aspect": "1:1",
+      "about": "Round tables and in front of doors.",
+      "intent": "The Leafkin bench.",
+      "from": {
+        "image": "villages-leafkin/leafkin-kettle-house.jpg",
+        "crop": [
+          0,
+          0,
+          1376,
+          1376
+        ]
+      },
+      "prompt": "The reference picture shows a home in a village of small forest people, and is there for its art style only. Draw a prop from the same village in exactly the same art style: the same smooth surfaces, the same simple bark with a few wide grooves, the same clear colours. The prop, alone, with no house, door or window anywhere: a stool that is one short fat toadstool: a thick cream stalk under a broad, plump, bright red cap with a flat, slightly dished top to sit on and six big, round, flat cream spots."
+    },
+    {
+      "id": "leafkin-mushroom-rack",
+      "tris": 500,
+      "group": "Food",
+      "scope": "leafkin",
+      "style": "leafkin",
+      "name": "Mushroom drying rack",
+      "longestM": 1.6,
+      "aspect": "1:1",
+      "about": "Beside houses.",
+      "intent": "Winter stores.",
+      "from": {
+        "image": "villages-leafkin/leafkin-kettle-house.jpg",
+        "crop": [
+          0,
+          0,
+          1376,
+          1376
+        ]
+      },
+      "prompt": "The reference picture shows a home in a village of small forest people, and is there for its art style only. Draw a prop from the same village in exactly the same art style: the same smooth surfaces, the same simple bark with a few wide grooves, the same clear colours. The prop, alone, with no house, door or window anywhere: a rack for drying mushrooms: two fat forked branch posts stand upright with one thick straight pole lying in their forks, and four big plump mushrooms, red, gold, brown and orange, are pushed cap-up onto four fat wooden pegs along the top of the pole."
+    },
+    {
+      "id": "leafkin-mushroom-basket",
+      "tris": 500,
+      "group": "Food",
+      "scope": "leafkin",
+      "style": "leafkin",
+      "name": "Bark basket of mushrooms",
+      "longestM": 0.7,
+      "aspect": "1:1",
+      "about": "At doors and stalls.",
+      "intent": "The day's picking.",
+      "from": {
+        "image": "villages-leafkin/leafkin-kettle-house.jpg",
+        "crop": [
+          0,
+          0,
+          1376,
+          1376
+        ]
+      },
+      "prompt": "The reference picture shows a home in a village of small forest people, and is there for its art style only. Draw a prop from the same village in exactly the same art style: the same smooth surfaces, the same simple bark with a few wide grooves, the same clear colours. The prop, alone, with no house, door or window anywhere: a round, low, sturdy basket made from one thick curved band of smooth brown bark with a fat rim, heaped with seven big plump mushrooms, red with cream spots, golden and brown."
+    },
+    {
+      "id": "leafkin-treasure-heap",
+      "tris": 500,
+      "group": "Stolen",
+      "scope": "leafkin",
+      "style": "leafkin",
+      "name": "Stolen-treasure heap",
+      "longestM": 1.2,
+      "aspect": "1:1",
+      "about": "Outside the trading post and the elder hall.",
+      "intent": "What the Leafkin have been taking from the human villages.",
+      "from": {
+        "image": "villages-leafkin/leafkin-kettle-house.jpg",
+        "crop": [
+          0,
+          0,
+          1376,
+          1376
+        ]
+      },
+      "prompt": "The reference picture shows a home in a village of small forest people, and is there for its art style only. Draw a prop from the same village in exactly the same art style: the same smooth surfaces, the same simple bark with a few wide grooves, the same clear colours. The prop, alone, with no house, door or window anywhere: a low, solid heap of stolen human treasures, each one oversized and simple: one giant silver spoon standing upright, one big round brass pocket watch with a plain cream face, three huge round coat buttons in red, blue and yellow, one brass hand bell, one big brass key and one blue teacup, all packed tightly together into a single mound."
+    },
+    {
+      "id": "leafkin-bucket-scarecrow",
+      "tris": 500,
+      "group": "Stolen",
+      "scope": "leafkin",
+      "style": "leafkin",
+      "name": "Bucket-headed scarecrow",
+      "longestM": 1.5,
+      "aspect": "1:1",
+      "about": "In gardens.",
+      "intent": "A stolen coat and bucket, made up as a human to scare the birds.",
+      "from": {
+        "image": "villages-leafkin/leafkin-kettle-house.jpg",
+        "crop": [
+          0,
+          0,
+          1376,
+          1376
+        ]
+      },
+      "prompt": "The reference picture shows a home in a village of small forest people, and is there for its art style only. Draw a prop from the same village in exactly the same art style: the same smooth surfaces, the same simple bark with a few wide grooves, the same clear colours. The prop, alone, with no house, door or window anywhere: a comical scarecrow 1.5 m tall: one thick crooked branch for a body and one thick branch across it for arms, wearing one short, plump, buttoned blue human coat with fat sleeves, with one big, dented copper bucket turned upside down for a head, its closed flat bottom as the very top of the scarecrow, two round dark holes in the bucket for eyes, and two giant orange leaves for hands."
+    },
+    {
+      "id": "leafkin-teapot-planter",
+      "tris": 500,
+      "group": "Stolen",
+      "scope": "leafkin",
+      "style": "leafkin",
+      "name": "Teapot planter",
+      "longestM": 0.8,
+      "aspect": "1:1",
+      "about": "At doors and windows.",
+      "intent": "A stolen teapot with a garden in it.",
+      "from": {
+        "image": "villages-leafkin/leafkin-kettle-house.jpg",
+        "crop": [
+          0,
+          0,
+          1376,
+          1376
+        ]
+      },
+      "prompt": "The reference picture shows a home in a village of small forest people, and is there for its art style only. Draw a prop from the same village in exactly the same art style: the same smooth surfaces, the same simple bark with a few wide grooves, the same clear colours. The prop, alone, with no house, door or window anywhere: a fat, round, polished copper teapot with a thick handle and a stubby spout and no lid, used as a flower pot: a plump cushion of smooth green leaves fills its open top, with five big, simple, solid flowers in red and yellow sitting close on the cushion."
+    },
+    {
+      "id": "leafkin-singing-stone",
+      "tris": 500,
+      "group": "Culture",
+      "scope": "leafkin",
+      "style": "leafkin",
+      "name": "Singing stone",
+      "longestM": 1.5,
+      "aspect": "1:1",
+      "about": "The gathering place.",
+      "intent": "The wind sings through its open mouth.",
+      "from": {
+        "image": "villages-leafkin/leafkin-kettle-house.jpg",
+        "crop": [
+          0,
+          0,
+          1376,
+          1376
+        ]
+      },
+      "prompt": "The reference picture shows a home in a village of small forest people, and is there for its art style only. Draw a prop from the same village in exactly the same art style: the same smooth surfaces, the same simple bark with a few wide grooves, the same clear colours. The prop, alone, with no house, door or window anywhere: a mossy standing stone 1.5 m tall: one smooth, rounded, lopsided grey boulder, taller than wide, carved with one big simple, friendly face in mid-song: two closed curved eyes, a round nose and one large, round, open, deep dark mouth. A thick bright green cap of moss lies on its top like hair."
+    },
+    {
+      "id": "leafkin-bark-marker",
+      "tris": 500,
+      "group": "Culture",
+      "scope": "leafkin",
+      "style": "leafkin",
+      "name": "Bark marker",
+      "longestM": 1.4,
+      "aspect": "1:1",
+      "about": "Where hidden paths fork.",
+      "intent": "Leafkin signs: dots and hooks, not letters.",
+      "from": {
+        "image": "villages-leafkin/leafkin-kettle-house.jpg",
+        "crop": [
+          0,
+          0,
+          1376,
+          1376
+        ]
+      },
+      "prompt": "The reference picture shows a home in a village of small forest people, and is there for its art style only. Draw a prop from the same village in exactly the same art style: the same smooth surfaces, the same simple bark with a few wide grooves, the same clear colours. The prop, alone, with no house, door or window anywhere: a trail marker 1.4 m tall: one thick, upright, curved slab of smooth brown bark with a crooked top, set in a small fat mound of moss, its front deeply carved with one simple column of four round dots and one large plain hook shape below, painted cream."
+    },
+    {
+      "id": "leafkin-creature-bed",
+      "tris": 500,
+      "group": "Furniture",
+      "scope": "leafkin",
+      "style": "leafkin",
+      "name": "Creature bed",
+      "longestM": 1.8,
+      "aspect": "1:1",
+      "about": "Outside homes that keep a creature.",
+      "intent": "A guest creature sleeps here.",
+      "from": {
+        "image": "villages-leafkin/leafkin-kettle-house.jpg",
+        "crop": [
+          0,
+          0,
+          1376,
+          1376
+        ]
+      },
+      "prompt": "The reference picture shows a home in a village of small forest people, and is there for its art style only. Draw a prop from the same village in exactly the same art style: the same smooth surfaces, the same simple bark with a few wide grooves, the same clear colours. The prop, alone, with no house, door or window anywhere: a big, round, cosy bed for a pet creature, 1.8 m across: one very fat, smooth, rounded brown root curled into a closed ring like a doughnut, lower at the front, filled with one plump, soft cushion of giant orange and golden leaves laid flat."
     }
   ]
 }

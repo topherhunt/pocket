@@ -8,6 +8,32 @@ const RISE_M = 450 // how far off a rise may hide it, less than HIDE_M by a clum
 const SPARE_M = 5 // how much higher than its top a rise must be to hide it: the relief is coarse
 const SEA_M = 6000 // where the sea's horizon is taken to lie
 const SLACK = 0.003 // rise over run by which a tree must clear the land behind it to come, or fall short of it to go
+export const SWEEP_S = 1 // how often each far card is asked again
+export const SWEEP_MS = 0.1 // the most a frame may spend asking, past which the rest waits
+const BATCH = 16 // asked between looks at the clock
+
+/** Asks after `n` things in turn, each once in SWEEP_S, a few a frame and within SWEEP_MS; the first step asks after all. */
+export class Sweep {
+  constructor(n) {
+    this.n = n
+    this.next = 0
+    this.owed = n
+    this.last = null
+  }
+
+  /** Once a frame: calls `ask` with the index of each thing now due. */
+  step(ask, clock = () => performance.now()) {
+    const start = clock(), first = this.last === null
+    if (!first) this.owed = Math.min(this.n, this.owed + (this.n * (start - this.last)) / (1000 * SWEEP_S))
+    this.last = start
+    for (let done = 0; this.owed >= 1; done++) {
+      if (!first && done && done % BATCH === 0 && clock() - start >= SWEEP_MS) return
+      ask(this.next)
+      this.next = (this.next + 1) % this.n
+      this.owed--
+    }
+  }
+}
 
 /** The island's shape: `data`, a square of the highest ground in each cell, in tenths of a metre, over -half to half either way (public/world-v19/relief.bin). */
 export class Relief {

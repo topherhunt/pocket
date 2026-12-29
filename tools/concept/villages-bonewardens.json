@@ -1,0 +1,92 @@
+{
+  "style": "Rendered as finished 3D models from a stylized fantasy video game, mildly cartoonish: large, simple, chunky sculpted forms with smooth matte surfaces and soft rounded worn edges, coloured in broad areas of clear, slightly weathered colour, each material sharply set apart from its neighbours. Whimsical storybook proportions, heavy, crooked and lopsided, every outline curved. Details are few, oversized and thick; every part is solid, closed and attached. Window panes are flat glowing amber. The image contains no lettering.",
+  "model": "black-forest-labs/flux-3-1-image",
+  "aspect": "16:9",
+  "px": 1376,
+  "images": [
+    {
+      "id": "sleepers-houses",
+      "prompt": "A lineup of five different homes in a village of gentle giants, standing side by side in one row with wide clear gaps between them, filling the width of the picture, all seen from the same three-quarter front angle, whole and uncropped, on a plain light grey studio floor and background in soft neutral daylight, with one small grey 1.75 m tall human mannequin at the far left for scale. The people who live here are nearly 3 m tall, so everything is built for giants: each door is a massive slab 3.4 m tall, twice the height of the mannequin, and the homes are 6 to 10 m tall and look huge beside the mannequin. Every house is a great rounded mound that looks like an enormous shaggy beast curled up asleep under the snow. The whole mound is covered in pale silver-grey winter grass, long and thick, hanging in a few huge overlapping locks like fur, with a smooth cap of snow on its back. Two gigantic ridged brown horns grow from the brow of the mound above the door, thick as tree trunks, their open tips breathing a little white steam. A fat garland of big blue, yellow and white alpine flowers is draped across the brow between the horns. The door is a slab of blue-grey stone carved with simple frost-blue triangles, set in a thick frame of pale weathered bone. A few small deep round windows glow amber, and a low ring of rounded grey boulders runs round the foot. Left to right: a low, wide mound curled into a ball, with heavy ram horns curling down on both sides of the door; a tall mound like a beast sitting upright, with long horns sweeping up and back; a long, low mound like a beast stretched out on its belly, its head end holding the door and horns, its back a row of three humps; a big mound with a smaller mound snuggled against its side like a calf, the small one with short stubby horns; a lopsided mound tilting to one side, one horn whole and the other broken off short, with a whole meadow of flowers on its head. Each building stands alone directly on the bare studio floor."
+    },
+    {
+      "id": "ice-houses",
+      "prompt": "A lineup of five different homes in a village of gentle giants, standing side by side in one row with wide clear gaps between them, filling the width of the picture, all seen from the same three-quarter front angle, whole and uncropped, on a plain light grey studio floor and background in soft neutral daylight, with one small grey 1.75 m tall human mannequin at the far left for scale. The people who live here are nearly 3 m tall, so everything is built for giants: each door is a massive slab 3.4 m tall, twice the height of the mannequin, and the homes are 6 to 10 m tall and look huge beside the mannequin. Every house is built of gigantic, rounded blocks of thick, milky, pale turquoise glacier ice, stacked into bulging domes and vaults, with big bright alpine flowers in crimson, gold and violet frozen inside the blocks like flowers in glass. The ice is solid and cloudy, not see-through. The door is a slab of dark slate carved with simple triangles, in a thick frame of dark rounded boulders. A few deep round windows glow amber, and the ice round them glows warm. Smooth snow lies on top. Left to right: a fat, squat beehive dome; a tall crooked tower of three bulging domes stacked in shrinking size; a long, low barrel vault with big ribs of ice; a dome swept to one side into a curling crest like a frozen wave; two domes of different size joined by a low vaulted passage. Each building stands alone directly on the bare studio floor."
+    },
+    {
+      "id": "crags-houses",
+      "prompt": "A lineup of five different homes in a village of gentle giants, standing side by side in one row with wide clear gaps between them, filling the width of the picture, all seen from the same three-quarter front angle, whole and uncropped, on a plain light grey studio floor and background in soft neutral daylight, with one small grey 1.75 m tall human mannequin at the far left for scale. The people who live here are nearly 3 m tall, so everything is built for giants: each door is a massive slab 3.4 m tall, twice the height of the mannequin, and the homes are 6 to 10 m tall and look huge beside the mannequin. Every house is one single enormous standing crag of dark blue-grey mountain rock, hollowed out inside, broad and craggy with big chiselled faces, like a small mountain. Curving ledges climb round and up each crag like steps, each ledge edged with a low wall of pale round stones and packed with cushions of bright alpine flowers in yellow, blue, white and rose, so the whole crag is a hanging garden with a small cap of snow on its peak. The door is a pale stone slab carved with simple frost-blue triangles between two thick carved stone pillars. A few deep-set windows glow amber. Left to right: a low, broad crag with a flat garden on top; a tall leaning crag with a ledge of flowers winding round it to the peak; a crag split down the middle by a deep cleft with the door inside the cleft; two crags leaning together at the top like old friends, the door beneath them; a wide crag stepped like a giant staircase of flower beds. Each building stands alone directly on the bare studio floor."
+    },
+    {
+      "id": "sleepers-village",
+      "from": [
+        {
+          "image": "villages-bonewardens/sleepers-houses.jpg",
+          "crop": [
+            0,
+            0,
+            1376,
+            774
+          ]
+        },
+        {
+          "image": "peoples-mesh/bonewardens-male-a.jpg",
+          "crop": [
+            0,
+            0,
+            743,
+            1000
+          ]
+        }
+      ],
+      "prompt": "The first reference picture shows the houses of a village. The second shows one of the people who live there. Draw a view of the whole village in its setting, from just above roof height nearby, in clear low golden evening light with long blue shadows on the snow and the windows lit amber. Eight or nine of these houses, in the same materials and colours as the first picture, stand at different angles on a high, snowy mountain shelf under jagged white peaks, with snow-laden pines at its edges. The houses lie close together like a herd of sleeping beasts, all facing a round steaming hot spring pool in the middle, and wherever the warm ground has melted the snow there are thick rings of bright flowers. Trampled stone paths join the doors. Three of the villagers from the second picture, each nearly 3 m tall, with horned bone skulls for heads, shaggy grey fur and flower garlands, go about their quiet work: one tends flowers with both hands, one carries a clay pot of flowers, one stands still at a door leaning on a tall staff. One small human traveller, only half as tall as the villagers, stands on the path looking up. There is no grey mannequin. Calm, hushed, ancient and kind."
+    },
+    {
+      "id": "ice-village",
+      "from": [
+        {
+          "image": "villages-bonewardens/ice-houses.jpg",
+          "crop": [
+            0,
+            0,
+            1376,
+            774
+          ]
+        },
+        {
+          "image": "peoples-mesh/bonewardens-male-a.jpg",
+          "crop": [
+            0,
+            0,
+            743,
+            1000
+          ]
+        }
+      ],
+      "prompt": "The first reference picture shows the houses of a village. The second shows one of the people who live there. Draw a view of the whole village in its setting, from just above roof height nearby, in clear low golden evening light with long blue shadows on the snow and the windows lit amber. Eight or nine of these houses, in the same materials and colours as the first picture, stand at different angles on a high, snowy mountain shelf under jagged white peaks, with snow-laden pines at its edges. The houses stand in a loose ring at the foot of a blue glacier wall, glowing softly from within like lanterns, with tidy round beds of bright flowers cut into the snow between them. Three of the villagers from the second picture, each nearly 3 m tall, with horned bone skulls for heads, shaggy grey fur and flower garlands, go about their quiet work: one tends flowers with both hands, one carries a clay pot of flowers, one stands still at a door leaning on a tall staff. One small human traveller, only half as tall as the villagers, stands on the path looking up. There is no grey mannequin. Calm, hushed, ancient and kind."
+    },
+    {
+      "id": "crags-village",
+      "from": [
+        {
+          "image": "villages-bonewardens/crags-houses.jpg",
+          "crop": [
+            0,
+            0,
+            1376,
+            774
+          ]
+        },
+        {
+          "image": "peoples-mesh/bonewardens-male-a.jpg",
+          "crop": [
+            0,
+            0,
+            743,
+            1000
+          ]
+        }
+      ],
+      "prompt": "The first reference picture shows the houses of a village. The second shows one of the people who live there. Draw a view of the whole village in its setting, from just above roof height nearby, in clear low golden evening light with long blue shadows on the snow and the windows lit amber. Eight or nine of these houses, in the same materials and colours as the first picture, stand at different angles on a high, snowy mountain shelf under jagged white peaks, with snow-laden pines at its edges. The crags stand like a small mountain range of their own, their flower terraces running on from one to the next as low walled beds across the snow, with broad stone steps between. Three of the villagers from the second picture, each nearly 3 m tall, with horned bone skulls for heads, shaggy grey fur and flower garlands, go about their quiet work: one tends flowers with both hands, one carries a clay pot of flowers, one stands still at a door leaning on a tall staff. One small human traveller, only half as tall as the villagers, stands on the path looking up. There is no grey mannequin. Calm, hushed, ancient and kind."
+    }
+  ]
+}

@@ -80,6 +80,8 @@ const SEEDS = 260;
 const DEEP = 0.014;
 const DETOURS = 3;
 const DETOUR = 0.3;
+/** Seconds a fitted clip takes from its first frame, as keyed, to the full nudge the fit gives it. */
+const ONSET = 0.1;
 /** How far a wrist may turn from its rest, radians. */
 const WRIST = 1.1;
 
@@ -1059,11 +1061,11 @@ export function fitClip(file: string, map: RigMap, spec: ClipSpec): Solved {
     });
   }
   if (returns(spec)) {
-    // Even a few millimetres of lift left on the last frame bend the knees away from the first.
+    // The envelope lifts the frames before a fall too: the first frame keeps none of it, and the last none either.
     const end = solved.times.at(-1)!;
     const settle = (v: number[]) =>
       v.forEach((x, i) => {
-        v[i] = v[0]! + (x - v[0]!) * ramp(end - solved.times[i]!, [0, DETOUR]);
+        v[i] = x * ramp(solved.times[i]!, [0, ONSET]) * ramp(end - solved.times[i]!, [0, DETOUR]);
       });
     settle(nudge.lift);
     for (const v of Object.values(nudge.legs)) settle(v);

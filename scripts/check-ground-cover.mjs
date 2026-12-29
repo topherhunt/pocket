@@ -138,5 +138,24 @@ for (const p of plots.filter((_, k) => k % 4 === 0)) for (const [kind, { side, r
   most[kind] = most[kind].map((m, k) => Math.max(m, n[k]))
 }
 check(Object.entries(most).every(([k, n]) => n.every((m, i) => m <= CAPS[k][i])), 'there is room for all that is drawn', Object.entries(most).map(([k, n]) => `${k} ${n.join(' and ')} of ${CAPS[k].join(' and ')}`).join(', '))
+{ // Grass costs the Quest by the triangle on screen (props/grass-blades.js), and Aurora's tuft has as many as ours, so tufts within one eye's view are the measure: Aurora's by its own law (v2/render/grass.js) on level ground, against ours.
+  const WIDE = Math.tan((49 * Math.PI) / 180), EYE = 1.6, seen = (f, r, y) => f > 0 && Math.abs(r) < f * WIDE && Math.abs(y) < f * WIDE
+  let aurora = 0
+  for (let f = 0.1; f < 30; f += 0.2) for (let r = -29.9; r < 30; r += 0.2) { const d = Math.hypot(f, r, EYE); if (d < 30 && seen(f, r, EYE)) aurora += 8 * 0.04 * Math.min(1, 6.5 / d) ** 3 }
+  const { side, reach } = COVER.grass, up = [], mid = EVEN.map((b) => {
+    const n = []
+    for (const p of of(b).filter((_, k) => k % 3 === 0)) {
+      const x = (p.i + 0.5) * SIDE, z = (p.j + 0.5) * SIDE, views = [0, 0, 0, 0]
+      if (!ground.surface(ground.at(x, z).pack, x, z, up)) continue
+      for (let i = Math.floor((x - reach) / side); i <= (x + reach) / side; i++) for (let j = Math.floor((z - reach) / side); j <= (z + reach) / side; j++) {
+        const l = coverSquare('grass', i, j, world)
+        for (let o = 0; o < l.length; o += STRIDE) { const a = l[o + 9] - x, y = l[o + 10] - up[0] - EYE, c = l[o + 11] - z; if (Math.hypot(a, y, c) < l[o + 15]) [[a, c], [c, -a], [-a, -c], [-c, a]].forEach(([f, r], k) => { if (seen(f, r, y)) views[k]++ }) }
+      }
+      n.push(...views)
+    }
+    return n.sort((p, q) => p - q)[n.length >> 1]
+  })
+  check(mid.every((n) => n < 1.25 * aurora), "a usual view of a green biome draws about the grass triangles Aurora's does", `${EVEN.map((b, k) => `${b} ${mid[k]}`).join(', ')} tufts on screen, Aurora ${aurora.toFixed(0)}`)
+}
 if (process.argv.includes('--spots')) for (const name of Object.keys(need)) console.log(name, of(name).sort((p, q) => q.has.grass.length + 30 * q.has.bush.length - p.has.grass.length - 30 * p.has.bush.length).slice(0, 4).map((p) => `${(p.i + 0.5) * SIDE},${(p.j + 0.5) * SIDE}`).join('  '))
 if (failures) { console.error(`${failures} failed`); process.exit(1) }

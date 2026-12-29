@@ -15,9 +15,11 @@ One small step at a time, each waiting for Topher: ideas in text, then concept a
 | Human, desert | picked from its own concept art; the inn, the four shops and the nine houses are meshed and approved (2026-12-20) |
 | Human, canyon | picked from its own concept art; the inn, the four shops and the nine houses are meshed and approved (2026-12-20) |
 | Leafkin | all eleven buildings picked, each with its own picture to mesh from ("The Leafkin picks" below); all eleven are meshed, built and shipped, windows lit |
+| Bonewardens | three looks drawn from its own concept art, awaiting Topher's pick ("The Bonewardens" below) |
+| Windsworn | seven looks drawn from its own concept art, awaiting Topher's pick ("The Windsworn" below) |
 | Everything else | ideas in text |
 
-Art: `tools/concept/villages-desert.json`, `villages-canyon.json`, `villages-jungle.json` and `villages-swamp.json` (FLUX 3.1), `villages-leafkin.json` (FLUX 3.1 and Nano Banana 3), `villages-v2.json` (forest and snow, gritty 3D look, made to be meshed) and `villages-v1.json` (hand-drawn look, kept), each output in `../art/` under its own name; browse them all from `../art/index.html`, which links a page for each. Each building to be meshed first gets a picture of its own, redrawn from its crop of the lineup with any fix asked for (`tools/concept/villages-mesh.json`), because the mesher reads one building per image. View the meshes in `/models.html` on the dev server.
+Art: `tools/concept/villages-desert.json`, `villages-canyon.json`, `villages-jungle.json` and `villages-swamp.json` (FLUX 3.1), `villages-leafkin.json` (FLUX 3.1 and Nano Banana 3), `villages-bonewardens.json` and `villages-windsworn.json` (FLUX 3.1), `villages-v2.json` (forest and snow, gritty 3D look, made to be meshed) and `villages-v1.json` (hand-drawn look, kept), each output in `../art/` under its own name; browse them all from `../art/index.html`, which links a page for each. Each building to be meshed first gets a picture of its own, redrawn from its crop of the lineup with any fix asked for (`tools/concept/villages-mesh.json`), because the mesher reads one building per image. View the meshes in `/models.html` on the dev server.
 
 ## The picks
 
@@ -123,6 +125,73 @@ Ruled (00 "Human canyon villages are striped stone drums under giant balanced sl
 Two things to judge in the game, against real cliffs: whether the houses stand out from rock of the same colours (the cream bands and white frames are there for that), and whether the slabs read as rock and not as mushroom caps (so they stay craggy and broken-edged, never smooth or domed).
 
 The lineups are `canyon-hoodoos-houses-a` to `-d` and `canyon-hoodoos-inns`, `-trading`, `-alchemist`, `-enchanter` and `-handler` in `../art/villages-canyon/`, with the whole village in `-village`. The unpicked designs and the other canyon sets there (`canyon-claim-*`, `-fronts-*`, `-works-*`, `-canvas-*`) are kept as art only.
+
+## The Bonewardens
+
+Nothing here is ruled. Three looks are drawn, each as five houses and a whole village (`../art/villages-bonewardens/`); Topher picks one, or none, before the shops, the inn and the hall are drawn.
+
+| Look | The odd idea | For | Against |
+|---|---|---|---|
+| `sleepers` (Claude's pick) | Every house is a huge shaggy beast asleep in the snow, and its horns breathe | an outline nobody else has; the houses look like the people in them; a smooth mound with fat horns is cheap to mesh, its fur painted on | the fur must not mesh as spikes; one drawn house has eyes, which may be too much |
+| `ice` | Domes of glacier ice with flowers frozen in the walls | the brightest colour in the snow; true to "this roof is ice" (`../systems/talk-material.md`) | the flowers came out painted on, not frozen in; igloos are the expected answer; light through ice has to be faked |
+| `crags` | Each house is a hollow crag with a flower garden climbing round it | closest to the bible's halls in the rock | the art gave them outside stairs and upper doors, which the desert dropped (00 "Human desert villages are great striped tents"); lost against real cliffs; near the canyon's rocks |
+
+**What any of the three keeps:**
+
+- **Built for giants.** Doors are 3.4 m, so you feel like a small child: the Leafkin's joke turned round. Homes are 6 to 11 m tall.
+- **Not the human snow village.** No logs, no red trim, no A-frames, no dragons. Theirs is grey, bone and frost blue, and the flowers are the one loud colour.
+- **Warm without fire.** Fire is a danger in their halls (bible §5), so the village sits on hot springs. The warm ground melts the snow, which is why flowers grow where nothing should, and the horns are vents for steam, not chimneys for smoke. The amber in the windows is jars of glowing flowers, not candles.
+- **Hushed and kind, not a joke.** Slow, old, tended. No bells: they are the Hush.
+
+**The sleepers, if picked:**
+
+- **The story:** a Bonewarden house is made to look like a warden at rest, and to live in one is to keep it company. Each spring the family hangs a new garland on its brow; a house with a bare brow is in mourning.
+- **Homes (nine):** the five drawn, plus four with new outlines: one on its side with a paw over its door, two back to back, one nearly buried with only brow and horns showing, one old one worn bald with its stones showing.
+- **The great hall (landmark):** the largest mound, entered through a giant ribcage, where the wardens' bones lie and the eldest sits.
+- **Guest house (inn):** a mother beast with her young tucked against her as the guest rooms, a lit lamp between her horn tips, and one human-sized door cut into the big one.
+- **Trading post:** the red-and-white awning hung from horn to horn over the door.
+- **Flower still (alchemist):** the copper still sunk in its back, one horn a copper pipe; it deals in flower draughts.
+- **Creature handler:** a long mound with big double doors in its flank. They see ordinary taming as natural, so they would keep one. No enchanter: cutting Pockets is not their craft.
+- **Props:** the steaming pool with its stone rim, flower beds, a bone arch hung with garlands, a rune stone, giant clay flowerpots, a stone bench you have to climb, jars of glowing flowers for lamps, a shrine with a bound bone and snowcandles, a horn-post fence, a row of combs for the houses' fur.
+
+## The Windsworn
+
+Nothing here is ruled except Topher's note above: he needs convincing, and the art decides. Seven looks are drawn, each as four houses and a whole village on a mesa rim (`../art/villages-windsworn/`); Topher picks one, or none, before the shops and the landmark are drawn.
+
+| Look | The odd idea | For | Against |
+|---|---|---|---|
+| `flutes` (Claude's pick) | Every house is a clay flute, and the wind plays the village | the teardrop, made proud; chalk white and slate blue stand out from red rock; smooth pottery is the cheapest shape to mesh | red bands on pale walls are near the human canyon's; the thin necks need checking in a mesh |
+| `drops` | Woven teardrop nests bound in rust hide | closest to Topher's teardrops, and the most nest-like | the weave must stay paint; squat, so less proud |
+| `pipes` | Tall white clay birds with sound-holes up their necks | the most striking outline of all | they look like geese, and seven heads staring one way is comic |
+| `horns` | Great curved horns with open blue mouths | bold and readable from far off | the village view reads as cannons |
+| `cloaks` | Steep houses wrapped in folded wings of giant shingles | stately, and the wood is light, not stone | at village distance, plain A-frames: too near the human snow village |
+| `eggs` | Giant cracked eggshells in straw nests | the best colour against the rock, and instantly a bird people | a joke at the expense of a proud people; the straw will not mesh |
+| `roost` | Each house is a hawk with folded wings | nobody could mistake whose it is | hundreds of feathers to mesh; the village view lost the hawk and kept a beak on a cottage |
+
+**What any of them keeps:**
+
+- **Nothing is shut.** Freedom is their highest value, so doorways are hung with a tied-back hide curtain. No latched doors, fences, pens or cages. An open doorway needs the dark inside that the "no seeing through a building" rule asks for.
+- **Nothing is heavy.** Stone is the weight that keeps a wing on the ground, so they build in clay, hide and wood, and own only what can be carried up a crag. That sets them against their neighbours, the human canyon's stone drums under slabs.
+- **Colour:** chalk white first, slate blue as the accent, rust red only as trim, since rust alone vanishes against red rock.
+- **Doors** are 2.6 m, and homes 4 to 8 m tall.
+
+**Where the houses stand.** Three kinds of ground, cheapest first:
+
+1. Most houses stand on the flat mesa top along its rim, facing the drop.
+2. Two or three stand alone on a flat-topped rock pillar just off the rim, each reached by one short, wide plank bridge. The pillar and bridge are shared pieces merged into the village's mesh, like the swamp's frame, so any house fits on one.
+3. No house hangs from a cliff face: every door can be entered, and a hanging one would need its own ground, path and mesh.
+
+**The flutes, if picked:**
+
+- **The story:** a family tunes its house when it is built, and no two have the same note. The village plays a chord that changes with the wind, so they hear weather coming. A house whose family has died is stopped with clay and stays silent.
+- **In the game:** each house hums softly, louder in wind and near its neck, so the village can be heard before it is seen.
+- **Homes (nine):** the four drawn, plus five with new outlines: two necks leaning apart, one neck bent right over, a squat double belly, a drop with a hide awning as a porch, an old one mended with a patch of darker clay.
+- **The great roost (landmark):** the elder's, the tallest flute on the highest point, with a fan of wooden vanes behind it like a spread wing. The seep map is on its inner wall.
+- **Guest roost (inn):** a cluster of drops round one tall neck with the lit lamp at its peak.
+- **Barter ledge (trading post):** the red-and-white awning over a wide mouth. They trade with no other people, so it opens to you only with trust.
+- **Alchemist:** the copper still, its pipe running up into the neck.
+- **No enchanter and no creature handler.** One makes Pockets and the other pens creatures. In their place is an open perch tower that wild birds visit of their own will, home of the falconer who keeps none.
+- **Props:** perch posts, a wind vane, bound-feather streamers, a rack of long spears, rope coils, a clay water jar, a small tuning flute on a stand, a sentinel's lookout perch.
 
 ## What an idea must survive
 

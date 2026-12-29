@@ -150,6 +150,7 @@ export class Director {
     const from = foe.heading, turn = Math.atan2(player.z - foe.z, player.x - foe.x) - from, by = Math.atan2(Math.sin(turn), Math.cos(turn))
     await this.tween(0.45, (k) => { foe.heading = from + by * k; foe.lift = 0.35 * Math.sin(k * Math.PI) })
     await this.wait(0.35)
+    foe.fights(true)
     await this.close(5)
     this.cut(this.meet)
   }
@@ -179,6 +180,7 @@ export class Director {
     const flat = Math.hypot(foe.x - player.x, foe.z - player.z) || 1, big = this.own ?? { size: 0.6 }
     this.arena = layOut(ground, player, { x: (foe.x - player.x) / flat, z: (foe.z - player.z) / flat }, big.size, foe.size)
     this.beenIn = false
+    foe.fights(true)
     foe.play('run')
     await this.leap(foe, this.arena.foe, 0.55)
     foe.play('idle')
@@ -233,6 +235,8 @@ export class Director {
     sound.play('hum', null, { gain: 0.8 })
     await this.tween(0.95, (k) => pouch.glow(k * k * 0.7))
     const own = this.own = new Actor(this.bodies, c.form, c.level), m = marks(this.arena, own.size, foe.size)
+    own.fights(true)
+    own.aloft = own.floats
     this.put(own, m.own.x, m.own.z)
     own.face(m.foe.x, m.foe.z)
     own.grow = 0.02
@@ -569,6 +573,7 @@ export class Director {
     delete this.bars[FOE]
     this.fight = null
     this.six = this.six.map((c) => ({ ...c, hp: c.maxHp }))
+    foe.fights(false)
     this.home = { x: foe.x, z: foe.z }
     this.blindTo = this.now + 8
     this.cut(this.roam)

@@ -5,7 +5,7 @@
 
 import { readFileSync } from 'node:fs'
 import { startFight } from '../src/pocket/combat.js'
-import { SPELL_S, STILL_S, aloftInRound, followSpell } from '../src/pocket/posture.js'
+import { SPELL_S, STILL_S, followSpell, hovers } from '../src/pocket/posture.js'
 import { KNEEL } from '../src/pocket/field.js'
 import { FOLD } from '../src/pocket/respect.js'
 import { FORMS, fighter } from '../src/pocket/stats.js'
@@ -344,13 +344,12 @@ check(threw, 'a second creature cannot be sealed without a free slot')
 // --- posture: who hovers and who stands in a fight
 {
   const body = Object.fromEntries(Object.entries(JSON.parse(readFileSync(new URL('../public/creatures/roster/roster.json', import.meta.url), 'utf8')).forms).map(([k, v]) => [k.toLowerCase(), v]))
-  const rounds = (form, asleep = false) => Array.from({ length: 200 }, (_, r) => aloftInRound(body[form], `w:${form}`, r, asleep))
-  const share = (a) => a.filter(Boolean).length / a.length
-  check(rounds('lumenbell').every(Boolean) && rounds('lumenbell', true).every(Boolean) && rounds('icewisp', true).every(Boolean), 'a fly-only form (lumenbell) and a floater (icewisp) are aloft every round, asleep or not')
-  check(rounds('stridekit').every((x) => !x), 'a form with no fly clip (stridekit) stands every round')
-  const hov = share(rounds('solarch')), std = share(rounds('stumpowl'))
-  check(hov > 0.6 && hov < 0.8 && std > 0.2 && std < 0.4, 'a flyer keeps its roster preference most rounds and swaps for some: solarch hovers, stumpowl stands', `solarch aloft ${(100 * hov).toFixed(0)}%, stumpowl aloft ${(100 * std).toFixed(0)}%`)
-  check(rounds('solarch', true).every((x) => !x), 'a flyer that can stand lands while asleep')
+  // Topher's list (design/pocket/00-requirements.md): every creature with a fly clip is on it, on one side.
+  const HOVER = ['emberwick', 'fevercloud', 'fogwing', 'foxmoth', 'glintbeak', 'icewisp', 'lumenbell', 'lumenmoth', 'nightvane', 'sandray', 'slotbat', 'solarch']
+  const STAND = ['ashwing', 'aurorawing', 'bladewing', 'cinderwyrm', 'downling', 'echowing', 'emberkite', 'galecrest', 'gemtyrant', 'gyreking', 'kitefrog', 'petalwyrm', 'reedpiper', 'rimefinch', 'stumpowl', 'sunwake']
+  const strays = Object.keys(body).filter((f) => ('fly' in body[f].clips || HOVER.includes(f)) && hovers(body[f]) !== HOVER.includes(f) || ('fly' in body[f].clips && !HOVER.includes(f) && !STAND.includes(f)))
+  check(strays.length === 0 && HOVER.every((f) => hovers(body[f])) && STAND.every((f) => 'fly' in body[f].clips && !hovers(body[f])), 'every creature that flies has the one fighting stance Topher gave it, hovering or standing', strays.join(', '))
+  check(!hovers(body.stridekit) && Object.values(body).every((b) => 'hover' in b.clips === (hovers(b) && 'fly' in b.clips)), 'a form with no fly clip (stridekit) stands, and those that hover, and only they, have a hover clip to fight in')
   const spells = (form, stillS) => Array.from({ length: 400 }, (_, k) => followSpell(body[form], `f:${form}`, k, stillS))
   const aloft = (a) => a.filter((x) => x.aloft).length / a.length
   const lens = [...spells('solarch', 0), ...spells('stumpowl', 0)].map((x) => x.holdS)

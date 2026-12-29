@@ -380,6 +380,14 @@ try {
   await until(`document.querySelectorAll('.qa-clip').length > 3`, 20000)
   const shown = JSON.parse(await js(`JSON.stringify([...document.querySelectorAll('#clips .cell')].map((c) => [...c.classList].find((n) => n.startsWith('qa-cell-')).slice(8)))`))
   check(shown.includes('fly') && !shown.includes('run') && !shown.includes('oh_run'), `${flier.id} flies when asked to run, so its page shows fly and no run`, shown.join(', '))
+  const stance = async () => {
+    if (!await until(`!!document.querySelector('.qa-stance')`, 20000)) return {}
+    return JSON.parse(await js(`JSON.stringify({ says: document.querySelector('.qa-stance').textContent, below: document.querySelector('.qa-stance').getBoundingClientRect().top >= document.querySelector('.qa-stats').getBoundingClientRect().bottom })`))
+  }
+  const stands = await stance()
+  await open(pick((a) => a.id === 'glintbeak', 'glintbeak'), 'lod0')
+  const hovering = await stance()
+  check(stands.says === 'stands' && hovering.says === 'hovers' && stands.below && hovering.below, 'a creature\'s page says below its triangles and texture whether it fights standing (ashwing) or hovering (glintbeak)', JSON.stringify([stands, hovering]))
   const plantLod = await open(plant, 'lod0')
   check(/^LOD0: 1,572 triangles · 128 px tiles/.test(plantLod), `${plant.id}'s LOD0 gives its triangles`, plantLod)
   const plantCard = await open(plant, 'card')

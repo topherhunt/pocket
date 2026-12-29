@@ -1,4 +1,4 @@
-// A generated building's windows and lanterns after dark (design/pocket/peoples/villages.md "Night"): its map's alpha is 1 where plain and 0.5
+// A generated building's windows, and a lantern prop's light, after dark (design/pocket/peoples/villages.md "Night"): its map's alpha is 1 where plain and 0.5
 // where it glows (tools/props/gen/window-mask.mjs), and its far card's picture carries the same mask, so the light costs no draw call or fetch.
 import THREE from '../../three-instance.js'
 
@@ -7,10 +7,12 @@ export const windowNight = { value: 1 }
 
 const CANDLE = new THREE.Color(0xffc766)
 
-// A share of `glow` of the surface stops taking the sun and gives off candlelight instead, a little stronger where the paint is paler.
+// A share of `glow` of the surface stops taking the sun and gives off light instead: candlelight, a little stronger where the paint is paler, or
+// its own colour where the mask is as faint as a crystal's (window-mask.mjs CRYSTAL).
 const light = (glow) => /* glsl */`
-  float windowLit = ${glow} * uWindowNight;
-  totalEmissiveRadiance += windowLit * uWindowColor * (0.7 + 0.4 * max(diffuseColor.r, diffuseColor.g));
+  float windowGlow = ${glow}, windowLit = windowGlow * uWindowNight;
+  vec3 windowOwn = diffuseColor.rgb / max(max(diffuseColor.r, diffuseColor.g), max(diffuseColor.b, 1e-3));
+  totalEmissiveRadiance += windowLit * mix(windowOwn, uWindowColor * (0.7 + 0.4 * max(diffuseColor.r, diffuseColor.g)), smoothstep(0.36, 0.6, windowGlow));
   diffuseColor.rgb *= 1.0 - windowLit;`
 
 function lit(material, key, splice) {

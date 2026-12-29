@@ -71,6 +71,7 @@ const CANON = {
   sleep: { slot: 'sleep', from: ['sleep-idle', 'sleep-in'], loop: true, or: 'idle' },
   graze: { slot: 'eat', from: ['eat-loop', 'eat', 'peck', 'dig', 'idle', 'hover', 'pulse', 'drift'], loop: true },
   fly: { slot: 'fly', from: ['fly', 'glide'], loop: true, optional: true },
+  hover: { slot: 'hover', loop: true, optional: true },
   swim: { slot: 'swim', loop: true, optional: true },
   'swim-idle': { slot: 'swimidle', loop: true, optional: true },
 }
@@ -441,6 +442,7 @@ function shipOne(id) {
     console.log(`${id} ${clip}: lies at frame ${lies} of ${skins.length}, stirring ${(1000 * stir(lies)).toFixed(1)} mm`)
     return lies
   }
+  let hoverClip = null, rise = 0 // the clip it hovers in, and the metres that clip itself holds the body's lowest point up, averaged over its frames
   const bakeClip = (clip, loop) => {
     const key = `${clip}/${loop}`
     if (baked.has(key)) return baked.get(key)
@@ -460,12 +462,13 @@ function shipOne(id) {
       const world = worldOf(rig, pose)
       const ms = rig.skin.joints.map((n, j) => mul(F, mul(world[n], mul(rig.ibm[j], Finv))))
       let lift = 0
-      const lo = ground || clip.startsWith('oh_knockdown') ? skinAt(ms) : null
+      const lo = ground || clip.startsWith('oh_knockdown') || clip === hoverClip ? skinAt(ms) : null
       if (lo) skins.push(lo.ys)
       if (ground) {
         lift = Math.max(0, -lo.y - SINK_TOL * form.sizeM)
         if (hasFeet && !LYING.has(clip)) lift = Math.min(lift, Math.max(0, SINK_TOL * form.sizeM - lo.foot))
       }
+      if (clip === hoverClip) rise += (lo.y + lift) / frames
       maxLift = Math.max(maxLift, lift)
       ms.forEach((m, j) => {
         const d = decompose(m)
@@ -485,7 +488,14 @@ function shipOne(id) {
   }
   const slotMap = candidateMap(id)
   const pools = {}
-  for (const [name, list] of Object.entries(stateClips(id, planOf(map), have, slotMap))) {
+  const states = stateClips(id, planOf(map), have, slotMap)
+  // `hover`: the form fights aloft; the rig map's `hover` picks it for a form that also walks. Its battle idle is its hover clip, or its idle if that is one.
+  const hover = !!states.fly && (map.hover === true || !GROUNDED.some((c) => have.has(c)))
+  if (map.hover && !states.fly) throw new Error(`${id}: the rig map says hover, but there is no fly clip`)
+  if (hover) states.hover ??= slotMap.ships ? states.idle.slice(0, 1) : states.fly
+  else delete states.hover
+  hoverClip = states.hover?.[0] ?? null
+  for (const [name, list] of Object.entries(states)) {
     if (name === 'walk' && list[0] === 'idle') console.log(`WARN ${id}: no walk-like clip, so walking plays idle`)
     const names = list.map((_, i) => (i ? `${name}${i + 1}` : name))
     list.forEach((srcClip, i) => {
@@ -494,9 +504,6 @@ function shipOne(id) {
     })
     if (list.length > 1) pools[name] = names
   }
-  // `hover`: the form fights aloft; the rig map's `hover` picks it for a form that also walks.
-  const hover = !!clips.fly && (map.hover === true || !GROUNDED.some((c) => have.has(c)))
-  if (map.hover && !clips.fly) throw new Error(`${id}: the rig map says hover, but there is no fly clip`)
   if (sizeScaleErr > SCALE_TOL) throw new Error(`${id}: bones scale by ${sizeScaleErr.toFixed(3)} in a clip, which a quaternion pose cannot carry`)
 
   // Ground speeds the gait solver measured, in the rig's own units, now metres per second.
@@ -530,7 +537,7 @@ function shipOne(id) {
   const radius = Math.hypot(Math.max(Math.abs(min[0]), Math.abs(max[0])), max[1], Math.max(Math.abs(min[2]), Math.abs(max[2])))
   fs.writeFileSync(path.join(dir, 'meta.json'), JSON.stringify({
     id, tier: form.tier, plan: planOf(map), sizeM: form.sizeM, fit: form.fit, sized: form.sized,
-    joints: J, slot, bounds: { min, max, radius }, speeds, clips, pools, ...(clips.fly ? { hover } : {}), ...(src.glow ? { glow: src.glow } : {}), lods: lodMeta, mesh: stamp, weightsFixed, restErr,
+    joints: J, slot, bounds: { min, max, radius }, speeds, clips, pools, ...(clips.fly ? { hover } : {}), ...(hover ? { rise: Math.max(0, rise) } : {}), ...(src.glow ? { glow: src.glow } : {}), lods: lodMeta, mesh: stamp, weightsFixed, restErr,
   }))
   console.log(`${id}: ${planOf(map)} ${form.sizeM}m J${J} lods ${lodMeta.map((l) => l.tris).join('/')} tris, ${baked.size} clips baked, ${(anim.length * 2 / 1024).toFixed(0)} KB anim`)
 }

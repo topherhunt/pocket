@@ -7,7 +7,7 @@ import { MOSS_STATES } from '../../props/ragged/moss.js'
 import { clumpStems, photoClump, photoViews } from '../../props/tree-photo.js'
 import { TEX_SIZE, buildTextureArray, loadImageLayers } from '../../textures.js'
 import { PropArena, PropMeshes } from '../../v2/render/prop-arena.js'
-import { outlook, worth } from './far-cull.js'
+import { Sweep, outlook, worth } from './far-cull.js'
 import { SHAPES, WOODS, groupTrees, isFar, layPicture, metres, swapDistance, woodOf } from './tree-swap.js'
 
 export const TREE_IDS = [...new Set(Object.values(BIOME_TREES).flat())]
@@ -93,7 +93,6 @@ function meshMaterials(list, atlas, lighting) {
 }
 
 const REST = -1
-const TURNS = 8 // a far card is asked whether it is still worth drawing once in this many frames
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0)
 
 export class Trees {
@@ -124,7 +123,8 @@ export class Trees {
     this.relief = relief
     /** Whether far cards are left out: only haze as thick as Aurora's covers for them. */
     this.culling = true
-    this.frame = 0
+    this.outer = []
+    this.sweep = new Sweep(0)
   }
 
   /** Replaces the wood: `trees` each `{ id, biome, x, y, z, yaw, scale, moss, giant }`, `moss` an index into MOSS_STATES and `giant` one too large to clump. */
@@ -154,7 +154,9 @@ export class Trees {
     })
     // Only what is in no clump, or no wider one, is ever left out: the rest is drawn too near to be.
     for (const c of this.clumps) for (const m of c.members) (m < trees.length ? this.trees[m] : this.clumps[m - trees.length]).inner = true
-    if (this.relief) for (const o of [...this.trees, ...this.clumps]) if (!o.inner) o.outlook = outlook(o, this.relief)
+    this.outer = this.relief ? [...this.trees, ...this.clumps].map((o, k) => ({ o, id: k < trees.length ? k : o.id })).filter(({ o }) => !o.inner) : []
+    for (const { o } of this.outer) o.outlook = outlook(o, this.relief)
+    this.sweep = new Sweep(this.outer.length)
     this.fresh = true
   }
 
@@ -169,9 +171,9 @@ export class Trees {
 
   #tier(i, dissolving) { const { v } = this.trees[i]; this.near.setGeometryIdAt(i, dissolving ? v + this.list.length : v) }
 
-  /** Leaves the card `id` of `o` out, or brings it back. */
-  #cull(o, id, head, now) {
-    if (!o.outlook || (!this.first && (id + this.frame) % TURNS)) return
+  /** Leaves the card `id` of `o` out, or brings it back, if it stands as one and is not dissolving. */
+  #cull({ o, id }, head, now) {
+    if (o.held || o.since !== REST || !(id < this.max ? o.far : o.on)) return
     const gone = this.culling && !worth(o, head, metres(o, head), o.gone)
     if (gone === o.gone) return
     o.gone = gone
@@ -183,8 +185,6 @@ export class Trees {
   update(head) {
     const now = getPropClock(), { fresh } = this, start = dissolvesOn() && !fresh ? now : null
     this.fresh = false
-    this.first = fresh
-    this.frame++
     const over = (since) => { const age = now - since; return age < 0 || age > PROP_FADE_SECONDS }
     const n = this.trees.length, item = (m) => (m < n ? this.trees[m] : this.clumps[m - n]), card = (m) => (m < n ? m : this.max + m - n)
     const settled = (m) => { const o = item(m); return o.since === REST && (m < n ? o.far : o.on) }
@@ -201,7 +201,7 @@ export class Trees {
       }
       const on = this.clumping && isFar(metres(c, head) - c.reach, c.at, c.on)
       // A clump gathers only once each member stands as its own card.
-      if (on === c.on || (on && !c.members.every(settled))) { if (c.on) this.#cull(c, c.id, head, start); continue }
+      if (on === c.on || (on && !c.members.every(settled))) continue
       this.#turn(this.far, c.id, on, c.gone ? null : start)
       c.gone = false
       for (const m of c.members) {
@@ -222,7 +222,7 @@ export class Trees {
       }
       const far = this.reach !== Infinity && isFar(metres(t, head), t.swap * this.reach, t.far)
       // A tree just planted shows as whichever it is.
-      if (far === t.far && !fresh) { if (far) this.#cull(t, i, head, start); return }
+      if (far === t.far && !fresh) return
       if (far !== t.far) this.#tier(i, start !== null)
       t.far = far
       this.#turn(this.near, i, !far, start)
@@ -230,6 +230,7 @@ export class Trees {
       t.gone = false
       if (start !== null) t.since = start
     })
+    this.sweep.step((k) => this.#cull(this.outer[k], head, start))
   }
 
   /** What is drawn now, before her or behind, by kind; `trees` is how many stand and `culled` how many far cards are left out. */

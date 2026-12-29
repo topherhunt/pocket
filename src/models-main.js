@@ -17,6 +17,7 @@ import { lightCard, lightWindows, maskCard, maskMaterial } from './v2/render/win
 import { TEX_SIZE } from './textures.js'
 import { applyGlow, glowTime } from './creature-glow.js'
 import { SPOTS } from './pocket/eggs.js'
+import { hovers } from './pocket/posture.js'
 import { SKIN_PX, eggShape, eggSkin, eggWear } from './pocket/egg-look.js'
 import { creatureMarionette, personMarionette, playVat, oneShot, turnOf } from './models-marionette.js'
 import { mossStates, natureCard, natureMesh } from './models-nature.js'
@@ -241,6 +242,15 @@ async function natureBody(id, lod = 0, state = null) {
   return { root, tick() {}, ...(lod === 2 && { face: facer(root, mesh) }), frame: frameOf(box, 0), stats: `${tris.toLocaleString()} triangles · ${TEX_SIZE} px tiles of the shared texture array`, dispose: () => root.children.forEach((o) => o.geometry.dispose()) }
 }
 
+/** The one stance a creature fights in, filled in once the roster has loaded. */
+function stanceLabel(form) {
+  const p = h('p')
+  rosterKit().then(({ roster }) => p.append(h('span', 'stage stance qa-stance', hovers(roster.forms[form]) ? 'hovers' : 'stands')))
+  return p
+}
+
+const BORROWS = ['run', 'sleep', 'hover'] // states that often play another state's clip, which is then shown once
+
 /** The clips an asset can show, idle first, or a code-made one's variants; [] for a static mesh. */
 async function clipsOf(a) {
   if (a.view.nature) return mossStates(a.view.nature)
@@ -249,7 +259,7 @@ async function clipsOf(a) {
     const { clips } = (await rosterKit()).roster.forms[a.view.vat], names = Object.keys(clips)
     const own = a.oh && !a.oh.only ? names.filter((c) => !clips[c].src.startsWith('oh_')) : names // a candidate slot shows the rest
     const aloft = clips.walk.src === clips.fly?.src // it cannot walk: the game's walk and run are its flight
-    return own.filter((c) => !(aloft && (c === 'walk' || c === 'run') && clips[c].src === clips.fly.src)).filter((c) => !names.some((o) => o !== c && !(o === 'run' || o === 'sleep') && (c === 'run' || c === 'sleep') && clips[o].src === clips[c].src && clips[o].rate === clips[c].rate))
+    return own.filter((c) => !(aloft && (c === 'walk' || c === 'run') && clips[c].src === clips.fly.src)).filter((c) => !names.some((o) => o !== c && !BORROWS.includes(o) && BORROWS.includes(c) && clips[o].src === clips[c].src && clips[o].rate === clips[c].rate))
   }
   const names = (await loadGlb(a.view.glb)).animations.map((c) => c.name)
   return names.sort((x, y) => (y === 'idle') - (x === 'idle'))
@@ -263,9 +273,9 @@ async function makeBody(a, clip) {
 }
 
 // The slots of a moving being in page order; its other clips come after, each a slot of its own but for a trailing number.
-const SLOTS = ['idle', 'walk', 'run', 'fly', 'swim', 'swim-idle', 'attack', 'hit', 'knockdown', 'alert', 'sleep', 'graze']
+const SLOTS = ['idle', 'walk', 'run', 'fly', 'hover', 'swim', 'swim-idle', 'attack', 'hit', 'knockdown', 'alert', 'sleep', 'graze']
 const OH_SLOT = { swimidle: 'swim-idle', flinch: 'hit', eat: 'graze' } // where a candidate's name is not its slot's
-const OH_LOOPS = ['idle', 'walk', 'run', 'fly', 'swim', 'swimidle', 'alert', 'sleep', 'eat']
+const OH_LOOPS = ['idle', 'walk', 'run', 'fly', 'hover', 'swim', 'swimidle', 'alert', 'sleep', 'eat']
 const ohKind = (clip) => /^oh_([a-z]+)\d*$/.exec(clip)[1]
 const ohBody = async (a, clip) => {
   const gltf = await loadGlb(a.oh.glb)
@@ -649,6 +659,7 @@ async function openDetail(id, slot, keepScroll = false) {
   const facts = [kindName(a.kind), a.biome, a.plan, ...Object.entries(a.info).map(([k, v]) => `${k} ${v}`), `stage: ${a.stage}`, batch && `batch ${batch.n} (${batch.date})`, a.remeshed ? `remeshed ${a.remeshed}` : (a.view?.glb || a.view?.vat) && 'not remeshed yet'].filter(Boolean)
   const stats = h('p', 'stats qa-stats')
   text.append(h('h2', '', slot ? `${a.name}: ${slot}` : a.name), h('div', 'dim', `${a.id} -- ${facts.join(' / ')}`), stats)
+  if (a.kind === 'creature' && a.view?.vat) text.append(stanceLabel(a.view.vat))
   if (a.prompt) text.append(h('p', 'dim', a.prompt))
   if (a.view?.glb) text.append(h('p', 'dim', a.view.glb))
   head.append(text)
