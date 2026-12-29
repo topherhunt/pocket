@@ -454,6 +454,47 @@
           }
         },
         {
+          "t": 0.9,
+          "pose": {
+            "root": {
+              "lift": -0.571
+            },
+            "spine": {
+              "pitch": 0.035
+            },
+            "head": {
+              "pitch": 0.2,
+              "yaw": 0.03
+            },
+            "tail": {
+              "pitch": 1.5,
+              "yaw": 0.8
+            },
+            "legs": {
+              "frontLeft": {
+                "under": 1,
+                "fore": -0.18,
+                "lift": 0.01
+              },
+              "frontRight": {
+                "under": 1,
+                "fore": -0.18,
+                "lift": 0.01
+              },
+              "hindLeft": {
+                "fore": 0.1,
+                "lat": 0.06,
+                "ground": 1
+              },
+              "hindRight": {
+                "fore": 0.1,
+                "lat": 0.06,
+                "ground": 1
+              }
+            }
+          }
+        },
+        {
           "t": 1.8,
           "pose": {
             "root": {
@@ -468,6 +509,47 @@
             "tail": {
               "pitch": 1.5,
               "yaw": 0.7
+            },
+            "legs": {
+              "frontLeft": {
+                "under": 1,
+                "fore": -0.18,
+                "lift": 0.01
+              },
+              "frontRight": {
+                "under": 1,
+                "fore": -0.18,
+                "lift": 0.01
+              },
+              "hindLeft": {
+                "fore": 0.1,
+                "lat": 0.06,
+                "ground": 1
+              },
+              "hindRight": {
+                "fore": 0.1,
+                "lat": 0.06,
+                "ground": 1
+              }
+            }
+          }
+        },
+        {
+          "t": 2.7,
+          "pose": {
+            "root": {
+              "lift": -0.571
+            },
+            "spine": {
+              "pitch": 0.035
+            },
+            "head": {
+              "pitch": 0.2,
+              "yaw": -0.03
+            },
+            "tail": {
+              "pitch": 1.5,
+              "yaw": 0.6
             },
             "legs": {
               "frontLeft": {

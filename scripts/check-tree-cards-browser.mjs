@@ -59,9 +59,17 @@ async function walk() {
   for (let z = 0; z > -60; z -= 0.6) { w.rig.position.set(0, 0, z); await frame(); dissolved = Math.max(dissolved, t.stats.dissolving); clumped = Math.max(clumped, t.stats.clumps) }
   await new Promise((r) => setTimeout(r, 800))
   await frame()
-  const inClump = new Map(t.clumps.flatMap((c) => c.members.map((m) => [m, t.far.getVisibleAt(c.id)]))), culled = new Set([...t.trees.flatMap((o, i) => (o.gone && !o.clumped ? [i] : [])), ...t.clumps.flatMap((c) => (c.on && c.gone ? c.members : []))])
-  const wrong = t.trees.flatMap((_, i) => { const n = t.near.getVisibleAt(i) + t.far.getVisibleAt(i) + (inClump.get(i) ?? 0); return n === (culled.has(i) ? 0 : 1) ? [] : [`${i}: ${n} times`] })
+  const n = t.trees.length, holder = new Map(t.clumps.flatMap((c) => c.members.map((m) => [m, c]))), over = (m) => { const c = holder.get(m); return c ? t.far.getVisibleAt(c.id) + over(n + t.clumps.indexOf(c)) : 0 }
+  const wrong = t.trees.flatMap((_, i) => { const k = t.near.getVisibleAt(i) + t.far.getVisibleAt(i) + over(i); return k === 1 ? [] : [`${i}: ${k} times`] })
   return { trees: t.trees.length, dissolved, clumped, left: t.stats.dissolving, wrong: wrong.slice(0, 5) }
+}
+
+/** In the page: the share of near-white texels in the snowy pines' own cards and in their clumps' (the first view of each). */
+function snowed() {
+  const { cards, picture, clumps } = window.__wood.trees.photos, { data, width } = cards.texture.image, size = width * width * 4, layer = (l) => cards.layerOf ? cards.layerOf(l) : l
+  const white = (l) => { let n = 0, w = 0; for (let i = layer(l) * size; i < (layer(l) + 1) * size; i += 4) if (data[i + 3] > 127) { n++; if (Math.min(data[i], data[i + 1], data[i + 2]) > 150) w++ } return w / n }
+  const pines = window.__wood.biomes.snow
+  return { alone: pines.map((id) => white(picture(id, 0))), clumps: [...pines.flatMap((id) => clumps(0, 'snow', id)), ...clumps(1, 'snow')].map((p) => white(p.layer)), pictures: cards.pictures }
 }
 
 try {
@@ -76,9 +84,11 @@ try {
   for (const biome of await js('() => Object.keys(window.__wood.biomes)')) {
     await js(`() => window.__wood.show('${biome}')`)
     const w = await js(walk)
-    check(w.wrong.length === 0 && w.left === 0 && w.dissolved > 0, `${biome}: after a walk through ${w.trees} trees each is drawn once, or culled`, w.wrong.join(', ') || `${w.dissolved} dissolving at once, ${w.clumped} clumps`)
+    check(w.wrong.length === 0 && w.left === 0 && w.dissolved > 0, `${biome}: after a walk through ${w.trees} trees each is drawn exactly once`, w.wrong.join(', ') || `${w.dissolved} dissolving at once, ${w.clumped} clumps`)
     if (['forest', 'snow'].includes(biome)) check(w.clumped > 0, `${biome}: clumps far off`)
   }
+  const snow = await js(snowed), least = Math.min(...snow.alone)
+  check(least > 0.1 && snow.clumps.every((w) => w > least * 0.7), 'the snow is on the clumps\' boughs as on the single pines\'', `${snow.alone.map((w) => w.toFixed(2)).join(', ')} alone; ${snow.clumps.map((w) => w.toFixed(2)).join(', ')} in clumps; ${snow.pictures} pictures in the pool`)
   const problems = page.events.filter((e) => e.method === 'Runtime.exceptionThrown' || (e.method === 'Runtime.consoleAPICalled' && e.params.type === 'error')).map((e) => e.params.exceptionDetails?.exception?.description ?? e.params.args?.map((a) => a.value ?? a.description).join(' '))
   check(problems.length === 0, 'no errors on the way', [...new Set(problems)].slice(0, 4).join(' | ').slice(0, 600))
 } finally {

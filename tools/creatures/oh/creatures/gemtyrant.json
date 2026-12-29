@@ -39,6 +39,70 @@
    "bobFreq": 5,
    "bodyBob": 0.018,
    "samples": 60
+  },
+  "oh_sleep": {
+   "tongue": [
+    {
+     "t": 0,
+     "pitch": -0.35,
+     "curl": -0.1,
+     "swing": 0.05
+    },
+    {
+     "t": 2,
+     "pitch": -0.35,
+     "curl": -0.06,
+     "swing": 0.1
+    },
+    {
+     "t": 4,
+     "pitch": -0.35,
+     "curl": -0.1,
+     "swing": 0.05
+    }
+   ]
+  },
+  "oh_eat": {
+   "tongue": [
+    {
+     "t": 0,
+     "pitch": 1.85,
+     "curl": 0.1,
+     "long": 0.8
+    },
+    {
+     "t": 0.9,
+     "pitch": 2.17,
+     "curl": 0.05,
+     "yaw": 0.25,
+     "long": 1
+    },
+    {
+     "t": 1.8,
+     "pitch": 1.87,
+     "curl": -0.1,
+     "long": 0.7
+    },
+    {
+     "t": 2.25,
+     "pitch": 2.12,
+     "curl": 0,
+     "long": 0.8
+    },
+    {
+     "t": 2.7,
+     "pitch": 2.17,
+     "curl": 0.05,
+     "yaw": -0.25,
+     "long": 1
+    },
+    {
+     "t": 3.6,
+     "pitch": 1.97,
+     "curl": 0.1,
+     "long": 0.8
+    }
+   ]
   }
  },
  "own": {

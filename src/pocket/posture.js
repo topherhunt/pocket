@@ -10,7 +10,7 @@ const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v)
 
 export const flies = (body) => 'fly' in body.clips
 /** Never on the ground: a floater, or a flyer whose walk is its fly clip. */
-export const flyOnly = (body) => body.plan === 'floater' || (flies(body) && body.clips.walk.src === 'fly')
+export const flyOnly = (body) => body.plan === 'floater' || (flies(body) && body.clips.walk.src === body.clips.fly.src)
 /** Metres above the ground a body of drawn length `sizeM` hovers at in a fight or at her side. */
 export const hoverM = (sizeM) => clamp(0.6 * sizeM, 0.8, 2.5)
 /** Eases `a.air` toward `want` over `dt` seconds. */

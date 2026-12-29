@@ -658,11 +658,18 @@ togglePaths.addEventListener('click', showPaths)
 
 // The tile overlay: each tile tinted and edged by its level, and a line in the readout, in the tile's colour, for the tile drawn at the middle of the view: its level, the error that level aims for and its triangles. The button, L, or tiles=1 in the URL.
 const toggleTiles = hud.querySelector('.qa-toggle-tiles'), tileInfo = hud.querySelector('.qa-tile-info'), ray = new THREE.Raycaster(), middle = new THREE.Vector2()
+const sight = (at) => { ray.setFromCamera(at, camera); return ray.intersectObjects(shown.flatMap(([t]) => [t.mesh, t.fine].filter((m) => m?.visible)), false)[0] }
+const mouse = new THREE.Vector2()
+/** Metres to the ground or the sea under the cursor, or under the dot while the mouse is captured, for the readout: `--` for the sky. */
+function reach() {
+  const hit = sight(document.pointerLockElement === canvas ? middle : mouse), { origin, direction } = ray.ray, sea = -origin.y / direction.y
+  const d = Math.min(hit?.distance ?? Infinity, sea > 0 && origin.y > 0 ? sea : Infinity)
+  return `D=${d < camera.far ? `${Math.round(d)}m` : '--'}`
+}
 function aimed() {
   tileInfo.hidden = !tint.uTint.value
   if (tileInfo.hidden) return
-  ray.setFromCamera(middle, camera)
-  const hit = ray.intersectObjects(shown.flatMap(([t]) => [t.mesh, t.fine].filter((m) => m?.visible)), false)[0]
+  const hit = sight(middle)
   if (!hit) { tileInfo.textContent = 'no ground at the middle of the view'; tileInfo.style.background = '#ddd'; return }
   const t = hit.object.userData.tile, level = viewOf(t.pack).index.levels[t.l] // none: a sheet of the rest of the island round a lone sector
   tileInfo.textContent = `${level ? `L${t.l}, ${t.s} m tile, aims at ${level.err} m error` : 'the rest of the island'}: ${((t.is[2] - t.is[1]) / 3000).toFixed(1)}k tris${hit.object === t.fine ? `, refined to ${((t.is[2] - t.is[1] + t.more) / 3000).toFixed(1)}k` : ''}, ${Math.round(hit.distance)} m off`
@@ -798,7 +805,7 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => keys.delete(e.code))
 addEventListener('blur', () => keys.clear())
 canvas.addEventListener('click', () => { if (document.pointerLockElement !== canvas) canvas.requestPointerLock() })
-addEventListener('mousemove', (e) => { if (document.pointerLockElement === canvas) { yaw -= e.movementX * 0.0022; pitch = Math.max(-1.5, Math.min(1.5, pitch - e.movementY * 0.0022)) } })
+addEventListener('mousemove', (e) => { mouse.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2); if (document.pointerLockElement === canvas) { yaw -= e.movementX * 0.0022; pitch = Math.max(-1.5, Math.min(1.5, pitch - e.movementY * 0.0022)) } })
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix() })
 
 const clock = (t) => new Date(t).toLocaleString('en-GB', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
@@ -851,7 +858,7 @@ function frame(now) {
     const t = [p.x + Math.sin(yaw) * Math.cos(pitch) * 100, p.y + Math.sin(pitch) * 100, p.z + Math.cos(yaw) * Math.cos(pitch) * 100], c = [p.x, p.y, p.z, ...t].map((v) => v.toFixed(0)).join(',')
     camText = `cam=${c}`
     const say = (className, textContent) => Object.assign(document.createElement('span'), { className, textContent })
-    hudText.replaceChildren(`${about(packs.find((k) => all && k.index.sectors[0] === ownerAt(p.x, p.z)) ?? pack)}${news}\nground${packs.some((p) => p.layer) ? ` (${LAYERS.find(([n]) => n === layer)[1]})` : ''}: `, say('qa-tris', `${k(n)} tris`), ` in ${tiles} draw calls\n`, say('qa-cam', camText))
+    hudText.replaceChildren(`${about(packs.find((k) => all && k.index.sectors[0] === ownerAt(p.x, p.z)) ?? pack)}${news}\nground${packs.some((p) => p.layer) ? ` (${LAYERS.find(([n]) => n === layer)[1]})` : ''}: `, say('qa-tris', `${k(n)} tris`), ` in ${tiles} draw calls\n`, say('qa-cam', camText), '\u00a0', say('qa-reach', reach()))
     aimed()
     if (f || s || u || !(q.get('cam') || q.get('eye'))) { q.delete('eye'); q.set('cam', c); history.replaceState(null, '', `?${q}`) }
   }

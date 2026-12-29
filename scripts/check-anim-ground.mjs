@@ -17,7 +17,7 @@ const RESTS = 0.3 // a sleeper's head is over the ground by no more than this
 const BIRD = 'tucks its head on its back'
 // Clips whose head is meant to stay up, by slot and then by creature or plan.
 const UP = {
-  oh_eat: { mirebastion: 'its face is in its shell; the pincers pick', mudnip: 'its face is in its shell; the pincers pick', sandhydra: 'one head eats while two keep watch', dunemaw: 'it eats with its head under the ground' },
+  oh_eat: { glassclaw: 'its pincers feed its mouth off the ground', mirebastion: 'its face is in its shell; the pincers pick', mudnip: 'its face is in its shell; the pincers pick', sandhydra: 'one head eats while two keep watch', dunemaw: 'it eats with its head under the ground' },
   oh_sleep: { bird: BIRD, sandhydra: 'one head sleeps while two keep watch', hoodoo: 'a stone pillar', pitcherjaw: 'a rooted pitcher', greatcoil: 'its chin is on its own coil', pebblekin: 'its head is drawn into its shell', mirebastion: 'its face is in its shell', mudnip: 'its face is in its shell', glassclaw: 'its head is a stub on top of a body that lies flat' },
 }
 

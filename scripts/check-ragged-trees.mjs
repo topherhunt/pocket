@@ -4,7 +4,7 @@ import THREE from '../src/three-instance.js'
 import { RAGGED_TREES } from '../src/props/ragged/index.js'
 import { MOSS_STATES, shownIndex } from '../src/props/ragged/moss.js'
 import { BIOME_TREES, CARD_GAIN, TREE_SCALE } from '../src/props/nature.js'
-import { CLUMP_COUNT, CLUMP_M, CLUMP_REACH, REACHES, SWAP_M, THIN, THIN_FROM, cullDistance, groupTrees, isFar, swapDistance } from '../src/game/world/tree-swap.js'
+import { CLUMPS, CLUMP_WIDTHS, SWAP_M, groupTrees, isFar, layOf, layPicture, swapDistance } from '../src/game/world/tree-swap.js'
 
 const TRIANGLES = 1020, GIANT = 1500, PIECES = 60, SLIVER = 0.06, LEAF_FLOOR = 2, SKIRT = 0.75
 const LEAF = 2, RIBBON = 1, WOOD = 0
@@ -166,15 +166,21 @@ for (const [id, bare] of [['pine-ragged-white', 'pine-ragged'], ['pine-scots-whi
   assert.ok(mean('oak-ragged') >= pine, 'oaks average at least a pine')
   assert.ok(mean('mangrove-stilt') < pine && size['mangrove-stilt'][1] > size['pine-ragged'][0] * 0.85, 'mangroves average under the pines')
 
-  const wood = Array.from({ length: 400 }, (_, i) => ({ x: (i % 20) * 5 + (i * 7) % 3, z: Math.floor(i / 20) * 5 + (i * 5) % 4, wood: i % 9 ? 'forest' : null })), groups = groupTrees(wood, { forest: [CLUMP_REACH] }), all = groups.flatMap((g) => g.members)
-  assert.equal(new Set(all).size, all.length, 'no tree is in two clumps')
-  assert.ok(all.length > 200 && all.every((i) => wood[i].wood), 'most of a wood gathers, and only trees that may')
-  for (const g of groups) assert.ok(g.members.length === CLUMP_COUNT && g.members.every((m) => Math.hypot(wood[m].x - g.x, wood[m].z - g.z) <= g.r + 1e-9) && g.members.every((m) => Math.hypot(wood[m].x - wood[g.members[0]].x, wood[m].z - wood[g.members[0]].z) <= CLUMP_REACH), 'a clump is 4 near neighbours, all within its reach')
-  assert.deepEqual(groupTrees([0, 1, 2].map((x) => ({ x, z: 0, wood: 'forest' })), REACHES), [], 'three trees stay three cards')
-  const loose = groupTrees(wood.filter((_, i) => i % 3 === 0), REACHES)
-  assert.ok(loose.some((g) => g.at > CLUMP_M) && loose.every((g) => !isFar(100, g.at, true)), 'nothing within 100 m is a clump, and a looser one starts farther off')
-  const left = (d, thin) => Array.from({ length: 1000 }, (_, i) => (i + 0.5) / 1000).filter((rank) => d < cullDistance(rank, thin)).length / 1000
-  for (const thin of Object.values(THIN)) assert.ok(left(THIN_FROM - 1, thin) === 1 && Math.abs(left(THIN_FROM * 2, thin) - 2 ** -thin.power) < 0.01 && Math.abs(left(1e5, thin) - thin.least) < 0.01, 'a wood stands whole to 200 m, then thins evenly to its least share')
+  const wood = Array.from({ length: 400 }, (_, i) => { const x = (i % 20) * 7 + (i * 7) % 3, z = Math.floor(i / 20) * 7 + (i * 5) % 4; return { x, y: x * 0.2, z, r: 2.5, tall: 8, wood: i % 9 ? 'forest' : null } })
+  const groups = groupTrees(wood), all = groups.flatMap((g) => g.members)
+  assert.equal(new Set(all).size, all.length, 'nothing is in two clumps')
+  assert.ok(groups.every((g) => g.trees.every((i) => wood[i].wood)) && new Set(groups.flatMap((g) => g.trees)).size > 320, 'nearly all of a wood gathers, and only trees that may')
+  for (const g of groups) {
+    const of = g.trees.map((i) => wood[i]), { most, wide } = CLUMPS[g.level]
+    assert.ok(g.members.length >= 2 && g.members.length <= most && of.every((a) => of.every((b) => Math.hypot(a.x - b.x, a.z - b.z) <= wide)), 'a clump is a few near neighbours, no wider than its size allows')
+    assert.ok(g.at >= CLUMP_WIDTHS * 2 * g.u && !isFar(100, g.at, true), 'nothing within 100 m, or nearer than five of its widths, is a clump')
+    assert.ok(g.members.every((m) => m < wood.length || groups[m - wood.length].at <= g.at), 'a large clump gathers only once its small ones have')
+  }
+  assert.deepEqual(groupTrees([{ x: 0, y: 0, z: 0, r: 2, wood: 'forest' }, { x: 5, y: 9, z: 0, r: 2, wood: 'forest' }]).filter((g) => !g.level), [], 'trees on two ledges are in no small clump')
+  const row = [-6, 0, 6].map((k) => ({ x: 50 + k * 0.6, y: 10 + k * 0.3, z: 20 + k * 0.8, r: 2, tall: 9 })), lay = layOf(row), shown = [{ stems: [-4, 0, 4].map((x) => ({ x, z: 0, r: 2, tall: 6 })) }]
+  const { axes: { x: ax, y: up, at } } = layPicture(shown, row, lay), ends = [-6, 6].map((k) => ({ x: at.x + ax.x * k, y: at.y + ax.y * k, z: at.z + ax.z * k }))
+  assert.ok(Math.abs(lay.u - 8) < 0.01 && Math.abs(Math.hypot(ends[0].x - ends[1].x, ends[0].z - ends[1].z) - 16) < 0.05, 'a clump card is as wide as its trees stand')
+  assert.ok(Math.abs(Math.abs(ends[0].y - ends[1].y) - 4.8) < 0.2 && Math.abs(up - 1.5) < 1e-9, 'and climbs as their ground does, as tall as they are')
   assert.equal(swapDistance(6), SWAP_M)
   assert.ok(isFar(SWAP_M * 0.95, SWAP_M, true) && !isFar(SWAP_M * 0.95, SWAP_M, false), 'a swap comes back nearer than it goes')
   console.log(`  ok   sizes and swaps      mean heights ${Object.keys(size).map((id) => `${id} ${mean(id).toFixed(1)}`).join(', ')}`)

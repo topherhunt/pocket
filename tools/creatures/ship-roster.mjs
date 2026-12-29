@@ -292,7 +292,11 @@ function stateClips(id, plan, have, { clips: slots, ships, extraClips }) {
     out[name] = list
   }
   if (plan === 'bird' && out.fly) out.run = out.fly
-  else if (out.run[0] === 'walk') out.run = out.walk // no run of its own: its walk sped up, whichever walk it plays
+  // A state with no clip of its own borrows another's, whichever clip that state plays now: a run is its walk sped up, or its fly.
+  for (const name of ['walk', 'run', 'alert', 'graze', 'hit']) {
+    const lent = out[name][0]
+    if (lent !== name && out[lent] && !ships?.[name]) out[name] = out[lent].slice(0, 1)
+  }
   return out
 }
 

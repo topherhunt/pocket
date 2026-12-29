@@ -53,17 +53,17 @@
        "pitch": -0.136
       },
       "spine": {
-       "pitch": -0.12,
+       "pitch": -0.1,
        "yaw": 0.1
       },
       "head": {
-       "pitch": -0.18,
-       "yaw": 1.105,
+       "pitch": -0.22,
+       "yaw": 1.175,
        "roll": 0.05
       },
       "tail": {
        "pitch": 0.3,
-       "yaw": 0.25
+       "yaw": 0.32
       },
       "legs": {
        "frontRight": {
@@ -109,17 +109,17 @@
        "pitch": -0.136
       },
       "spine": {
-       "pitch": -0.12,
+       "pitch": -0.1,
        "yaw": 0.04
       },
       "head": {
-       "pitch": -0.225,
-       "yaw": 0.52,
+       "pitch": -0.265,
+       "yaw": 0.59,
        "roll": -0.14
       },
       "tail": {
        "pitch": 0.3,
-       "yaw": 0.1
+       "yaw": 0.17
       },
       "legs": {
        "frontRight": {
@@ -165,17 +165,17 @@
        "pitch": -0.136
       },
       "spine": {
-       "pitch": -0.12,
+       "pitch": -0.1,
        "yaw": -0.12
       },
       "head": {
-       "pitch": -0.174,
-       "yaw": -1.17,
+       "pitch": -0.214,
+       "yaw": -1.24,
        "roll": -0.05
       },
       "tail": {
        "pitch": 0.3,
-       "yaw": -0.25
+       "yaw": -0.18
       },
       "legs": {
        "frontRight": {
@@ -361,17 +361,17 @@
        "pitch": -0.136
       },
       "spine": {
-       "pitch": -0.12,
+       "pitch": -0.1,
        "yaw": 0
       },
       "head": {
-       "pitch": -0.24,
-       "yaw": 0.065,
+       "pitch": -0.28,
+       "yaw": 0.135,
        "roll": 0
       },
       "tail": {
        "pitch": 0.3,
-       "yaw": 0
+       "yaw": 0.07
       },
       "legs": {
        "frontRight": {
@@ -389,17 +389,17 @@
        "pitch": -0.136
       },
       "spine": {
-       "pitch": -0.12,
+       "pitch": -0.14,
        "yaw": 0.1
       },
       "head": {
-       "pitch": -0.18,
-       "yaw": 1.105,
+       "pitch": -0.14,
+       "yaw": 1.035,
        "roll": 0.05
       },
       "tail": {
        "pitch": 0.3,
-       "yaw": 0.25
+       "yaw": 0.18
       },
       "legs": {
        "frontRight": {

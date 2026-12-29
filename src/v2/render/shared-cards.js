@@ -28,8 +28,6 @@ const ROCK = 5
 const VIEWS = 6
 /** How far above the horizon a VIEWS card's crown picture is taken from, and how high she must stand over its middle for it to show, in radians. */
 export const CROWN_VIEW = (40 * Math.PI) / 180, CROWN_FROM = (20 * Math.PI) / 180
-/** A VIEWS card past `from` metres is drawn `(d / from) ** power` times its size, up to `most`, about its foot: the far wood is thinned (game/world/tree-swap.js THIN) and what is left fills in for the rest. */
-export const GROW = { from: 200, power: 0.33, most: 1.5 }
 
 const VERTEX_COMMON = /* glsl */ `
   #define PROP_FADE_ATTRIBUTE
@@ -65,7 +63,7 @@ const VERTEX_BODY = /* glsl */ `
     vCardFan = vec2( 0.0 );
     vCardUv = vec2( position.x + 0.5, 0.5 - position.y );
     if ( ck > 5.5 ) {
-      // Built in world axes about the foot at the instance's own size, then turned back by its yaw.
+      // Built in world axes about the foot, then turned back by the instance's yaw. The instance may stretch it along its X, Y and Z and lean its X and Z up a slope: a clump lies as its trees do (game/world/trees.js).
       mat4 cim = modelMatrix * instanceMatrix;
       vec3 cd = ${HEAD_EYE_GLSL} - cim[ 3 ].xyz;
       vec2 cx = normalize( cim[ 0 ].xz ), cz = vec2( -cx.y, cx.x );
@@ -73,7 +71,7 @@ const VERTEX_BODY = /* glsl */ `
       vec2 cf = cl > 1e-4 ? cd.xz / cl : cz;
       vec2 cs = vec2( dot( cf, cx ), dot( cf, cz ) );
       bool cSide = abs( cs.x ) > abs( cs.y );
-      float ce = atan( cd.y - cb.y * length( cim[ 0 ].xyz ), cl );
+      float ce = atan( cd.y - cb.y * length( cim[ 1 ].xyz ), cl );
       bool cOver = ce > ${CROWN_FROM.toFixed(5)};
       int cn = cOver ? 2 : cSide ? 1 : 0;
       cb = texelFetch( uCardTable, ivec2( ci + cn, 0 ), 0 );
@@ -85,7 +83,7 @@ const VERTEX_BODY = /* glsl */ `
       vec2 cq = vec2( cb.x + 2.0 * position.x * cb.z, ( cb.y + 2.0 * position.y * cb.w ) * ct );
       float cp = cOver ? max( 0.0, cb.w - cb.y ) * ct / tan( ce ) : 0.0;
       vec2 cg = vec2( cf.y, -cf.x ) * cq.x + cf * ( cp * cos( ca ) - cq.y * sin( ca ) );
-      transformed = clamp( pow( length( cd ) / ${GROW.from.toFixed(1)}, ${GROW.power.toFixed(3)} ), 1.0, ${GROW.most.toFixed(3)} ) * vec3( dot( cg, cx ), cq.y * cos( ca ) + cp * sin( ca ), dot( cg, cz ) );
+      transformed = vec3( dot( cg, cx ), cq.y * cos( ca ) + cp * sin( ca ), dot( cg, cz ) );
     } else if ( abs( ck - 5.0 ) < 0.5 ) {
       // Assumes the group's modelMatrix carries no rotation: the card is built in world space and carried back.
       mat4 cim = modelMatrix * instanceMatrix;
@@ -180,6 +178,8 @@ export class SharedCards {
     this.texture.minFilter = THREE.LinearMipmapLinearFilter
     this.texture.magFilter = THREE.LinearFilter
     this.texture.generateMipmaps = true
+    // A clump's card is several times as wide as it is tall: without this its mips are picked for the squeezed height and smear the trees together sideways.
+    this.texture.anisotropy = 4
     this.texture.needsUpdate = true
 
     this.material = this._material()

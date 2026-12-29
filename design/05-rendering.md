@@ -23,7 +23,7 @@ The rule for anything new. Each shape repeated is one `InstancedMesh`; textures 
 | people, human or not (`src/game/world/people.js`) | LOD0 on the shared human skeleton; skins share its texel weighting | a marionette, in the creatures' draw | mesh to `swapM` (about 29 m), marionette to 70 m (`PERSON_GONE_M`), then nothing |
 | other players in co-op | as people | nothing: a clip cannot stand in for live head and hands | mesh to 120 m (`PEER_DRAW_M`, `src/v2/render/avatar.js`) |
 | generated props (gen-props scatters) | LOD0 | a baked spun card | `PROP_STEPS` in `gen-props.js`: mesh to 9 sizes (`propReach(size, 0)`), card to 72 (`propCull`) |
-| the picked trees (built, not yet in the game) | LOD0 | a spun card in the shared pool; clump cards past 112 m or more; fewer of either past 200 m | mesh to 24 m x √(crown width / 6 m) (`src/game/world/tree-swap.js`, `design/pocket/flora/ragged-trees.md` "What the game draws") |
+| the picked trees (built, not yet in the game) | LOD0 | a spun card in the shared pool; clump cards of two sizes past 112 m or five times their width | mesh to 24 m x √(crown width / 6 m) (`src/game/world/tree-swap.js`, `design/pocket/flora/ragged-trees.md` "What the game draws") |
 | towns' and wrecks' props | merged, one mesh per cut, within `TOWN_BANDS.near` (60 m) of the group's edge | each piece a spun card to its own `propCull(size)`, its arc on a Quest 2 eye buffer | the merge holds until the cards have dissolved in (`src/game/world/wrecks.js`) |
 | village buildings (meshed, not yet placed) | merged as the props are | each a spun card of the house turned 45 degrees to the right, its front wall and left wall showing: photograph and size it from `buildingCard` (`src/v2/render/building-card.js`), never flat-on | as the props |
 

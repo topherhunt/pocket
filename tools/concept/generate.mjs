@@ -9,7 +9,7 @@
 // next image once that ledger's total plus one image would pass --budget.
 // Existing images are skipped, so a re-run only pays for what is missing.
 // An image's `from: { image, crop: [x, y, w, h] }` (image under design/pocket/art/) sends that piece
-// of an earlier picture along as the reference to redraw.
+// of an earlier picture along as the reference to redraw; an array of them sends several, in order.
 //
 // Usage:
 //   node --env-file=.env tools/concept/generate.mjs creatures --dry-run
@@ -127,7 +127,7 @@ async function main() {
           aspectRatio: img.aspect || manifest.aspect || '1:1',
           resolution: '1K',
           outputFormat: null,
-          referenceImages: img.from ? [reference(img.from)] : undefined,
+          referenceImages: img.from ? [img.from].flat().map(reference) : undefined,
         })
         appendFileSync(LEDGER, JSON.stringify({ at: new Date().toISOString(), manifest: opts.manifest, id: img.id, model: modelOf(img), cost }) + '\n')
         const png = resolve(outDir, `${img.id}.png`)

@@ -536,7 +536,7 @@ for (const [family, names, least, most] of [['Weirwright', 'Brookrunners and Wei
 
 // Life on the schedule: flyers perch at varied heights and also land, herds hold together, idle beats vary.
 {
-  const flyers = [], flyOnly = [], herds = new Map(), sleeps = [], anims = new Set(), speeds = new Map()
+  const flyers = [], neverLand = [], herds = new Map(), sleeps = [], anims = new Set(), speeds = new Map()
   for (const spot of spots(14, 51, wild)) {
     const w = WI.newWorld(), you = { ...spot, yaw: 0 }
     w.warm(you, T(0))
@@ -563,12 +563,12 @@ for (const [family, names, least, most] of [['Weirwright', 'Brookrunners and Wei
     }
     for (const tr of track.values()) {
       if (tr.c.flies && tr.air.length) flyers.push(tr.air)
-      if (tr.c.flies && !tr.c.lands && tr.air.length) flyOnly.push(tr.air)
+      if (tr.c.flies && !tr.c.lands && tr.air.length) neverLand.push(tr.air)
       if (!speeds.has(tr.c.form)) speeds.set(tr.c.form, tr.c.tempo)
     }
   }
-  const lowest = flyOnly.flat().reduce((m, h) => Math.min(m, h), Infinity)
-  check(flyOnly.length >= 1 && lowest > 0.5, 'a fly-only form never lands', `${flyOnly.length} fly-only creatures, lowest ${lowest.toFixed(2)} m`)
+  const lowest = neverLand.flat().reduce((m, h) => Math.min(m, h), Infinity)
+  check(neverLand.length >= 1 && lowest > 0.5, 'a fly-only form never lands', `${neverLand.length} fly-only creatures, lowest ${lowest.toFixed(2)} m`)
   const all = flyers.flat(), aloft = all.filter((h) => h > 0.3)
   const share = (f) => all.filter(f).length / all.length
   const climbing = aloft.filter((h) => h < 0.5).length / aloft.length
@@ -652,6 +652,7 @@ for (const [family, names, least, most] of [['Weirwright', 'Brookrunners and Wei
     const forms = JSON.parse(readFileSync(new URL('../public/creatures/roster/roster.json', import.meta.url), 'utf8')).forms
     const bad = Object.values(forms).filter((b) => !b.clips.knockdown || 'faint' in b.clips || Object.entries(b.pools).some(([s, vs]) => vs.length < 2 || vs.some((v, i) => pickClip(b, s, (i + 0.5) / vs.length) !== v || !b.clips[v])) || Object.entries(b.clips).some(([n, c]) => n.startsWith('knockdown') !== (c.lies > 0 && c.lies < c.dur)))
     check(bad.length === 0 && Object.keys(forms).length === 149, 'every form ships a knockdown with its lying moment, no faint, and pools whose every clip can come up', bad.map((b) => b.id).join(', ') || `${Object.values(forms).filter((b) => Object.keys(b.pools).length).length} forms with pools`)
+    check(flyOnly(forms.nightvane) && !flyOnly(forms.fogwing), 'nightvane, whose walk is its flight, never lands, and fogwing, which has a walk of its own, does', `${forms.nightvane.clips.walk.src}, ${forms.fogwing.clips.walk.src}`)
     for (const id of ['dripfang', 'geodeclaw']) {
       const seen = Array.from({ length: 200 }, (_, i) => idleClip(forms[id], `c${i % 5}`, i * 7.3)), first = seen.filter((c) => c === 'idle').length
       check(new Set(seen).size === 2 && first > 60 && first < 140 && seen.every((c, i) => c === idleClip(forms[id], `c${i % 5}`, i * 7.3)), `${id} stands in either of its two idles, drawn afresh each time and the same for everyone`, `${first} of 200 in the first`)

@@ -64,5 +64,6 @@ figure { margin: 0; } img { width: 100%; display: block; border-radius: 4px; }
 <h1>Mesh source bake-off</h1>
 <p>${images.length} random forms, one creature on a white backdrop. Left: the family's existing biome lineup.</p>
 ${rows.join('\n')}
+<script src="lightbox.js"></script>
 `)
 console.log('wrote design/pocket/art/bakeoff.html')

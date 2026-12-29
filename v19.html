@@ -9,12 +9,13 @@
       html, body { height: 100%; margin: 0; overflow: hidden; background: #9fc4e8; font: 12px/1.5 monospace; color: #10202f; }
       canvas { display: block; }
       .qa-dot { position: fixed; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; pointer-events: none; }
-      #hud { position: fixed; left: 8px; top: 8px; padding: 6px 8px; background: rgba(255, 255, 255, 0.72); border-radius: 4px; white-space: pre-wrap; max-width: 46ch; }
+      #hud { position: fixed; left: 8px; top: 8px; padding: 6px 8px; background: rgba(255, 255, 255, 0.72); border-radius: 4px; white-space: pre-wrap; max-width: 52ch; }
       #hud a { color: #124a8a; margin-right: 8px; }
       #hud .qa-sectors, #hud .qa-layers, #hud .qa-canyon, #hud .qa-nears { margin-top: 4px; }
       #hud button { font: inherit; margin: 3px 0 3px 8px; padding: 0 6px; cursor: pointer; }
       #hud .qa-tris { font-weight: bold; color: #0091ff; }
-      #hud .qa-cam { font-weight: bold; color: #a020ff; }
+      #hud .qa-cam { font-weight: bold; color: #a020ff; white-space: nowrap; }
+      #hud .qa-reach { font-weight: bold; color: #0a8a2a; white-space: nowrap; }
       #hud .qa-tile-info:not([hidden]) { display: block; margin-top: 4px; padding: 1px 6px; border-radius: 3px; font-weight: bold; }
       #hud .qa-loading { position: absolute; right: 6px; bottom: 6px; width: 12px; height: 12px; border: 2px solid rgba(30, 110, 220, 0.25); border-top-color: #1e6edc; border-radius: 50%; animation: spin 0.8s linear infinite; }
       @keyframes spin { to { transform: rotate(360deg); } }

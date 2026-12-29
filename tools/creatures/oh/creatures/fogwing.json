@@ -3,7 +3,8 @@
   "oh_idle": "flyer/air-moth-idle",
   "oh_walk": "flyer/air-moth-walk",
   "oh_sleep": "insect/sleep",
-  "oh_eat": "insect/eat"
+  "oh_eat": "insect/eat",
+  "oh_alert": "quadruped/lookout"
  },
  "own": {
   "oh_knockdown": {

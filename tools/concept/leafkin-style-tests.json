@@ -1,0 +1,57 @@
+{
+  "styles": {
+    "clean": "Rendered as one finished 3D model from a cheerful stylized fantasy video game: simple, clean, sunny 3D with smooth sculpted surfaces and broad soft shading. Each material is one clear, bright colour of its own, sharply set apart from its neighbours: warm honey-brown bark, fresh green moss in a few smooth cushions, orange and golden leaves, shining copper and brass, darker brown doors. Bark is smooth, with only a few broad carved grooves. Leaves are few, huge and thick, with smooth simple outlines, laid flat over one another like big shingles. Everything is solid, chunky, closed and attached, with rounded edges. Whimsical storybook shapes, strongly crooked: they lean, bulge and sag, and every outline is curved and lopsided. Window panes are flat glowing amber. The building stands alone, whole and uncropped, centred with a clear margin on all sides, seen from a three-quarter front angle slightly above eye level so that its front, one side and its roof all show, on bare ground with bare outer walls. Even, soft, shadowless light on a plain mid-grey background where floor and backdrop are one flat tone. The image contains the building alone and no lettering.",
+    "sculpt": "Rendered as one finished 3D game model in a stylized fantasy world, mildly cartoonish: large simple sculpted forms with smooth matte surfaces and soft rounded bevels, coloured in broad areas of clear, slightly weathered colour with gentle gradients. The wood is smooth, carved warm brown timber with a few wide, shallow, flowing grooves. The roof is a small number of very large, thick, plain leaves in orange and gold, overlapping like shingles. Moss is a few smooth, bright green pads. Metal is clean, polished copper or brass. Whimsical storybook proportions, crooked and lopsided. Every part is thick, solid and attached. Window panes are flat glowing amber. The building stands alone, whole and uncropped, centred with a clear margin on all sides, seen from a three-quarter front angle slightly above eye level so that its front, one side and its roof all show, on bare ground with bare outer walls. Even, soft, shadowless light on a plain mid-grey background where floor and backdrop are one flat tone. The image contains the building alone and no lettering.",
+    "props": "Rendered as one finished 3D model from a stylized fantasy video game, sculpted in solid volume with real shading: chunky, hand-built and a little crooked, with smooth rounded worn edges and few, oversized, thick parts. Cheerful saturated autumn colour with some flair: warm honey-brown wood, giant thick orange and golden leaves, cushions of bright green moss, polished copper and brass. Whimsical storybook proportions, every outline slightly lopsided. Every part is thick, solid and attached; nothing thin, and no loose ropes, chains or strings. Window panes are flat glowing amber. The building stands alone, whole and uncropped, centred with a clear margin on all sides, seen from a three-quarter front angle slightly above eye level so that its front, one side and its roof all show, on bare ground with bare outer walls. Even, soft, shadowless light on a plain mid-grey background where floor and backdrop are one flat tone. The image contains the building alone and no lettering."
+  },
+  "style": "Rendered as one finished 3D model from a stylized fantasy video game, sculpted in solid volume with real shading: chunky, hand-built and a little crooked, with smooth rounded worn edges and few, oversized, thick parts. Cheerful saturated autumn colour with some flair: warm honey-brown wood, giant thick orange and golden leaves, cushions of bright green moss, polished copper and brass. Whimsical storybook proportions, every outline slightly lopsided. Every part is thick, solid and attached; nothing thin, and no loose ropes, chains or strings. Window panes are flat glowing amber. The building stands alone, whole and uncropped, centred with a clear margin on all sides, seen from a three-quarter front angle slightly above eye level so that its front, one side and its roof all show, on bare ground with bare outer walls. Even, soft, shadowless light on a plain mid-grey background where floor and backdrop are one flat tone. The image contains the building alone and no lettering.",
+  "model": "black-forest-labs/flux-3-1-image",
+  "aspect": "1:1",
+  "px": 1024,
+  "images": [
+    {
+      "id": "inn-clean",
+      "style": "clean",
+      "prompt": "The grand inn of a village of small forest people, 10 m tall: one colossal hollowed tree stump twisting upward like a soft ice cream in three swelling tiers, each tier wearing its own thick skirt of giant leaves. A giant round copper kettle with one round window in its side sits firmly on a thick wooden ledge against the upper tier, as a balcony room. A short, crooked wooden tower rises from the leaf roof, with one big lit golden lantern standing on its very top. A round-topped double plank door only 1.2 m tall, small against the great trunk, with its sill at ground level. Three storeys of round windows. A few fat, blunt roots."
+    },
+    {
+      "id": "inn-sculpt",
+      "style": "sculpt",
+      "prompt": "The grand inn of a village of small forest people, 10 m tall: one colossal hollowed tree stump twisting upward like a soft ice cream in three swelling tiers, each tier wearing its own thick skirt of giant leaves. A giant round copper kettle with one round window in its side sits firmly on a thick wooden ledge against the upper tier, as a balcony room. A short, crooked wooden tower rises from the leaf roof, with one big lit golden lantern standing on its very top. A round-topped double plank door only 1.2 m tall, small against the great trunk, with its sill at ground level. Three storeys of round windows. A few fat, blunt roots."
+    },
+    {
+      "id": "inn-props",
+      "style": "props",
+      "prompt": "The grand inn of a village of small forest people, 10 m tall: one colossal hollowed tree stump twisting upward like a soft ice cream in three swelling tiers, each tier wearing its own thick skirt of giant leaves. A giant round copper kettle with one round window in its side sits firmly on a thick wooden ledge against the upper tier, as a balcony room. A short, crooked wooden tower rises from the leaf roof, with one big lit golden lantern standing on its very top. A round-topped double plank door only 1.2 m tall, small against the great trunk, with its sill at ground level. Three storeys of round windows. A few fat, blunt roots."
+    },
+    {
+      "id": "alchemist-clean",
+      "style": "clean",
+      "prompt": "The alchemist's shop of a village of small forest people, 6 m tall: one fat, pear-shaped, hollowed tree stump leaning to one side, under a floppy roof of giant leaves. A huge round copper potion still sits sunk into the roof, its one very thick copper neck bending over like a swan's. Three giant red-capped mushrooms with fat pale stems grow from the walls, each cap as wide as the door, pressed close against the trunk. A round-topped plank door only 1.2 m tall with its sill at ground level, and two round windows. A few fat, blunt roots."
+    },
+    {
+      "id": "alchemist-sculpt",
+      "style": "sculpt",
+      "prompt": "The alchemist's shop of a village of small forest people, 6 m tall: one fat, pear-shaped, hollowed tree stump leaning to one side, under a floppy roof of giant leaves. A huge round copper potion still sits sunk into the roof, its one very thick copper neck bending over like a swan's. Three giant red-capped mushrooms with fat pale stems grow from the walls, each cap as wide as the door, pressed close against the trunk. A round-topped plank door only 1.2 m tall with its sill at ground level, and two round windows. A few fat, blunt roots."
+    },
+    {
+      "id": "alchemist-props",
+      "style": "props",
+      "prompt": "The alchemist's shop of a village of small forest people, 6 m tall: one fat, pear-shaped, hollowed tree stump leaning to one side, under a floppy roof of giant leaves. A huge round copper potion still sits sunk into the roof, its one very thick copper neck bending over like a swan's. Three giant red-capped mushrooms with fat pale stems grow from the walls, each cap as wide as the door, pressed close against the trunk. A round-topped plank door only 1.2 m tall with its sill at ground level, and two round windows. A few fat, blunt roots."
+    },
+    {
+      "id": "alchemist-from-clean",
+      "style": "props",
+      "from": {
+        "image": "villages-leafkin/leafkin-kettle-house.jpg",
+        "crop": [
+          0,
+          0,
+          1376,
+          1376
+        ]
+      },
+      "prompt": "The reference picture shows a home in the same village. Draw a different building in exactly the same art style, with the same smooth surfaces, the same simple bark, the same giant leaves and the same colours. The alchemist's shop of a village of small forest people, 6 m tall: one fat, pear-shaped, hollowed tree stump leaning to one side, under a floppy roof of giant leaves. A huge round copper potion still sits sunk into the roof, its one very thick copper neck bending over like a swan's. Three giant red-capped mushrooms with fat pale stems grow from the walls, each cap as wide as the door, pressed close against the trunk. A round-topped plank door only 1.2 m tall with its sill at ground level, and two round windows. A few fat, blunt roots."
+    }
+  ]
+}

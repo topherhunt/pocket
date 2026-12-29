@@ -36,7 +36,7 @@ Three places where the order bends:
 
 - **Steps 6 to 10 will loop.** A gate may show that a fort sits on the wrong side. The script checks and reports; it does not quietly shuffle things.
 - **A few trees belong to a place, not to step 12:** those nestled round the hut, the dark forest wall behind the cove, a village's orchard. The place owns them, and step 12 plants round them.
-- **The inside of caves comes later.** Only the mouths are needed now, so that levels, roads and trees respect them.
+- **The inside of caves comes later.** Only the mouths are needed now, so that levels, roads and trees respect them. In a cave, step 14 must be able to stand creatures on the cave's floor (`00-requirements.md`).
 
 ### The unit to plan in
 
@@ -66,16 +66,16 @@ The test: **does anything else need to know where it is?**
 
 ## Where to look at it
 
-**The content planning page**, `content-planning.html` (`src/content/`), is the v19 viewer with the game's own content on its ground, over whichever v19 bake is on disk: after a rebake, reload it. It takes everything the v19 page's URL takes, opens on the whole island, and `trees=0` leaves the trees and boulders out. Each step to come adds a switch: towns, roads, levels as colour, gates.
+**The content planning page**, `content-planning.html` (`src/content/`), is the v19 viewer with the game's own content on its ground, over whichever v19 bake is on disk: after a rebake, reload it. It takes everything the v19 page's URL takes, opens on the whole island, and `trees=0` leaves the trees and boulders out. Its panel gives the metres to the ground or sea under the cursor, `D=###m`, after the camera's coordinates (`--` for the sky). Each step to come adds a switch: towns, roads, levels as colour, gates.
 
 **Its trees and boulders** are placed by the page's own rule (`src/content/scatter.js`), not at v19's stand-in spots, except the oasis palms. The rule reads each pack's plan, water and drawn triangles (`ground.js`), and everything about a tree or boulder comes from its own position, so ground a rebake leaves alone keeps what stands on it.
 
 **They are baked:** `node scripts/bake-content.mjs` writes `public/world-v19/content.bin` (0.7 MB, about 16 s; out of git, like the terrain). Run it after a v19 rebake, or after changing the rule or a tree's size. The page refuses a bake that does not match its ground and names the command; `scripts/check-content-planning.mjs` fails if the rule has changed since.
 
 - **Trees:** each biome has its own spacing and its own least and most cover (`WOODS`), from open rooms to deep woods, with patches and clearings inside a room and trees thicker along the paths. The desert's stand in clusters. A tree stands only where its foot reaches the ground all round, clear of ledges, ways and water; swamp trees may stand in 0.75 m of it. Mangroves keep to the water's edge and claws away from it, and about 220 giants of the two stand in the swamp's deep water, off the rooms' floors. Banyans choose first and their crowns never touch; other trees may overlap crowns by half, never trunks. About 32,100 stand: forest 10,000, snow 9,000, canyon 3,700, jungle 3,200, swamp 2,500, desert 2,000, and 1,700 palms on the coast. That is 84 a hectare of floor in the forest and 115 in the snow; Aurora plants 500 a hectare where its wood is full (`DENSITY`, `src/v2/render/trees.js` in aurora-game).
-- **Boulders:** 2 to 10 m, half of them over about 5 m. About 3,700 stand, 530 of them in the desert, thicker where stones gather, wherever there is floor; one that lands beside a wall may cut into it. Each is squashed, turned, leaned and tinted by its biome (`STONE_GAIN`), and is a card past 5 of its own widths and gone past 120: a 5.5 m one at 27 m and 660 m (`src/game/world/boulders.js`). The card frames the squashed stone's true outline from any side, at no added cost.
+- **Boulders:** 2 to 10 m, half of them over about 5 m. About 3,700 stand, thicker where stones gather, wherever there is floor; the desert's 500 lie in heaps with bare sand between, each with two or three others within 12 m; one that lands beside a wall may cut into it. Each is squashed, turned, leaned and tinted by its biome (`STONE_GAIN`), and is a card past 5 of its own widths and gone past 120: a 5.5 m one at 27 m and 660 m (`src/game/world/boulders.js`). The card frames the squashed stone's true outline from any side, at no added cost.
 
-The trees and boulders wear the viewer's light, haze and tone, not the game's. All are planted at once, and what is drawn is thinned with distance ([flora/ragged-trees.md](flora/ragged-trees.md) "What the game draws"): at most about 4,600 trees and clumps and 1,300 boulders, counting those behind her. The page's shared card pool holds 16,384 against the game's 12,288, which must also hold everything else's cards.
+The trees and boulders wear the viewer's light, haze and tone, not the game's. All are planted at once, and far ones are drawn as clumps ([flora/ragged-trees.md](flora/ragged-trees.md) "What the game draws"): at most about 4,700 trees and clumps and 1,300 boulders, counting those behind her. The page's shared card pool holds 16,384 against the game's 12,288, which must also hold everything else's cards.
 
 **Why not `/` yet.** The game at `/` runs on the 42-room island, and no game code reads v17, v18 or v19. Moving it over means new ground loading, collision and water, and everything that asks "which room am I in": levels, guardians, medals, wild creatures, saves. That work is needed, but it would show you terrain with nothing on it. The natural moment is after steps 3 to 5, when there is a cove, a hut, a town and a road to walk between them.
 

@@ -58,6 +58,7 @@ import { CREATURES, TEX_PX_MAX, shipTexPx } from '../tools/creatures/creature-ro
 import { readGlbChunks, webpSize } from '../tools/tripo-pack.mjs'
 import { MODELS, PRESETS, RIG_TYPES, createMeshTask, estimateCredits, creditsToUsd } from '../tools/creatures/tripo.mjs'
 import { workDir } from '../tools/creatures/workspace.mjs'
+import { frozenClips } from './lib/frozen-clips.mjs'
 
 let failures = 0
 const check = (ok, label, detail = '') => {
@@ -273,6 +274,12 @@ for (const name of shipped) {
 }
 
 // ---------------------------------------------------------------------------
+
+{
+  const dir = path.join(SHIPPED, 'roster')
+  const still = frozenClips(JSON.parse(fs.readFileSync(path.join(dir, 'roster.json'), 'utf8')), fs.readFileSync(path.join(dir, 'anim.bin')))
+  check(!still.length, 'no shipped creature clip holds perfectly still for over half a second', still.map((c) => `${c.id} ${c.clip} (${c.src}) ${c.long.toFixed(1)} s from ${c.at.toFixed(1)} s`).join(', '))
+}
 
 console.log(`\n${failures === 0 ? 'all creature checks passed' : `${failures} FAILED`}\n`)
 process.exit(failures === 0 ? 0 : 1)

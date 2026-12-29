@@ -61,13 +61,14 @@ function shootViews(renderer, atlas, subject, gain) {
 /** A tree's three pictures (shootViews), with the moss halves in `hide` left out. */
 export const photoViews = (renderer, atlas, id, geometry, hide = 0) => shootViews(renderer, atlas, (out) => facing(id, geometry, out, hide), CARD_GAIN[id] ?? 1)
 
-/** A clump's three pictures: `stems` each `{ id, geometry, x, z, scale, yaw }`, metres from its middle. */
+/** A clump's three pictures: `stems` (clumpStems) each with its `geometry`, metres from its middle. */
 export const photoClump = (renderer, atlas, stems) => shootViews(renderer, atlas, (out) => {
   const parts = stems.map(({ id, geometry, x, z, scale, yaw }) => {
     const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw)
     // The ribbons turn first: applyMatrix4 makes every normal unit length, which wipes the mark that tells one.
     const part = facing(id, geometry, out.clone().applyQuaternion(q.clone().invert())).applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, 0, z), q, new THREE.Vector3().setScalar(scale)))
-    for (const own of ['aMoss', 'aSnow']) part.deleteAttribute(own) // only some trees carry them, and a merge takes what all have
+    // A merge takes only what every part carries, and a clump's trees are all snowy or none.
+    part.deleteAttribute('aMoss')
     part.setAttribute('color', new THREE.BufferAttribute(part.attributes.color.array.map((v) => v * (CARD_GAIN[id] ?? 1)), 3))
     return part
   })
@@ -77,11 +78,19 @@ export const photoClump = (renderer, atlas, stems) => shootViews(renderer, atlas
   return merged
 }, 1)
 
-/** `ids` as a clump stands: overlapping crowns in a ring `radius` metres out, no two of a size. `scale(id)` is the size a tree is planted at on average. */
-export function clumpStems(ids, radius, scale, seed) {
-  const rand = mulberry32(seed), turn = rand() * Math.PI * 2
-  return ids.map((id, k) => {
-    const a = turn + ((k + (rand() - 0.5) * 0.5) / ids.length) * Math.PI * 2, r = radius * (0.65 + 0.35 * rand())
-    return { id, x: Math.cos(a) * r, z: Math.sin(a) * r, scale: scale(id) * (0.78 + (0.44 * ((k * 2) % ids.length)) / Math.max(1, ids.length - 1)), yaw: rand() * Math.PI * 2 }
-  })
+/** `ids` as a clump's picture stands them: `{ id, x, z, r, scale, yaw }` spread evenly over an ellipse that is `u` by `v` mean crowns with its crowns, long along x, no two neighbours of a size. `size(id)` gives the `scale` a tree is planted at on average and its `crown` there, in metres. */
+export function clumpStems(ids, { u, v }, size, seed) {
+  const rand = mulberry32(seed), n = ids.length, crown = ids.reduce((s, id) => s + size(id).crown, 0) / n, spots = []
+  for (let k = 0; k < n; k++) {
+    let best = null
+    for (let t = 0; t < 24; t++) {
+      const a = rand() * Math.PI * 2, r = Math.sqrt(rand()), x = Math.cos(a) * r * (u - 0.5), z = Math.sin(a) * r * (v - 0.5), far = Math.min(9, ...spots.map((s) => Math.hypot(s.x - x, s.z - z)))
+      if (!best || far > best.far) best = { x, z, far }
+    }
+    spots.push(best)
+  }
+  // Stretched to reach the ellipse's ends.
+  const fit = (f, half) => { const lo = Math.min(...spots.map((s) => s[f])), hi = Math.max(...spots.map((s) => s[f])); for (const s of spots) s[f] = hi > lo ? ((s[f] - lo) / (hi - lo) * 2 - 1) * half * crown : 0 }
+  fit('x', u - 0.5); fit('z', v - 0.5)
+  return ids.map((id, k) => { const { scale, crown: c } = size(id), of = 0.78 + (0.44 * ((k * 2) % n)) / Math.max(1, n - 1); return { id, x: spots[k].x, z: spots[k].z, r: (c * of) / 2, scale: scale * of, yaw: rand() * Math.PI * 2 } })
 }

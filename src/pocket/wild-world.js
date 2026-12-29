@@ -6,7 +6,7 @@
 // (seed, ids, the room's `seconds`), never of local time or Math.random. Reactions (`off`, `mode`) are local to the client
 // that provoked them; a fight, own or a peer's, is read off the engaged creatures (`fx`).
 
-import { LIE_S, easeAir, pickClip } from './posture.js'
+import { LIE_S, easeAir, flyOnly, pickClip } from './posture.js'
 import { mulberry32 } from '../sim/mathx.js'
 import { cellGroup, SPAWN } from './spawn.js'
 import { HABITATS, TIER_ORDER, WATER, reactionOf, swimShareOf } from './habitat.js'
@@ -380,7 +380,7 @@ export class WildWorld {
       roadM: this.roadM(g.x, g.z), rewardMul: 1 + WILD.hunger * g.danger,
       resting: guard && !g.active, rests: guard && !g.active, guard, marked: !!m.blocks, home: { x: hx, z: hz }, seedKey, hid: hash(...seedKey, 0x11)() * 4294967296 | 0,
       herd: g.members.length > 1 && !guard, gseed: [this.seed, gi, gj, gday, night ? 1 : 0], anchor: den, beats, tempo,
-      drinkP: H.diet === 'herb' ? 0.14 : 0.07, flies: 'fly' in body.clips, lands: 'fly' in body.clips && body.clips.walk.src !== 'fly', floats: body.plan === 'floater',
+      drinkP: H.diet === 'herb' ? 0.14 : 0.07, flies: 'fly' in body.clips, lands: 'fly' in body.clips && !flyOnly(body), floats: body.plan === 'floater',
       leash: leashOf(size), restless: clamp((reaction === 'ignore' ? 0.35 : 0.7) * tempo, 0.1, 0.95),
       walkV: clamp((0.7 + 0.35 * Math.sqrt(size)) * (0.75 + 0.25 * tempo), 0.5, 1.7), runV: clamp(2.6 + 0.5 * tierIndex + 0.4 * Math.sqrt(size), 2.5, 6),
       sense: senseM(reaction, tierIndex), attackM: clamp(1.4 + 0.35 * size, 1.4, 4),

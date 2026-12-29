@@ -14,7 +14,7 @@ Every session follows these on top of `CLAUDE.md` and `AGENTS.md`:
 - **Every paid run needs Topher's explicit consent for that run**, with image or mesh count and expected cost stated first. If the run is denied, hand him the exact `!` command. All sessions share one OpenRouter key capped at $40/month, which counts calls outside `tools/concept/spend.jsonl`, so total the ledger before asking and say what it leaves.
 - **Mesh-source images go in your stream's own manifest** (`tools/concept/<stream>-mesh.json`, output `art/<stream>-mesh/`), never in `mesh-sources.json`, which is the creature session's. Prompts follow DESIGN §29's rules (positive statements only, flat underside, true scale in metres, solid bodies with no smoke or spray) and the creature lessons in `mesh-sources.json`'s style block.
 - **Meshes** go image → Runware TRELLIS (`tools/creatures/runware.mjs`, dense source) → DESIGN §43's sealed remesh. `tools/mesh/*` and `design/43-remesh.md` belong to the pipeline session: report remesh problems to it rather than patching them. Blender and mesh jobs run one asset per process, under 4 GB.
-- **`node tools/concept/gallery.mjs` rewrites the shared `art/index.html`**: announce before running it.
+- **`node tools/concept/gallery.mjs` rewrites the shared `art/index.html` and its page per manifest**: announce before running it.
 - **Animation is authored, never retargeted from a library.** Clips are specs in `tools/creatures/anim/clips/<plan>/`, solved per rig and baked into vertex-animation textures (DESIGN §27).
 - **No git writes.** Run `npm run build` and your stream's gates after each code change. Keep your brief current: rewrite what changed, don't append a log.
 

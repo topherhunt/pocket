@@ -15,8 +15,10 @@ const GIANTS = [13, 0.6, 1]
 const PALMS = 3.4, INLAND = 10, PALM_SHARE = { desert: 0.5, snow: 0 }
 const BANYANS = 0.2 // the share of the jungle's trees that try to be one
 /** Per biome: metres between the places a boulder may stand; STONY is the share of them that hold one where stones gather. */
-const STONES = { forest: 10, canyon: 8, jungle: 10, desert: 18.4, swamp: 10, snow: 9 }
+const STONES = { forest: 10, canyon: 8, jungle: 10, desert: 2, swamp: 10, snow: 9 }
 const STONY = 0.8
+/** How far stones gather at (x, z), 0 to 1: loosely, but in the desert in tight heaps with bare sand between. */
+const stony = (S, biome, x, z) => (biome === 'desert' ? smoothstep(0.4, 0.42, noise2(x / 34, z / 34, S + 422) + 0.35 * noise2(x / 110, z / 110, S + 426)) : 0.35 + 0.65 * smoothstep(-0.3, 0.35, noise2(x / 60, z / 60, S + 422)))
 export const BOULDER = [2, 10] // metres across
 const LEDGE = 1.6, WAY = 3, BANK = 0.6 // how far (m) a trunk of 1 m radius stands from a ledge and a way, a thicker one farther; how far over water ground is dry
 const PALM = 6, SUNK = 0.3, MOSSLESS = 3, MOSSES = 4 // plant.js's kind of an oasis palm and how far it lowers one; MOSS_STATES (props/ragged/moss.js)
@@ -81,7 +83,7 @@ export function candidates(g, owns, { palms, picks, scales, sizes }) {
       if (!owns(x, z)) continue
       const p = g.at(x, z), size = between(BOULDER, roll(x, z, 11) ** 0.7)
       if (!p || p.biome !== b || p.way < size * 0.6 + 1.2) continue
-      if (roll(x, z, 12) > STONY * (0.35 + 0.65 * smoothstep(-0.3, 0.35, noise2(x / 60, z / 60, S + 422)))) continue
+      if (roll(x, z, 12) > STONY * stony(S, name, x, z)) continue
       const f = footing(g, x, z, size * 0.4)
       // Beside a wall it may cut into it, so only ground that falls well away rules it out there.
       const wall = p.edge < size / 2

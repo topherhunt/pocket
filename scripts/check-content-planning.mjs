@@ -5,15 +5,16 @@ import { readFileSync } from 'node:fs'
 import { decodePlaced, encodePlaced, stampOf } from '../src/content/placed.js'
 import { BOULDER, GIANT, settle } from '../src/content/scatter.js'
 import { BOULDER_CULL } from '../src/game/world/boulders.js'
-import { REACHES, THIN, cullDistance, groupTrees, metres, rankAt, woodOf } from '../src/game/world/tree-swap.js'
+import { SHAPES, groupTrees, layPicture, metres, woodOf } from '../src/game/world/tree-swap.js'
 import { BIOME_TREES, TREE_SCALE } from '../src/props/nature.js'
 import { STONE_GAIN } from '../src/props/rock-bank.js'
+import { clumpStems } from '../src/props/tree-photo.js'
 import { BIOMES } from '../src/v19/world.js'
 import { file, placeContent, sectorAt, toWrite } from './lib/content-placement.mjs'
 
 let failures = 0
 const check = (ok, label, detail = '') => { if (!ok) failures++; console.log(`${ok ? '  ok  ' : '  FAIL '} ${label}${detail ? `   ${detail}` : ''}`) }
-const placed = await placeContent(), { packs, trees, boulders } = placed, ids = [...new Set(Object.values(BIOME_TREES).flat())]
+const placed = await placeContent(), { packs, trees, boulders, crowns: crown } = placed, ids = [...new Set(Object.values(BIOME_TREES).flat())]
 const groundAt = new Map(packs.flatMap((p) => p.list.map((o) => [o, p.ground]))), count = (list, f) => { const n = {}; for (const o of list) n[f(o)] = (n[f(o)] ?? 0) + 1; return n }
 const nearest = (list, others) => list.map((a) => Math.min(...others.filter((b) => b !== a).map((b) => Math.hypot(a.x - b.x, a.z - b.z)))).sort((a, b) => a - b)
 
@@ -59,6 +60,8 @@ check(trees.filter((t) => !t.oasis).every((t) => groundAt.get(t).wayFrom(t.x, t.
 check(inland.every((t) => t.biome === 'swamp' ? t.y >= plan(t).water - 0.75 : t.y > plan(t).water), 'only swamp trees stand in water, and all but the giants only in the shallows')
 check(inland.every((t) => Math.abs(groundAt.get(t).height(t.x, t.z) - t.y) < 1e-6), 'every tree stands on the drawn ground')
 
+const stones = boulders.filter((b) => b.biome === 'desert'), beside = stones.map((b) => stones.filter((o) => o !== b && Math.hypot(o.x - b.x, o.z - b.z) < 12).length)
+check(beside.filter((n) => n > 0).length > stones.length * 0.85 && beside.reduce((s, n) => s + n, 0) > stones.length * 2, 'the desert\'s boulders lie in heaps', `${stones.length}, with ${(beside.reduce((s, n) => s + n, 0) / stones.length).toFixed(1)} others within 12 m of each`)
 const walled = boulders.filter((b) => b.wall), widths = boulders.map((b) => b.size)
 check(widths.every((w) => w >= BOULDER[0] && w <= BOULDER[1]) && Math.max(...widths) > 9 && Math.min(...widths) < 2.5, 'boulders run from 2 to 10 m', `${Math.min(...widths).toFixed(1)} to ${Math.max(...widths).toFixed(1)}`)
 check(boulders.length > 2000 && walled.length > 20 && widths.filter((w) => w > 5).length > boulders.length * 0.4, 'boulders are common, many over 5 m, and some cut into a wall', `${boulders.length - walled.length} and ${walled.length}`)
@@ -73,17 +76,26 @@ const flat = stampOf({ map: {}, tiles: [], water: [] }), sunk = stampOf({ map: {
 check(flat !== sunk, 'ground baked again has another stamp')
 
 // What is drawn from all over the island and off it, low and high: at rest, before her or behind.
-const wood = groupTrees(trees.map((t) => ({ x: t.x, z: t.z, wood: woodOf(t) })), REACHES).map((g) => ({ ...g, y: g.members.reduce((s, m) => s + trees[m].y, 0) / g.members.length, cull: cullDistance(rankAt(g.x, g.z), THIN.clump) })), last = trees.map((t) => cullDistance(rankAt(t.x, t.z), THIN.tree)), group = new Map(wood.flatMap((g, k) => g.members.map((m) => [m, k])))
+const stems = trees.map((t) => ({ x: t.x, y: t.y, z: t.z, r: (crown[t.id] * t.scale) / 2, tall: 1, wood: woodOf(t) })), wood = groupTrees(stems), holder = new Int32Array(trees.length + wood.length).fill(-1)
+wood.forEach((g, k) => { for (const m of g.members) holder[m] = k })
+// How wide each clump's card stands beside the trees it is for, crowns included.
+const wide = wood.map((g) => {
+  const of = g.trees.map((i) => stems[i]), id = trees[g.trees[0]].id, scale = (TREE_SCALE[id][0] + TREE_SCALE[id][1]) / 2
+  const { picture, axes } = layPicture(SHAPES[g.level].map((s) => ({ stems: clumpStems(Array(s.n).fill(id), s, () => ({ scale, crown: crown[id] * scale }), 1).map((t) => ({ ...t, tall: 1 })) })), of, g), xs = picture.stems.flatMap((t) => [t.x - t.r, t.x + t.r])
+  return ((Math.max(...xs) - Math.min(...xs)) * Math.hypot(axes.x.x, axes.x.z)) / (2 * g.u)
+}).sort((a, b) => a - b), share = (f) => wide[Math.floor(f * (wide.length - 1))]
+check(share(0.05) > 0.8 && share(0.95) < 1.2, 'a clump card is as wide as its trees stand', `nine in ten from ${share(0.05).toFixed(2)} to ${share(0.95).toFixed(2)} times`)
 const heads = []
 for (const y of [2, 100, 200, 400]) for (let x = -1800; x <= 1800; x += 300) for (let z = -1800; z <= 1800; z += 300) heads.push({ x, y, z })
 for (const y of [2, 1500]) for (const r of [2600, 3500]) for (let a = 0; a < 6; a++) heads.push({ x: r * Math.cos(a), y, z: r * Math.sin(a) })
-let most = { n: 0 }, stones = 0
+let most = { n: 0 }, rocks = 0
 for (const head of heads) {
-  const on = wood.map((g) => metres(g, head) - g.r > g.at), clumps = wood.filter((g, k) => on[k] && metres(g, head) < g.cull).length, lone = trees.filter((t, i) => !on[group.get(i)] && metres(t, head) < last[i]).length
+  const on = wood.map((g) => metres(g, head) - g.reach > g.at), drawn = (m) => holder[m] < 0 || !on[holder[m]]
+  const clumps = wood.filter((_, k) => on[k] && drawn(trees.length + k)).length, lone = trees.filter((_, i) => drawn(i)).length
   if (clumps + lone > most.n) most = { n: clumps + lone, clumps, lone, head }
-  stones = Math.max(stones, boulders.filter((b) => metres(b, head) < b.size * BOULDER_CULL).length)
+  rocks = Math.max(rocks, boulders.filter((b) => metres(b, head) < b.size * BOULDER_CULL).length)
 }
-check(most.n > 1000 && most.n <= 5000, 'never over 5,000 trees and clumps drawn at once', `${most.n} at most, ${most.clumps} clumps and ${most.lone} trees, from ${Object.values(most.head).join(', ')}; ${stones} boulders at most`)
+check(most.n > 1000 && most.n <= 5000, 'never over 5,000 trees and clumps drawn at once', `${most.n} at most, ${most.clumps} clumps and ${most.lone} trees, from ${Object.values(most.head).join(', ')}; ${rocks} boulders at most`)
 check(!readFileSync(new URL('../content-planning.html', import.meta.url), 'utf8').includes('class="qa-'), "the page's parts are v19.html's own, not a copy that can fall behind view.js")
 console.log(`  ${trees.length} trees (${Object.entries(each).map(([b, n]) => `${b} ${n}`).join(', ')}), ${boulders.length} boulders (${Object.entries(count(boulders, (b) => b.biome)).map(([b, n]) => `${b} ${n}`).join(', ')})`)
 if (failures) { console.error(`${failures} failed`); process.exit(1) }
