@@ -3,7 +3,7 @@
   "oh_idle": "quadruped/idle",
   "oh_walk": "quadruped/walk",
   "oh_attack": "quadruped/attack",
-  "oh_attack2": "quadruped/attack-tail",
+  "oh_attack2": "quadruped/attack-ram",
   "oh_flinch": "quadruped/flinch",
   "oh_knockdown": "quadruped/knockdown-broadside",
   "oh_knockdown2": "quadruped/hound-knockdown-flip",
@@ -27,5 +27,6 @@
     "root": 0.7
    }
   }
- }
+ },
+ "ships": {}
 }

@@ -1,7 +1,6 @@
 {
  "clips": {
   "oh_attack": "quadruped/odd-attack-rearstomp",
-  "oh_attack2": "quadruped/attack-ram",
   "oh_flinch": "quadruped/flinch",
   "oh_knockdown": "quadruped/odd-knockdown-flop",
   "oh_sleep": "quadruped/sleep",
@@ -13,29 +12,322 @@
   "oh_run": "quadruped/walk"
  },
  "tweaks": {
-  "oh_attack2": {
-   "fit": {},
-   "scale": {
-    "root": 0.6,
-    "legs": 0.6
-   }
-  },
   "oh_flinch": {
    "fit": {}
-  },
-  "oh_walk": {
-   "stride": 0.2,
-   "crouch": 0.06
   },
   "oh_idle": {
    "wingBeat": 0.09,
    "wingFreq": 1
   },
-  "oh_run": {
+  "oh_walk": {
    "stride": 0.27,
    "crouch": 0.06,
    "duration": 0.62,
    "stepHeight": 0.13
+  },
+  "oh_run": {
+   "stride": 0.4,
+   "crouch": 0.08,
+   "duration": 0.46,
+   "stepHeight": 0.2,
+   "bodyBob": 0.022,
+   "spineYaw": 0.18,
+   "headBob": 0.08
+  },
+  "oh_fly": {
+   "wingFreq": 5,
+   "bobFreq": 5,
+   "bodyBob": 0.018,
+   "samples": 60
   }
- }
+ },
+ "own": {
+  "oh_attack2": {
+   "kind": "pose",
+   "flow": true,
+   "crouch": 0.03,
+   "limits": {
+    "fold": 2.6,
+    "hipLimit": 1.5
+   },
+   "note": "Curls its tongue in, then lashes it forward and up under the target, a tongue uppercut.",
+   "samples": 46,
+   "keys": [
+    {
+     "t": 0,
+     "pose": {
+      "root": {
+       "lift": 0,
+       "fore": 0,
+       "pitch": 0
+      },
+      "spine": {
+       "pitch": 0
+      },
+      "head": {
+       "pitch": 0
+      }
+     }
+    },
+    {
+     "t": 0.4,
+     "pose": {
+      "root": {
+       "lift": -0.16,
+       "fore": -0.12,
+       "pitch": 0.1
+      },
+      "spine": {
+       "pitch": 0.12
+      },
+      "head": {
+       "pitch": 0.5
+      }
+     }
+    },
+    {
+     "t": 0.5,
+     "pose": {
+      "root": {
+       "lift": -0.17,
+       "fore": -0.13
+      }
+     }
+    },
+    {
+     "t": 0.7,
+     "pose": {
+      "root": {
+       "lift": 0.06,
+       "fore": 0.2,
+       "pitch": -0.2
+      },
+      "spine": {
+       "pitch": -0.15
+      },
+      "head": {
+       "pitch": -0.6
+      }
+     },
+     "hit": true
+    },
+    {
+     "t": 0.9,
+     "pose": {
+      "root": {
+       "lift": 0.04,
+       "fore": 0.14,
+       "pitch": -0.16
+      },
+      "head": {
+       "pitch": -0.55
+      }
+     }
+    },
+    {
+     "t": 1.45,
+     "pose": {}
+    }
+   ],
+   "tongue": [
+    {
+     "t": 0
+    },
+    {
+     "t": 0.4,
+     "pitch": -1.9,
+     "curl": -1,
+     "long": 0.8
+    },
+    {
+     "t": 0.5,
+     "pitch": -2,
+     "curl": -1.05,
+     "long": 0.8
+    },
+    {
+     "t": 0.6,
+     "pitch": -0.9,
+     "curl": 0.1,
+     "long": 2.2
+    },
+    {
+     "t": 0.7,
+     "pitch": 0.5,
+     "curl": 0.35,
+     "long": 2.8
+    },
+    {
+     "t": 0.85,
+     "pitch": 1,
+     "curl": 0.55,
+     "long": 2
+    },
+    {
+     "t": 1.15,
+     "pitch": -0.6,
+     "curl": 0,
+     "long": 1.1
+    },
+    {
+     "t": 1.45
+    }
+   ]
+  },
+  "oh_attack3": {
+   "kind": "pose",
+   "flow": true,
+   "crouch": 0.03,
+   "limits": {
+    "fold": 2.6,
+    "hipLimit": 1.5
+   },
+   "note": "Curls its tongue up to one side, then lashes it out in a long flat sweep across the target.",
+   "samples": 46,
+   "keys": [
+    {
+     "t": 0,
+     "pose": {
+      "root": {
+       "lift": 0,
+       "fore": 0,
+       "pitch": 0,
+       "yaw": 0
+      },
+      "spine": {
+       "yaw": 0
+      },
+      "head": {
+       "pitch": 0,
+       "yaw": 0,
+       "roll": 0
+      }
+     }
+    },
+    {
+     "t": 0.4,
+     "pose": {
+      "root": {
+       "lift": -0.08,
+       "fore": -0.12,
+       "yaw": 0.08
+      },
+      "spine": {
+       "yaw": 0.14
+      },
+      "head": {
+       "pitch": -0.15,
+       "yaw": 0.5,
+       "roll": 0.1
+      }
+     }
+    },
+    {
+     "t": 0.5,
+     "pose": {
+      "root": {
+       "fore": -0.13
+      },
+      "head": {
+       "yaw": 0.55
+      }
+     }
+    },
+    {
+     "t": 0.68,
+     "pose": {
+      "root": {
+       "lift": -0.05,
+       "fore": 0.16,
+       "yaw": -0.02
+      },
+      "spine": {
+       "yaw": -0.05
+      },
+      "head": {
+       "pitch": 0.05,
+       "yaw": -0.1,
+       "roll": 0
+      }
+     },
+     "hit": true
+    },
+    {
+     "t": 0.84,
+     "pose": {
+      "root": {
+       "yaw": -0.08
+      },
+      "spine": {
+       "yaw": -0.14
+      },
+      "head": {
+       "yaw": -0.55,
+       "roll": -0.1
+      }
+     }
+    },
+    {
+     "t": 1.4,
+     "pose": {}
+    }
+   ],
+   "tongue": [
+    {
+     "t": 0
+    },
+    {
+     "t": 0.4,
+     "pitch": 0.3,
+     "curl": 0.9,
+     "yaw": 0.7,
+     "swing": 0.35,
+     "long": 0.9
+    },
+    {
+     "t": 0.5,
+     "pitch": 0.3,
+     "curl": 0.95,
+     "yaw": 0.8,
+     "swing": 0.35,
+     "long": 0.9
+    },
+    {
+     "t": 0.6,
+     "pitch": 0.05,
+     "curl": 0.05,
+     "yaw": 0.8,
+     "swing": 0.1,
+     "long": 2.4
+    },
+    {
+     "t": 0.68,
+     "pitch": 0,
+     "curl": 0,
+     "yaw": 0,
+     "swing": -0.05,
+     "long": 2.8
+    },
+    {
+     "t": 0.84,
+     "pitch": -0.05,
+     "curl": -0.05,
+     "yaw": -0.9,
+     "swing": -0.35,
+     "long": 2.3
+    },
+    {
+     "t": 1.1,
+     "pitch": -0.7,
+     "curl": -0.15,
+     "yaw": -0.3,
+     "long": 1.1
+    },
+    {
+     "t": 1.4
+    }
+   ]
+  }
+ },
+ "ships": {}
 }

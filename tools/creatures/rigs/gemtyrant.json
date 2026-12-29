@@ -287,6 +287,50 @@
     -0.3
    ],
    "mirror": true
+  },
+  {
+   "name": "Tongue1",
+   "parent": "Head",
+   "at": [
+    0.335,
+    0.27,
+    0.03
+   ]
+  },
+  {
+   "name": "Tongue2",
+   "parent": "Tongue1",
+   "at": [
+    0.38,
+    0.2,
+    0.1
+   ]
+  },
+  {
+   "name": "Tongue3",
+   "parent": "Tongue2",
+   "at": [
+    0.43,
+    0.16,
+    0.17
+   ],
+   "tip": [
+    0.49,
+    0.21,
+    0.2
+   ]
   }
- ]
+ ],
+ "tongue": {
+  "chain": [
+   "Tongue1",
+   "Tongue2",
+   "Tongue3"
+  ],
+  "tip": [
+   0.49,
+   0.21,
+   0.2
+  ], "rest": {"pitch": -1.0, "curl": -0.25}
+ }
 }

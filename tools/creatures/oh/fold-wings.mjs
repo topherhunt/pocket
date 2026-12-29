@@ -34,6 +34,7 @@ function flank(at, trunk) {
     const near = [[0, 1], [0, -1], [1, 0], [-1, 0]].map(([a, b]) => (i + a >= 0 && i + a < CELLS && j + b >= 0 && j + b < CELLS ? w[(i + a) * CELLS + j + b] : 0)).filter(Boolean)
     if (near.length > 1) w[i * CELLS + j] = near.reduce((a, b) => a + b) / near.length
   }
+  for (let i = 1; i < CELLS; i++) if (top[i] === -Infinity) top[i] = top[i - 1]
   return {
     width: (x, y) => { const i = cell(0, x), j = cell(1, y); return i < 0 || j < 0 || i >= CELLS || j >= CELLS ? 0 : w[i * CELLS + j] },
     back: (x) => top[Math.max(0, Math.min(CELLS - 1, cell(0, x)))],

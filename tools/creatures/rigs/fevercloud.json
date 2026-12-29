@@ -567,5 +567,13 @@
    }
   }
  },
- "hover": true
+ "hover": true,
+ "perch": {
+  "height": 0.055,
+  "feet": {
+   "frontLeft": 0.11,
+   "frontRight": 0.11
+  },
+  "tail": 0.6
+ }
 }

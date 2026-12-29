@@ -28,7 +28,7 @@ import { shippedMarionettes } from './lib/shipped-marionettes.mjs'
 import { SENSE_M, notices, senseM } from '../src/pocket/encounter.js'
 import { mulberry32 } from '../src/sim/mathx.js'
 import { WILD } from '../src/pocket/wild-world.js'
-import { LIE_S, flies, flyOnly, hoverM, knockdownAt, pickClip } from '../src/pocket/posture.js'
+import { LIE_S, flies, flyOnly, hoverM, idleClip, knockdownAt, pickClip } from '../src/pocket/posture.js'
 
 let failures = 0
 const check = (ok, label, detail = '') => {
@@ -652,6 +652,10 @@ for (const [family, names, least, most] of [['Weirwright', 'Brookrunners and Wei
     const forms = JSON.parse(readFileSync(new URL('../public/creatures/roster/roster.json', import.meta.url), 'utf8')).forms
     const bad = Object.values(forms).filter((b) => !b.clips.knockdown || 'faint' in b.clips || Object.entries(b.pools).some(([s, vs]) => vs.length < 2 || vs.some((v, i) => pickClip(b, s, (i + 0.5) / vs.length) !== v || !b.clips[v])) || Object.entries(b.clips).some(([n, c]) => n.startsWith('knockdown') !== (c.lies > 0 && c.lies < c.dur)))
     check(bad.length === 0 && Object.keys(forms).length === 149, 'every form ships a knockdown with its lying moment, no faint, and pools whose every clip can come up', bad.map((b) => b.id).join(', ') || `${Object.values(forms).filter((b) => Object.keys(b.pools).length).length} forms with pools`)
+    for (const id of ['dripfang', 'geodeclaw']) {
+      const seen = Array.from({ length: 200 }, (_, i) => idleClip(forms[id], `c${i % 5}`, i * 7.3)), first = seen.filter((c) => c === 'idle').length
+      check(new Set(seen).size === 2 && first > 60 && first < 140 && seen.every((c, i) => c === idleClip(forms[id], `c${i % 5}`, i * 7.3)), `${id} stands in either of its two idles, drawn afresh each time and the same for everyone`, `${first} of 200 in the first`)
+    }
     const k = forms.ashwing.clips.knockdown, at = (s) => knockdownAt(k, s, LIE_S)
     check(at(k.lies / 2) === k.lies / 2 && at(k.lies + 1) === k.lies && at(k.lies + LIE_S - 0.01) === k.lies && Math.abs(at(k.dur + LIE_S) - k.dur) < 1e-9, 'a knockdown holds its lying frame for the lie, then plays out')
   }

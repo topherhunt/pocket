@@ -496,8 +496,8 @@ function sameSideLeg<L extends Limb>(legs: readonly L[], side: number, lat: Vec3
 
 /**
  * A mesh modelled mid-flight holds its feet up off the ground; the map's `perch`
- * names how far (`height`, metres) and how much to raise the tails (`tail`,
- * radians) so ground clips can stand it on its feet. Airborne clips ignore it.
+ * names how far (`height`, metres), which legs hang by some other height (`feet`), and how much
+ * to raise the tails (`tail`, radians), so ground clips can stand it on its feet. Airborne clips ignore it.
  */
 export function perchOf<L extends Limb>(
   map: RigMap,
@@ -506,9 +506,9 @@ export function perchOf<L extends Limb>(
 ): { legs: L[]; sink: number; tail: number } {
   const p = airborne ? undefined : map.perch;
   if (!p) return { legs, sink: 0, tail: 0 };
-  const down = (v: Vec3): Vec3 => [v[0], v[1] - p.height, v[2]];
+  const down = (l: L, v: Vec3): Vec3 => [v[0], v[1] - (p.feet?.[l.id] ?? p.height), v[2]];
   return {
-    legs: legs.map((l) => ({ ...l, restFoot: down(l.restFoot), restContact: down(l.restContact) })),
+    legs: legs.map((l) => ({ ...l, restFoot: down(l, l.restFoot), restContact: down(l, l.restContact) })),
     sink: p.height,
     tail: p.tail ?? 0,
   };
@@ -538,6 +538,8 @@ export interface Solved {
   scales?: Map<number, number[]>;
   /** Node index -> how many times its bound distance from its parent it stands off, for the whole clip. */
   reaches?: Map<number, number>;
+  /** Node index -> flat [x,y,z, ...], its own translation, for the joints a clip draws off their place. */
+  slides?: Map<number, number[]>;
   frames: { u: number; t: number; bob: number; sway: number; feet: Foot[] }[];
   legs: Limb[];
   stride: number;

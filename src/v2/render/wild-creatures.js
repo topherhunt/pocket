@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { CUT_M, FAR, GONE, MESH, Marionettes, fading, longestM, rungAt, sendFirst, settle, share, stepRung } from './marionettes.js'
 import { levelScale } from '../../pocket/stats.js'
 import { glowKey, glowShader, glowTime } from '../../creature-glow.js'
-import { easeAir, flyOnly, hoverM, knockdownAt, pickClip } from '../../pocket/posture.js'
+import { easeAir, flyOnly, hoverM, idleClip, knockdownAt, pickClip } from '../../pocket/posture.js'
 
 // The roster on the island (design/pocket/wildlife/renderer.md): a creature in view is LOD 0 of its species, one InstancedMesh per species made when the first of it comes near (a species with none near is not drawn), then a marionette, all of them one InstancedMesh (marionettes.js), then nothing, at distances its own size sets. Geometry, bone-pose texels and the colour atlas come from tools/creatures/ship-roster.mjs (public/creatures/roster/); the vertex shader skins from the pose texture, each instance's clips riding in per-instance attributes.
 // What moves and what notices her is src/pocket/wild-world.js; this file only draws it.
@@ -283,7 +283,7 @@ export class WildCreatures {
         if (!a) { a = { id, key, form: e.species, tier: e.tier, level: e.level, walkV: 1.2, runV: 3, mode: 'wander', born: now, phase: 0, roll: Math.random(), dying: null, oneShot: null, oneShotAt: 0, anim: null, animAt: now, pin: false, pinAir: 0, air: null }; this.pseudo.set(id, a) }
         if (a.pin) { this.#air(a, a.pinAir, dt); continue }
         const body = this.bodies[key]
-        const anim = pickClip(body, STATE[e.state], a.roll)
+        const state = STATE[e.state], anim = state === 'idle' ? state : pickClip(body, state, a.roll)
         if (a.anim !== anim) { a.anim = anim; a.animAt = now }
         a.x = e.x; a.z = e.z; a.heading = Math.PI / 2 - e.heading
         a.corrupt = e.corrupt === undefined ? null : e.corrupt
@@ -399,7 +399,7 @@ export class WildCreatures {
     const scale = c.scale === undefined ? 1 : c.scale
     if (c.oneShot && now - c.oneShotAt >= body.clips[c.oneShot].dur) c.oneShot = null
     // Aloft above a hop's height, a form with a fly clip flies whatever moving or standing loop the world gave it; asleep or knocked down it keeps that clip.
-    const name = c.oneShot ? c.oneShot : c.air > AIR_FLY_M && body.clips.fly && FLOWN.has(c.anim) ? 'fly' : c.swims && body.clips.swim && c.anim in AFLOAT ? AFLOAT[c.anim] : c.anim
+    const name = c.oneShot ? c.oneShot : c.air > AIR_FLY_M && body.clips.fly && FLOWN.has(c.anim) ? 'fly' : c.swims && body.clips.swim && c.anim in AFLOAT ? AFLOAT[c.anim] : c.anim === 'idle' ? idleClip(body, c.id, c.animAt) : c.anim
     const since = c.oneShot ? c.oneShotAt : c.animAt
     if (e.anim !== name || e.animAt !== since) {
       if (e.anim !== null) { e.prev = e.anim; e.prevAt = e.animAt; e.xfAt = now }

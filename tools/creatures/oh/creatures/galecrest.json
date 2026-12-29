@@ -3,21 +3,27 @@
   "oh_idle": "bird/idle",
   "oh_walk": "bird/walk",
   "oh_attack": "bird/bird-attack-pounce",
-  "oh_attack2": "bird/bird-attack-dive",
-  "oh_flinch": "bird/bird-flinch-recoil",
+  "oh_attack2": "bird/bird-attack-rear",
+  "oh_flinch": "bird/bird-flinch-skid",
   "oh_knockdown": "bird/bird-knockdown-bowled",
   "oh_knockdown2": "bird/bird-knockdown-breast",
   "oh_eat": "bird/eat",
   "oh_fly": "bird/fly",
   "oh_alert": "bird/bird-alert",
-  "oh_attack3": "bird/bird-attack-rear",
-  "oh_flinch2": "bird/bird-flinch-skid",
   "oh_sleep": "bird/sleep"
  },
  "tweaks": {
   "oh_walk": {
-   "stride": 0.3,
-   "crouch": 0.05
+   "stride": 0.42,
+   "stepHeight": 0.17,
+   "duration": 1,
+   "crouch": 0.07,
+   "bodyBob": 0.028,
+   "bodySway": 0.035,
+   "spineYaw": 0.11,
+   "spineRoll": 0.05,
+   "headBob": 0.14,
+   "tailSway": 0.3
   },
   "oh_attack": {
    "keys": [
@@ -1095,6 +1101,17 @@
   },
   "oh_alert": {
    "crouch": 0.05
+  },
+  "oh_fly": {
+   "wingBeat": 2.3,
+   "wingTips": 0.3,
+   "wingTwist": 0.3,
+   "duration": 1,
+   "samples": 48,
+   "wingFreq": 2,
+   "wingSpread": -0.35,
+   "bodyBob": 0.05
   }
- }
+ },
+ "ships": {}
 }

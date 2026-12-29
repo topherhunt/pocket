@@ -82,6 +82,22 @@ export interface Maw {
   shut: number;
 }
 
+/** How a tongue lies, seen from the head: its root bone's `pitch` up and `yaw` left, each later bone turned `curl` up and `swing` left past the one before, in radians, and its length as a multiple of the one modelled. */
+export interface TonguePose {
+  pitch: number;
+  curl: number;
+  yaw: number;
+  swing: number;
+  long: number;
+}
+
+/** A tongue that hangs as `rest` and dangles in every clip, but where a clip's own `tongue` keys move it, see restless.ts. */
+export interface Tongue {
+  chain: string[];
+  tip: Vec3;
+  rest: { pitch: number; curl: number };
+}
+
 export interface RigMap {
   note: string;
   plan: Plan;
@@ -100,8 +116,8 @@ export interface RigMap {
   /** How a wing with no `fold` stands while its `open` is 0: these handles, faded out as it opens. */
   wingRest?: Partial<Record<"spread" | "sweep" | "tuck", number>>;
   faceYaw?: number;
-  /** A mesh modelled mid-flight: how far its feet hang (metres) and how much to raise its tails (radians). */
-  perch?: { height: number; tail?: number };
+  /** A mesh modelled mid-flight: how far its feet hang (metres), any that hang by another height, and how much to raise its tails (radians). */
+  perch?: { height: number; feet?: Record<string, number>; tail?: number };
   extraHeads?: { chain: string[]; faceYaw?: number }[];
   extraTails?: string[][];
   ripple?: string[][];
@@ -118,6 +134,7 @@ export interface RigMap {
   flicker?: Flicker[];
   spin?: Spin;
   maw?: Maw;
+  tongue?: Tongue;
   unclaimed: string[];
 }
 
@@ -169,7 +186,7 @@ export interface PoseKey {
     swell?: Partial<Record<Swollen, Partial<Record<SwellHandle, number>>>>;
     trail?: { run?: number; roll?: number };
     wings?: WingHandles & { left?: WingHandles; right?: WingHandles };
-    arms?: { pitch?: number; spread?: number; left?: Handles; right?: Handles; both?: Handles };
+    arms?: { pitch?: number; spread?: number; fold?: number; left?: Handles; right?: Handles; both?: Handles };
     legs?: Partial<Record<string, LegHandles>>;
   };
 }
@@ -282,6 +299,10 @@ export interface ClipSpec extends Partial<GaitParams> {
   riderOptional?: boolean;
   scale?: Handles;
   bodyPath?: boolean;
+  /** Joints drawn off their place: [seconds, forward, up, left] in metres as the body stands in its bind, run through as one curve. */
+  slides?: Record<string, [t: number, fore: number, up: number, lat: number][]>;
+  /** Moves the rig's `tongue`; a handle a key leaves out is at rest there. */
+  tongue?: (Partial<TonguePose> & { t: number })[];
   /** With `bodyPath`: a root pitched up lifts the head end and leaves the body behind it at its own height. */
   rears?: boolean;
   waves?: number;

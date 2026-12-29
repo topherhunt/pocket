@@ -1,6 +1,5 @@
 {
  "clips": {
-  "oh_walk": "insect/insect-hover-travel",
   "oh_fly": "insect/insect-fly-fast",
   "oh_attack": "insect/insect-fly-attack-stoop",
   "oh_flinch": "insect/insect-fly-flinch",
@@ -177,6 +176,26 @@
      "pose": {}
     }
    ]
+  },
+  "oh_walk": {
+   "note": "Walks on its two forelegs with its wings folded, the hindquarters and tail trailing.",
+   "duration": 1,
+   "samples": 32,
+   "stride": 0.2,
+   "stepHeight": 0.09,
+   "duty": 0.6,
+   "toeOff": 0.2,
+   "crouch": 0.03,
+   "phases": {
+    "leg1Left": 0,
+    "leg1Right": 0.5
+   },
+   "bodyBob": 0.015,
+   "bobFreq": 2,
+   "bodySway": 0.02,
+   "headBob": 0.05,
+   "spineFlex": 0,
+   "tailSway": 0.12
   }
  }
 }

@@ -62,6 +62,7 @@ export function buildClip(id: string, name: string, map: RigMap = readRigMap(id)
     rootTranslations: solved.rootTranslations,
     scales: solved.scales,
     reaches: solved.reaches,
+    slides: solved.slides,
   });
   const stats = diagnose(solved);
   if (ragdoll) stats.penetration = ragdoll.sunk;

@@ -67,6 +67,7 @@ export const trunkOf = (skel: Skeleton, map: RigMap, skin: Skin) =>
     ...(map.wings ?? []).map((w) => w.chain[0]!),
     ...(map.loose ?? []),
     ...(map.flicker ?? []).map((f) => f.chain[0]!),
+    ...(map.tongue ? [map.tongue.chain[0]!] : []),
   ]);
 
 /** Each vertex's share of the surface: a third of the area of every face it is in. */
@@ -142,7 +143,7 @@ export function readSkin(file: string): Skin {
 
 /** Every joint's world matrix in frame `i` of a solved clip. */
 export function worldsAt(solved: Solved, i: number): Map<number, M34> {
-  const { skel, tracks, root, rootTranslations, scales, reaches } = solved;
+  const { skel, tracks, root, rootTranslations, scales, reaches, slides } = solved;
   const out = new Map<number, M34>();
   const visit = (j: number, parent: M34 | null) => {
     const q = tracks.get(j);
@@ -158,6 +159,8 @@ export function worldsAt(solved: Solved, i: number): Map<number, M34> {
       : ([...local] as M34);
     const reach = reaches?.get(j);
     if (reach !== undefined) for (const k of [9, 10, 11] as const) turned[k] *= reach;
+    const slid = slides?.get(j);
+    if (slid) for (const k of [0, 1, 2] as const) turned[(9 + k) as 9 | 10 | 11] = slid[i * 3 + k]!;
     if (j === root) {
       turned[9] = rootTranslations[i * 3]!;
       turned[10] = rootTranslations[i * 3 + 1]!;

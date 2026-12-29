@@ -102,6 +102,25 @@ export function solveSlot(id, slot, map) {
   return { spec, solved, ending, ragdoll }
 }
 
+/** Joints turning slower than this, in radians a second, and a root moving slower than this many heights a second, look dead still. */
+const DEAD_STILL = { turn: 0.02, move: 0.004 }
+/** The longest a clip may hold dead still, in seconds, and a sleeper, which slows to nothing at the top of each breath. */
+const FREEZE = 0.15, FREEZE_ASLEEP = 0.35
+
+/** The longest stretch of a solved clip in which nothing moves, or null if none outlasts `most`. */
+function frozenIn({ times, tracks, rootTranslations, scales, slides }, height, most) {
+  const step = (v, size, i) => Math.hypot(...Array.from({ length: size }, (_, k) => v[(i + 1) * size + k] - v[i * size + k]))
+  const turned = (q, i) => 2 * Math.min(step(q, 4, i), Math.hypot(...[0, 1, 2, 3].map((k) => q[(i + 1) * 4 + k] + q[i * 4 + k])))
+  const moved = [[rootTranslations, height], ...[...(scales?.values() ?? [])].map((v) => [v, 1]), ...[...(slides?.values() ?? [])].map((v) => [v, height])]
+  let worst = null, from = 0
+  for (let i = 0; i < times.length - 1; i++) {
+    const dt = times[i + 1] - times[i]
+    if ([...tracks.values()].some((q) => turned(q, i) > DEAD_STILL.turn * dt) || moved.some(([v, of]) => step(v, 3, i) > DEAD_STILL.move * of * dt)) from = i + 1
+    else if (times[i + 1] - times[from] > (worst?.long ?? most)) worst = { t: times[from], long: times[i + 1] - times[from] }
+  }
+  return worst
+}
+
 function faultsOf(id, slot, map, { spec, solved, ending, ragdoll }) {
   const stats = diagnose(solved)
   if (ragdoll) stats.penetration = ragdoll.sunk
@@ -116,6 +135,8 @@ function faultsOf(id, slot, map, { spec, solved, ending, ragdoll }) {
     const off = Math.max(...[...solved.tracks.values()].map((q) => 2 * Math.acos(Math.min(1, Math.abs([0, 1, 2, 3].reduce((m, k) => m + q[k] * q[q.length - 4 + k], 0))))))
     if (off > 0.1) bad.push(`ENDS ${off.toFixed(2)} rad off the pose it began in`)
   }
+  const still = frozenIn(solved, map.height, slot === 'oh_sleep' ? FREEZE_ASLEEP : FREEZE)
+  if (still) bad.push(`FROZEN ${still.long.toFixed(2)}s from ${still.t.toFixed(2)}s`)
   if (slot === 'oh_idle') {
     const motion = motionOf(rigOf(id), solved)
     if (motion < IDLE_MOTION) bad.push(`STILL ${(motion * 100).toFixed(1)}% of the picture moves, under ${IDLE_MOTION * 100}%`)
@@ -166,7 +187,7 @@ function build(id) {
     const bad = faultsOf(id, slot, map, clip)
     faults += bad.length
     const { solved } = clip
-    bakeClip({ source: rigOf(id), out: tmp, name: slot, times: solved.times, tracks: solved.tracks, root: solved.root, rootTranslations: solved.rootTranslations, scales: solved.scales, reaches: solved.reaches })
+    bakeClip({ source: rigOf(id), out: tmp, name: slot, times: solved.times, tracks: solved.tracks, root: solved.root, rootTranslations: solved.rootTranslations, scales: solved.scales, reaches: solved.reaches, slides: solved.slides })
     const a = readGlb(tmp)
     const anim = a.json.animations[0]
     const seen = new Map()

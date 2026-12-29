@@ -27,6 +27,9 @@ const idHash = (id) => {
   return h
 }
 
+/** Which of its idles creature `id` stands in from `since` on: drawn afresh each time it comes to a stand, the same for everyone watching. */
+export const idleClip = (body, id, since) => pickClip(body, 'idle', (hash32(idHash(String(id)), Math.round(since * 10)) >>> 0) / 4294967296)
+
 /**
  * Whether creature `id` is aloft through fight round `round`: a fly-only body always is, a body that cannot fly never is,
  * and one that does both holds its roster `hover` preference, swapped in a seeded SWAP_P of rounds, and lands while `asleep`.

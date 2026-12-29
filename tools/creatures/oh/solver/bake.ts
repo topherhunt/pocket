@@ -60,10 +60,12 @@ export interface BakeInput {
   scales?: Map<number, number[]> | undefined;
   /** Joints held off from their parents by this many times their bound distance. */
   reaches?: Map<number, number> | undefined;
+  /** Node index -> flat [x,y,z, ...], one per time, for the joints drawn off their place. */
+  slides?: Map<number, number[]> | undefined;
 }
 
 export function bakeClip(input: BakeInput) {
-  const { source, out, name, times, tracks, root, rootTranslations, scales, reaches } = input;
+  const { source, out, name, times, tracks, root, rootTranslations, scales, reaches, slides } = input;
   const { json, bin } = readGlb(source);
   if (!times.length) throw new Error("a clip needs at least one sample time");
   for (const [node, q] of tracks) {
@@ -125,6 +127,13 @@ export function bakeClip(input: BakeInput) {
     const at = item(json.nodes, node, "node").translation;
     if (!at) throw new Error(`node ${node} has no translation to draw out`);
     addChannel(node, "translation", times.flatMap(() => at.map((v) => v * k)), 3);
+  }
+
+  for (const [node, v] of slides ?? []) {
+    if (node === root || reaches?.has(node)) throw new Error(`node ${node} is already moved, so it cannot slide`);
+    if (v.length !== times.length * 3)
+      throw new Error(`node ${node} has ${v.length / 3} slides for ${times.length} times`);
+    addChannel(node, "translation", v, 3);
   }
 
   json.animations = [{ name, samplers, channels }];

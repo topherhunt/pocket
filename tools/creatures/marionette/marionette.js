@@ -145,7 +145,7 @@ class Studio {
     this.facingRt = new THREE.WebGLRenderTarget(px * SS, px * SS, { generateMipmaps: false })
     this.glowing = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { map: { value: atlas }, uKey: { value: 0 } }, vertexShader: 'attribute float _glow; varying float vG; varying vec2 vU; void main() { vG = _glow; vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
       // The mask times its albedo key, as glowShader (src/creature-glow.js) has it.
-      fragmentShader: 'uniform sampler2D map; uniform int uKey; varying float vG; varying vec2 vU; void main() { vec3 c = texture2D( map, vU ).rgb; float key = uKey == 1 ? smoothstep( 0.45, 0.75, ( c.r - c.b ) / max( c.r, 0.04 ) ) : uKey == 2 ? smoothstep( 0.06, 0.14, max( c.r, c.b ) ) : 1.0; gl_FragColor = vec4( vG * key, 0.0, 0.0, 1.0 ); }' })
+      fragmentShader: 'uniform sampler2D map; uniform int uKey; varying float vG; varying vec2 vU; void main() { vec3 c = texture2D( map, vU ).rgb; float key = uKey == 1 ? smoothstep( 0.45, 0.75, ( c.r - c.b ) / max( c.r, 0.04 ) ) : uKey == 2 ? smoothstep( 0.06, 0.14, max( c.r, c.b ) ) : uKey == 3 ? smoothstep( 0.1, 0.25, ( min( c.r, c.b ) - c.g ) / max( c.b, 0.04 ) ) : 1.0; gl_FragColor = vec4( vG * key, 0.0, 0.0, 1.0 ); }' })
     this.glow = null // of the body being photographed
     this.bumps = []
     this.takes = []
@@ -210,7 +210,7 @@ class Studio {
     this.#photograph(this.facingRt, cam)
     const bumps = this.#shrinkFacing()
     if (this.glow) {
-      this.glowing.uniforms.uKey.value = this.glow.warm ? 1 : this.glow.bright ? 2 : 0
+      this.glowing.uniforms.uKey.value = this.glow.warm ? 1 : this.glow.bright ? 2 : this.glow.violet ? 3 : 0
       this.mesh.material = this.glowing
       this.#photograph(this.facingRt, cam)
       this.#shrinkGlow(bumps)

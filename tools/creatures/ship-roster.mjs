@@ -288,7 +288,7 @@ function stateClips(id, plan, have, { clips: slots, ships, extraClips }) {
     if (!list.length && optional) continue
     if (!list.length) throw new Error(`${id}: no clip for ${name} (have ${[...have, ...slots].join(',')})`)
     for (const c of list) if (!have.has(c) && !slots.includes(c)) throw new Error(`${id}: ${name} plays ${c}, which it has no clip for`)
-    if (loop && list.length > 1) throw new Error(`${id}: ${name} loops, so it plays one clip, not ${list.join(', ')}`)
+    if (loop && name !== 'idle' && list.length > 1) throw new Error(`${id}: ${name} loops, so it plays one clip, not ${list.join(', ')}`)
     out[name] = list
   }
   if (plan === 'bird' && out.fly) out.run = out.fly

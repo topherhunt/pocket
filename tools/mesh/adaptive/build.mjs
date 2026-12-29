@@ -38,11 +38,14 @@ const rigged = id => {
   const dir = `tools/creatures/work/${id}`
   const plan = JSON.parse(fs.readFileSync(path.join(ROOT, dir, 'rig-map.json'))).plan
   const kind = plan === 'human' ? 'humanoid' : 'creature'
-  const current = `${dir}/meshes/${kind === 'creature' ? '0-lod2' : '0-lod1'}.glb`
+  const sheet = `tools/creatures/rigs/${id}.json`, rig = exists(sheet) ? JSON.parse(fs.readFileSync(path.join(ROOT, sheet))) : null
+  // `source` in the rig sheet names an edited mesh (tools/creatures/touch-mesh.mjs), whose tier sits beside it.
+  const stem = (rig?.source ?? '0.glb').replace(/\.glb$/, '')
+  const current = `${dir}/meshes/${stem}-${kind === 'creature' ? 'lod2' : 'lod1'}.glb`
   const head = glbJson(`${dir}/rigged.glb`).nodes.some(n => n.name === 'Head')
   return {
-    id, kind, plan, dense: `${dir}/meshes/0.glb`, current, tris: trisOf(current), shipTex: kind === 'creature' ? CREATURE_TEX : PERSON_TEX, install: `${dir}/meshes/0-adaptive.glb`, out: `tmp/rigs/${id}`,
-    ...(head ? { rig: `${dir}/rigged.glb`, headBone: 'Head', rigYaw: JSON.parse(fs.readFileSync(path.join(ROOT, `tools/creatures/rigs/${id}.json`))).frame.yaw } : {}),
+    id, kind, plan, dense: `${dir}/meshes/${stem}.glb`, current, tris: trisOf(current), shipTex: kind === 'creature' ? CREATURE_TEX : PERSON_TEX, install: `${dir}/meshes/0-adaptive.glb`, out: `tmp/rigs/${id}`,
+    ...(head ? { rig: `${dir}/rigged.glb`, headBone: 'Head', rigYaw: rig.frame.yaw } : {}),
   }
 }
 // A still's size, budget and build options come from its concept manifest or the prop roster (specs.mjs). A building is metres across and has its own

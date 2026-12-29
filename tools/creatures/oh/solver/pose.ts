@@ -48,7 +48,8 @@
  *                             its spread bind; it stands folded at 0
  *          left, right        the same four for one wing, added to the pair's
  *   arms   pitch, spread      radians, mirrored across the pair
- *          left, right        the same two for one plain arm, added to the pair's
+ *          fold               radians the last joint turns in toward the mouth
+ *          left, right        the same three for one plain arm, added to the pair's
  *          left, right, both  per-arm handles for a jointed arm, see arm.ts;
  *                             `both` is added to each side
  *   legs   <legId>: { fore, lat, lift, pitch }  foot target offset, paw tilt
@@ -498,11 +499,12 @@ export function poseClip(rigFile: string, map: RigMap, rawSpec: ClipSpec, nudge?
     }
     for (const a of arms.plain) {
       const which = a.side > 0 ? "left" : "right";
-      const own = (f: "pitch" | "spread") =>
+      const own = (f: "pitch" | "spread" | "fold") =>
         at(t, "arms", f) +
         sample(t, `arms.${which}.${f}`, (p) => p.arms?.[which]?.[f]) * (scaleOf.arms ?? 1);
       bend(pose, a.chain, lat, own("pitch"));
       bend(pose, a.chain, fwd, own("spread") * a.side);
+      bend(pose, a.chain.slice(-1), up, -own("fold") * a.side);
     }
     for (const a of arms.jointed) {
       const which = a.side > 0 ? "left" : "right";
