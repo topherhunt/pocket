@@ -6,8 +6,11 @@ import { BLEND, REACH } from '../v19/edges.js'
 export const MASK = { res: 2, far: 8, unit: 20 }
 export const NOWHERE = 255
 const BIN = 2, KEPT = 160 // metres a side of a tile's triangle bins, and how many tiles stay decoded
+const SUN = [-0.52, 0.6, 0.61].map((v) => v / Math.hypot(0.52, 0.6, 0.61)) // src/v19/view.js's
 const RIM = [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]]
-const PAINT = 6 // numbers a corner's paint takes
+const PAINT = 11 // numbers a corner's paint takes
+// The lights of src/v19/view.js's ground shader, and of its snow: in shade on a wall and on the level, in sun, and the snow colour they are for.
+const SUNLIGHT = [1, 0.9, 0.72], LOW = [0.34, 0.4, 0.62], HIGH = [0.5, 0.64, 0.9], BOUNCE = [0.5, 0.42, 0.26], SHADED = [0.11, 0.17, 0.33], OPEN = [0.2, 0.28, 0.46], SNOWLIT = [2.3, 2.15, 1.95], SNOW = [0.89, 0.93, 1]
 
 /** `packs` each `{ name, stamp, x0, z0, w, h, bytes }`, `bytes` its planes deflated, to the file's bytes: a Uint32 header length, the header as JSON, then each pack's bytes. */
 export function encodeCover(packs) {
@@ -32,7 +35,7 @@ export async function decodeCover(buffer) {
 }
 
 export class CoverGround {
-  /** `packs` each `{ index, land, mask, owns(x, z), floor }`: a pack's index.json, its land.bin's ArrayBuffer, its mask, whether it draws a place, and `floor(x, z)` its floor map's colour there, sRGB from 0 to 1. */
+  /** `packs` each `{ index, land, mask, owns(x, z), floor, light }`: a pack's index.json, its land.bin's ArrayBuffer, its mask, whether it draws a place, and `floor(x, z)` its floor map's colour there, sRGB from 0 to 1, and `light(x, z)` its light map's: how open to the sky it is and how sunlit. */
   constructor(packs) {
     this.packs = packs.map((p) => {
       const fine = p.index.tiles.filter((t) => t.l === 0), side = fine[0].s
@@ -66,7 +69,15 @@ export class CoverGround {
     return best.map((c) => c ** 2.2)
   }
 
-  /** The highest surface over (x, z) as `out` = [y, nx, ny, nz, bare, r, g, b]: its normal upward, how far it is bare rock, 0 to 1, and that rock's sRGB; false where there is none. */
+  /** The light on the ground at the (x, z) that `surface` gave `s` for, to multiply a linear colour by: as the viewer's ground shader lights it, or, `snowy`, its snow (snowLight). */
+  light({ light }, x, z, s, snowy) {
+    const [ao, lit] = s[13] >= 0.5 ? light(x, z) : [s[11], s[12]], l = Math.hypot(s[8], s[9], s[10]), ny = s[9] / l, ndl = (s[8] * SUN[0] + s[9] * SUN[1] + s[10] * SUN[2]) / l
+    if (snowy) { const k = Math.min(1, Math.max(0, (0.5 * ndl) / SUN[1])) * lit; return SHADED.map((dark, c) => { const shade = dark + (OPEN[c] - dark) * ny * ny; return ((shade + (SNOWLIT[c] - shade) * k * k) / SNOW[c]) * (0.5 + 0.5 * ao) }) }
+    const direct = 1.5 * smoothstep(-0.05, 0.4, ndl) * (0.55 + 0.45 * Math.max(ndl, 0)) * lit * (0.6 + 0.4 * ao), up = ny * 0.5 + 0.5, sky = 0.6 * (0.35 + 0.65 * ao), bounce = 0.5 * (1 - up) * ao
+    return SUNLIGHT.map((c, k) => c * direct + (LOW[k] + (HIGH[k] - LOW[k]) * up) * sky + BOUNCE[k] * bounce)
+  }
+
+  /** The highest surface over (x, z) as `out` = [y, nx, ny, nz, bare, r, g, b, sx, sy, sz, open, sunlit, floor]: its normal upward, how far it is bare rock, 0 to 1, that rock's sRGB, the normal it is shaded by (not unit), the light on it if it is no floor, and whether it is one (0.5 up); false where there is none. */
   surface(pack, x, z, out) {
     const t = pack.tiles.get(`${Math.floor(x / pack.side)},${Math.floor(z / pack.side)}`)
     if (!t) return false
@@ -86,16 +97,18 @@ export class CoverGround {
     const mix = (k) => k1 * paint[(a / 3) * PAINT + k] + k2 * paint[(b / 3) * PAINT + k] + (1 - k1 - k2) * paint[(c / 3) * PAINT + k]
     out[4] = mix(5) >= 0.5 ? 0 : Math.min(smoothstep(0, BLEND[0], mix(3)), smoothstep(0, BLEND[1], mix(4)))
     for (let k = 0; k < 3; k++) out[5 + k] = mix(k)
+    for (let k = 0; k < 5; k++) out[8 + k] = mix(6 + k)
+    out[13] = mix(5)
     return true
   }
 
   #decode(pack, t) {
     let got = this.decoded.get(t)
     if (got) return got
-    const raw = new Uint16Array(pack.land, t.at, t.nv * 4), ix = new Uint16Array(pack.land, t.at + t.nv * 20 + t.is[1] * 2, t.is[2] - t.is[1]), v = new Float32Array(t.nv * 3), tint = new Uint8Array(pack.land, t.at + t.nv * 12, t.nv * 4), aux = new Uint8Array(pack.land, t.at + t.nv * 16, t.nv * 4), paint = new Float32Array(t.nv * PAINT), wide = t.s * 1.25, across = Math.ceil(t.s / BIN), bins = Array.from({ length: across * across }, () => [])
+    const raw = new Uint16Array(pack.land, t.at, t.nv * 4), ix = new Uint16Array(pack.land, t.at + t.nv * 20 + t.is[1] * 2, t.is[2] - t.is[1]), v = new Float32Array(t.nv * 3), tint = new Uint8Array(pack.land, t.at + t.nv * 12, t.nv * 4), aux = new Uint8Array(pack.land, t.at + t.nv * 16, t.nv * 4), turn = new Int8Array(pack.land, t.at + t.nv * 8, t.nv * 4), paint = new Float32Array(t.nv * PAINT), wide = t.s * 1.25, across = Math.ceil(t.s / BIN), bins = Array.from({ length: across * across }, () => [])
     for (let i = 0; i < t.nv; i++) { v[i * 3] = t.x - t.s / 8 + (raw[i * 4] / 65535) * wide; v[i * 3 + 1] = t.y0 + (raw[i * 4 + 1] / 65535) * (t.y1 - t.y0); v[i * 3 + 2] = t.z - t.s / 8 + (raw[i * 4 + 2] / 65535) * wide }
-    // Per corner: the rock's colour, the metres to the top of its wall and to its foot, and whether it is floor.
-    for (let i = 0; i < t.nv; i++) paint.set([tint[i * 4] / 255, tint[i * 4 + 1] / 255, tint[i * 4 + 2] / 255, REACH * (tint[i * 4 + 3] / 255) ** 2, REACH * (aux[i * 4 + 2] / 255) ** 2, aux[i * 4 + 3] / 255], i * PAINT)
+    // Per corner: the rock's colour, the metres to the top of its wall and to its foot, whether it is floor, its shading normal, and how open and how sunlit it is.
+    for (let i = 0; i < t.nv; i++) paint.set([tint[i * 4] / 255, tint[i * 4 + 1] / 255, tint[i * 4 + 2] / 255, REACH * (tint[i * 4 + 3] / 255) ** 2, REACH * (aux[i * 4 + 2] / 255) ** 2, aux[i * 4 + 3] / 255, turn[i * 4] / 127, turn[i * 4 + 1] / 127, turn[i * 4 + 2] / 127, aux[i * 4] / 255, aux[i * 4 + 1] / 255], i * PAINT)
     const cell = (m) => Math.min(across - 1, Math.max(0, Math.floor(m / BIN)))
     for (let i = 0; i < ix.length; i += 3) {
       const [a, b, c] = [ix[i] * 3, ix[i + 1] * 3, ix[i + 2] * 3], xs = [v[a] - t.x, v[b] - t.x, v[c] - t.x], zs = [v[a + 2] - t.z, v[b + 2] - t.z, v[c + 2] - t.z]

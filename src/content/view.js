@@ -1,4 +1,4 @@
-// The content planning page (content-planning.html): the v19 viewer with the game's own content on its ground. Everything the viewer's URL takes works here; w= is the whole island unless given, trees=0 leaves all the content out, cover=0 the grass, ferns, bushes and pebbles, and air=plain gives the viewer's own haze for Aurora's. Design: design/pocket/27-placing-content.md "Where to look at it".
+// The content planning page (content-planning.html): the v19 viewer with the game's own content on its ground. Everything the viewer's URL takes works here; w= is the whole island unless given, trees=0 leaves all the content out, cover=0 the grass, ferns, bushes and pebbles, and air=plain gives the viewer's own thin haze for the thick one. Design: design/pocket/27-placing-content.md "Where to look at it".
 import THREE from '../three-instance.js'
 import { sharedCardsFor } from '../game/world/card-pool.js'
 import { Boulders } from '../game/world/boulders.js'
@@ -26,7 +26,7 @@ function toned(material, { sky, glsl }) {
   material.onBeforeCompile = (shader, renderer) => {
     inner.call(material, shader, renderer)
     if (!shader.fragmentShader.includes(end)) throw new Error('content: the prop shader has no place for the haze')
-    for (const name of ['uHaze', 'uAurora', 'uAuroraNear', 'uAuroraFar', 'uAuroraSky']) shader.uniforms[name] = sky[name]
+    for (const name of ['uHaze', 'uAurora', 'uAuroraAir', 'uAuroraLand']) shader.uniforms[name] = sky[name]
     shader.fragmentShader = shader.fragmentShader
       .replace('void main() {', `uniform vec3 uHaze;\n${glsl}\nvoid main() {`)
       .replace(end, 'gl_FragColor.rgb = finish( gl_FragColor.rgb, cameraPosition - vViewPosition * mat3( viewMatrix ), cameraPosition, uHaze, 1.0 / gl_FragCoord.w );') // finish() gives display colour, so nothing is left to convert
@@ -50,7 +50,7 @@ function setAir() {
   const now = new URLSearchParams(location.search)
   if (aurora) now.delete('air'); else now.set('air', 'plain')
   history.replaceState(null, '', `?${now}`)
-  airButton.textContent = aurora ? "Aurora's" : "this page's own"
+  airButton.textContent = aurora ? 'thick' : 'thin'
 }
 airBar.className = 'qa-air'; airBar.textContent = 'haze: '; airButton.type = 'button'
 airButton.addEventListener('click', () => { aurora = !aurora; setAir() })
@@ -67,16 +67,16 @@ if (q.get('trees') !== '0') {
   const art = await loadTreeArt()
   const baked = async (name) => { const r = await fetch(`/world-v19/${name}`); if (!r.ok) fail(`no ${name} is baked (${r.status})`); return r.arrayBuffer() }
   const [placed, masks] = await Promise.all([baked('content.bin').then(decodePlaced), baked('cover.bin').then(decodeCover)]), sizes = treeSizes(art.species)
-  /** A pack's floor map as CoverGround reads it, between its texels as the ground shader does. Its squares are read back as they are asked for, BLOCK pixels a side, and HELD of them kept: a whole one is 25 MB. */
+  /** One of a pack's maps, its `image` as CoverGround reads it, between its texels as the ground shader does. Its squares are read back as they are asked for, BLOCK pixels a side, and HELD of them kept: a whole one is 25 MB. */
   const BLOCK = 64, HELD = 48, side = BLOCK + 1, desk = new OffscreenCanvas(side, side).getContext('2d', { willReadFrequently: true })
-  const floorOf = ({ floor, index: { map } }) => {
+  const readerOf = (image, map) => {
     const blocks = new Map()
     return (x, z) => {
       const u = Math.min(map.w - 1, Math.max(0, (x - map.x0) / map.res)), v = Math.min(map.h - 1, Math.max(0, (z - map.z0) / map.res)), bi = Math.floor(u / BLOCK), bj = Math.floor(v / BLOCK), key = bj * 4096 + bi
       let px = blocks.get(key)
       if (!px) {
         desk.clearRect(0, 0, side, side)
-        desk.drawImage(floor, -bi * BLOCK, -bj * BLOCK)
+        desk.drawImage(image, -bi * BLOCK, -bj * BLOCK)
         px = desk.getImageData(0, 0, side, side).data
         blocks.set(key, px)
         if (blocks.size > HELD) blocks.delete(blocks.keys().next().value)
@@ -94,7 +94,7 @@ if (q.get('trees') !== '0') {
     })
     trees.plant(own.flatMap((p) => p.trees))
     boulders.place(own.flatMap((p) => p.boulders))
-    cover?.settle(new CoverGround(packs.map((k) => ({ index: k.index, land: k.land, mask: masks.get(k.name), floor: floorOf(k), owns: (x, z) => owns(k, x, z) }))), standsOf(own.flatMap((p) => p.trees), own.flatMap((p) => p.boulders), sizes))
+    cover?.settle(new CoverGround(packs.map((k) => ({ index: k.index, land: k.land, mask: masks.get(k.name), floor: readerOf(k.floor, k.index.map), light: readerOf(k.light, k.index.map), owns: (x, z) => owns(k, x, z) }))), standsOf(own.flatMap((p) => p.trees), own.flatMap((p) => p.boulders), sizes))
   }
   guests.frame = (view) => {
     const { renderer, scene, camera, packs, sky } = view, now = performance.now()

@@ -39,7 +39,7 @@ function cutAtGround(g) {
 
 const EDGE = 1.04 // the crown picture's frame over what it holds
 
-/** Five pictures of what `subject(out)` builds with its ribbons turned toward the unit vector `out`: from the front, the right, CROWN_VIEW above each of those and straight above, as SharedCards.addViews wants them, each `{ box, pixels }`. Each is framed to what it holds. */
+/** Four pictures of what `subject(out)` builds with its ribbons turned toward the unit vector `out`: from the front, the right and CROWN_VIEW above each of those, as SharedCards.addViews wants them, each `{ box, pixels }`. Each is framed to what it holds. */
 function shootViews(renderer, atlas, subject, gain) {
   const exposure = CARD_EXPOSURE * gain
   const span = (g, f) => { const p = g.attributes.position; let lo = Infinity, hi = -Infinity; for (const i of g.index.array) { const v = f(p, i); lo = Math.min(lo, v); hi = Math.max(hi, v) } return [lo, hi] }
@@ -50,7 +50,7 @@ function shootViews(renderer, atlas, subject, gain) {
     g.dispose()
     return { box: { cx: 0, cy: e.height / 2, hw: e.width / 2, hh: e.height / 2 }, pixels }
   })
-  const above = [[0, CROWN_VIEW], [Math.PI / 2, CROWN_VIEW], [0, Math.PI / 2 - 1e-3]].map(([azimuth, elevation]) => {
+  const above = [[0, CROWN_VIEW], [Math.PI / 2, CROWN_VIEW]].map(([azimuth, elevation]) => {
     const [s, c, sx, sz] = [Math.sin(elevation), Math.cos(elevation), Math.sin(azimuth), Math.cos(azimuth)], g = subject(new THREE.Vector3(sx * c, s, sz * c))
     cutAtGround(g)
     const half = Math.max(...span(g, (p, i) => p.getX(i) * sz - p.getZ(i) * sx).map(Math.abs)) * EDGE, [low, high] = span(g, (p, i) => p.getY(i) * c - (p.getX(i) * sx + p.getZ(i) * sz) * s), pad = ((EDGE - 1) * (high - low)) / 2, bottom = low - pad, top = high + pad
@@ -61,10 +61,10 @@ function shootViews(renderer, atlas, subject, gain) {
   return [...sides, ...above]
 }
 
-/** A tree's five pictures (shootViews), with the moss halves in `hide` left out. */
+/** A tree's four pictures (shootViews), with the moss halves in `hide` left out. */
 export const photoViews = (renderer, atlas, id, geometry, hide = 0) => shootViews(renderer, atlas, (out) => facing(id, geometry, out, hide), CARD_GAIN[id] ?? 1)
 
-/** A clump's five pictures: `stems` (clumpStems) each with its `geometry` and the moss halves it hides, metres from its middle. */
+/** A clump's four pictures: `stems` (clumpStems) each with its `geometry` and the moss halves it hides, metres from its middle. */
 export const photoClump = (renderer, atlas, stems) => shootViews(renderer, atlas, (out) => {
   const parts = stems.map(({ id, geometry, hide, x, z, scale, yaw }) => {
     const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw)

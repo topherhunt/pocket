@@ -48,14 +48,14 @@ export async function loadTreeArt() {
   return { atlas, species: built(TREE_IDS), bushes: built([...new Set(Object.values(BIOME_BUSHES).flat())]) }
 }
 
-/** Puts a thing's five pictures (tree-photo.js) into the pool `cards`; returns the first's number, which stands for them all. */
+/** Puts a thing's four pictures (tree-photo.js) into the pool `cards`; returns the first's number, which stands for them all. */
 export function addPhotos(cards, views, spread = false) {
   const first = cards.addViews(views.map((v) => v.box), spread)
   views.forEach((v, k) => cards.setPixels(first + k, v.pixels))
   return first
 }
 
-/** Photographs every tree and clump into `cards`, the one shared pool (card-pool.js), five pictures each (tree-photo.js): `{ cards, picture(id, moss), clumps(level, wood, lead) }`, the last the pictures layPicture picks from, `[{ layer, stems }]`. A wood has a small set led by each of its species and one large set. A load-time hitch, once. */
+/** Photographs every tree and clump into `cards`, the one shared pool (card-pool.js), four pictures each (tree-photo.js): `{ cards, picture(id, moss), clumps(level, wood, lead) }`, the last the pictures layPicture picks from, `[{ layer, stems }]`. A wood has a small set led by each of its species and one large set. A load-time hitch, once. */
 export function photographTrees(renderer, { atlas, species }, cards) {
   const singles = new Map(), clumps = new Map()
   const add = (views, spread) => addPhotos(cards, views, spread)

@@ -3,12 +3,12 @@ import { noise2, rand2, smoothstep } from '../v16/noise.js'
 import { BIOMES } from '../v19/world.js'
 
 const NAMES = BIOMES.map((b) => b.name), EVEN = new Set(['forest', 'jungle', 'swamp'])
-/** Per kind: `step` metres between the places one may stand, `side` metres of the squares it is worked out in, `full` metres within which all are drawn, past which their share falls as 1/distance, and `reach` past which none is. `mesh` is where one turns into its far card. */
+/** Per kind: `step` metres between the places one may stand, `side` metres of the squares it is worked out in, `full` metres within which all are drawn, past which their share falls as 1/distance, and `reach` past which none is. `mesh` is where one turns into its far card, and `fades` whether it dissolves in, out and from one to the other. */
 export const COVER = {
-  grass: { step: 0.42, side: 8, full: 9, reach: 32 },
+  grass: { step: 0.42, side: 8, full: 9, reach: 32, fades: true },
   pebble: { step: 0.55, side: 8, full: 8, reach: 28 },
-  fern: { step: 1.6, side: 16, full: 26, reach: 65, mesh: 24 },
-  bush: { step: 4.5, side: 32, full: 170, reach: 170, mesh: 34 },
+  fern: { step: 1.6, side: 16, full: 26, reach: 65, mesh: 24, fades: true },
+  bush: { step: 4.5, side: 32, full: 170, reach: 170, mesh: 34, fades: true },
 }
 /** Numbers a thing takes in a square's list: its 3 x 3 turn and scale by columns, its place, its colour, how far off it is last drawn and how much lighter or darker than its foot a grass blade's tip is (1 for the rest). */
 export const STRIDE = 17
@@ -36,7 +36,7 @@ export function share(kind, x, z, g, shade) {
   return off(0.7, 1.6) * Math.max(0.85 * wall * patch(x, z, 7, 507, -0.25, 0.1), 0.8 * smoothstep(0.25, 0.6, shade) * patch(x, z, 4, 508, -0.5, 0), 0.8 * patch(x, z, biome === 'snow' ? 7 : 5, 509, 0.34, 0.5))
 }
 
-/** The square (i, j) of `kind`: a Float32Array of STRIDE numbers for each thing on it. `ground` is a CoverGround, `stands` a Stands, `scales` a bush's [least, most] size and `tones` `{ grass, pebble }`, biome name to the colours one may be; grass with none there takes the ground's; `tip(rand)` gives a tuft's tips. */
+/** The square (i, j) of `kind`: a Float32Array of STRIDE numbers for each thing on it. `ground` is a CoverGround, `stands` a Stands, `scales` a bush's [least, most] size and `tones` `{ grass, pebble }`, biome name to the colours one may be; grass with none there takes the ground's, and all grass the ground's light with it; `tip(rand)` gives a tuft's tips. */
 export function coverSquare(kind, i, j, { ground, stands, scales, tones, tip }) {
   const { step, side, full, reach } = COVER[kind], salt = 600 + 20 * Object.keys(COVER).indexOf(kind), out = [], s = []
   const first = (v) => Math.ceil((v * side) / step - 1), last = (v) => Math.floor(((v + 1) * side) / step)
@@ -51,8 +51,8 @@ export function coverSquare(kind, i, j, { ground, stands, scales, tones, tip }) 
     const name = NAMES[g.biome], yaw = roll(1) * Math.PI * 2, tone = (list, k) => (list ? list[Math.floor(roll(k) * list.length)] : ground.colour(g.pack, x, z, s))
     let size = [1, 1, 1], sunk = 0, colour = [1, 1, 1], lean = 1, tips = 1, seen = Math.min(reach, full / (1e-6 + roll(2)))
     if (kind === 'grass') {
-      const k = 0.8 + 0.55 * roll(3), light = 0.85 + 0.3 * roll(4)
-      size = [k, k, k]; sunk = 0.03; lean = 0.6; colour = (EVEN.has(name) ? ground.turf(g.pack, x, z) : tone(tones.grass[name], 5)).map((c) => c * light)
+      const k = 0.8 + 0.55 * roll(3), vary = 0.85 + 0.3 * roll(4), light = ground.light(g.pack, x, z, s, name === 'snow')
+      size = [k, k, k]; sunk = 0.03; lean = 0.6; colour = (EVEN.has(name) ? ground.turf(g.pack, x, z) : tone(tones.grass[name], 5)).map((c, i) => c * vary * light[i])
       let n = 6
       tips = tip(() => roll(n++))
     } else if (kind === 'fern') { const k = 0.9 + 0.9 * roll(3); size = [k, k, k]; sunk = 0.02; lean = 0.4 }

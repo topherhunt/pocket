@@ -343,10 +343,13 @@ export function buildBladeClump(params = {}, seed = 1) {
  * why it dithers a blade at a time rather than a fragment at a time, the way
  * every other prop in the world does.
  *
- * @param {{wind?: boolean, instancedFade?: boolean}} opts
+ * `unlit` draws the instance colour as it is, for a caller that has already put
+ * the ground's light in it.
+ *
+ * @param {{wind?: boolean, instancedFade?: boolean, unlit?: boolean}} opts
  * @returns {THREE.MeshLambertMaterial} with `.userData.uniforms` for the wind
  */
-export function createBladeMaterial({ wind = true, instancedFade = false } = {}) {
+export function createBladeMaterial({ wind = true, instancedFade = false, unlit = false } = {}) {
   const material = new THREE.MeshLambertMaterial({
     vertexColors: true,
     side: THREE.DoubleSide,
@@ -445,6 +448,7 @@ export function createBladeMaterial({ wind = true, instancedFade = false } = {})
         #include <normal_fragment_begin>
         normal *= faceDirection;
       `)
+    if (unlit) shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = diffuseColor.rgb;\n#include <opaque_fragment>')
     if (instancedFade) {
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', /* glsl */ `
@@ -547,7 +551,7 @@ ${FADE_FRAGMENT}
   // three keys its program cache on this alone, so the wind and no-wind builds
   // must not share it.
   material.customProgramCacheKey = () =>
-    `grass-blade-v3${wind && getWindEnabled() ? '-wind' : '-nowind'}${instancedFade ? '-ifade' : ''}`
+    `grass-blade-v3${wind && getWindEnabled() ? '-wind' : '-nowind'}${instancedFade ? '-ifade' : ''}${unlit ? '-unlit' : ''}`
   // On the panel's wind switch, so pressing it recompiles the blades along with
   // the props. Without this the row would measure the world minus its meadow.
   if (wind) registerWindMaterial(material)

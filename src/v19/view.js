@@ -5,7 +5,6 @@ import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
 import { makePick, OVER } from './pick.js'
 import { refine } from './refine.js'
-import { AIR_FALL } from '../lighting.js'
 import { BLEND, REACH } from './edges.js'
 import { HALF } from './world.js'
 import { makeFlight } from '../world/fly.js'
@@ -32,7 +31,7 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(Number(q.g
 
 const sun = new THREE.Vector3(-0.52, 0.6, 0.61).normalize()
 const SKY = { zenith: new THREE.Color(0.2, 0.42, 0.78), horizon: new THREE.Color(0.72, 0.84, 0.94), haze: new THREE.Color(0.66, 0.78, 0.9) }
-const tint = { uTint: { value: 0 } }, shared = { uSun: { value: sun }, uZenith: { value: SKY.zenith }, uHorizon: { value: SKY.horizon }, uHaze: { value: SKY.haze }, uUnder: { value: 0 }, uAurora: { value: new THREE.Vector2() }, uAuroraNear: { value: new THREE.Vector3() }, uAuroraFar: { value: new THREE.Vector3() }, uAuroraSky: { value: new THREE.Vector3() } } // uUnder: 1 while the camera is under water. uAurora..: Aurora's haze (src/content/aurora-air.js) in place of this page's own, off while uAurora.x is 0
+const tint = { uTint: { value: 0 } }, shared = { uSun: { value: sun }, uZenith: { value: SKY.zenith }, uHorizon: { value: SKY.horizon }, uHaze: { value: SKY.haze }, uUnder: { value: 0 }, uAurora: { value: new THREE.Vector2() }, uAuroraAir: { value: new THREE.Vector3() }, uAuroraLand: { value: new THREE.Vector3() } } // uUnder: 1 while the camera is under water. uAurora..: Aurora's haze (src/content/aurora-air.js) in place of this page's own, off while uAurora.x is 0
 
 const NOISE = /* glsl */ `
   float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -63,17 +62,17 @@ const NOISE = /* glsl */ `
   const vec3 DEEP = vec3(0.015, 0.11, 0.2); // the sea bed out of sight
   vec3 tone(vec3 c) { c *= 1.05; c = (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14); return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)); }
   vec3 untone(vec3 c) { c = pow(c, vec3(2.2)); vec3 a = 2.51 - 2.43 * c, b = 0.59 * c - 0.03; return (b + sqrt(b * b + 0.56 * a * c)) / (2.1 * a); }
-  uniform vec2 uAurora; uniform vec3 uAuroraNear, uAuroraFar, uAuroraSky; // haze per metre and the metres of it overhead; display colours: the near air, the far, and the sky's near air
-  // Display colour c through Aurora's air (src/lighting.js AERIAL_GLSL): depth metres into the view.
-  vec3 aurora(vec3 c, float depth, vec3 near) { float t = depth * uAurora.x; return mix(mix(near, uAuroraFar, 1.0 - exp(-depth * ${AIR_FALL.toExponential()})), c, exp(-t * t)); }
+  uniform vec2 uAurora; uniform vec3 uAuroraAir, uAuroraLand; // haze per metre and the metres of it overhead; its display colour before the sea and sky, and before land
+  // Display colour c through air as thick as Aurora's (src/lighting.js AERIAL_GLSL): depth metres into the view.
+  vec3 aurora(vec3 c, float depth, vec3 air) { float t = depth * uAurora.x; return mix(air, c, exp(-t * t)); }
   // Linear light to display colour, through the air between: the one way out of every shader above water.
-  vec3 finish(vec3 c, vec3 pos, vec3 cam, vec3 hazeCol, float depth) { return uAurora.x > 0.0 ? aurora(tone(c), depth, uAuroraNear) : tone(haze(c, pos, cam, hazeCol)); }
+  vec3 finish(vec3 c, vec3 pos, vec3 cam, vec3 hazeCol, float depth) { return uAurora.x > 0.0 ? aurora(tone(c), depth, uAuroraLand) : tone(haze(c, pos, cam, hazeCol)); }
   // The sky along d likewise (src/sky-glsl.js skyRadiance, which mixes in linear light).
   vec3 finishSky(vec3 c, vec3 d) {
     c = tone(c);
     if (uAurora.x <= 0.0) return c;
-    float l = uAurora.y / max(d.y, 0.004), t = l * uAurora.x;
-    return pow(mix(mix(pow(uAuroraSky, vec3(2.2)), pow(uAuroraFar, vec3(2.2)), 1.0 - exp(-l * ${AIR_FALL.toExponential()})), pow(c, vec3(2.2)), exp(-t * t)), vec3(1.0 / 2.2));
+    float t = uAurora.y / max(d.y, 0.004) * uAurora.x;
+    return pow(mix(pow(uAuroraAir, vec3(2.2)), pow(c, vec3(2.2)), exp(-t * t)), vec3(1.0 / 2.2));
   }
 `
 

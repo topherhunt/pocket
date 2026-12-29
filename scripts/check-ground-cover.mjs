@@ -3,7 +3,8 @@
 //   node scripts/check-ground-cover.mjs [--spots]    --spots also prints where each biome's grass is thickest
 import { CoverGround, decodeCover } from '../src/content/cover-ground.js'
 import THREE from '../src/three-instance.js'
-import { CAPS, TONES, gather, halfPebble, tip } from '../src/content/cover-view.js'
+import { CAPS, FADING, TONES, gather, halfPebble, squareOf, tip } from '../src/content/cover-view.js'
+import { PROP_FADE_SECONDS } from '../src/material.js'
 import { COVER, STRIDE, coverSquare, standsOf } from '../src/content/cover.js'
 import { BUSH_SCALE } from '../src/props/nature.js'
 import { rng } from '../src/v16/noise.js'
@@ -16,7 +17,7 @@ const { packs, trees, boulders, sizes } = await placeContent(), masks = await de
 check(packs.every((p) => { const now = p.ground.mask(), was = masks.get(p.name); return was.stamp === p.stamp && Buffer.from(was.bytes).equals(Buffer.from(now.bytes)) }), 'the baked ground mask is the one the terrain gives now', 'if not: node scripts/bake-content.mjs')
 
 const GREY = 0.5
-const ground = new CoverGround(packs.map((p, s) => { const mask = masks.get(p.name); return { index: p.ground.index, land: file(`${p.name}/land.bin`), mask, floor: () => [GREY, GREY, GREY], owns: (x, z) => sectorAt(x, z) === s } }))
+const ground = new CoverGround(packs.map((p, s) => { const mask = masks.get(p.name); return { index: p.ground.index, land: file(`${p.name}/land.bin`), mask, floor: () => [GREY, GREY, GREY], light: () => [1, 1], owns: (x, z) => sectorAt(x, z) === s } }))
 const world = { ground, stands: standsOf(trees, boulders, sizes), scales: BUSH_SCALE['thorn-knot'], tones: TONES, tip }
 
 // Squares SIDE m a side over open floor, as many of each biome but the swamp, which has little that is dry.
@@ -79,21 +80,40 @@ check([...round.values()].every((n) => n.size === 1) && faces.size > 4, 'the peb
 const [a, b] = [plots[0], plots[1]].map((p) => things('grass', p))
 check(JSON.stringify(a) === JSON.stringify(plots[0].has.grass) && JSON.stringify(b) === JSON.stringify(plots[1].has.grass), 'a square grows the same whenever it is worked out')
 
-// What is drawn of each thing, by its place, as she walks past and turns.
-const drawnFrom = (kind, x, y, z, turn) => {
-  const { side, reach } = COVER[kind], mesh = new THREE.InstancedMesh(new THREE.BufferGeometry(), null, CAPS[kind][0]), squares = new Map(), out = new Map()
-  mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(CAPS[kind][0] * 3), 3)
-  if (kind === 'grass') mesh.geometry.setAttribute('aTipMul', new THREE.InstancedBufferAttribute(new Float32Array(CAPS[kind][0]), 1))
-  for (let i = Math.floor((x - reach) / side); i <= (x + reach) / side; i++) for (let j = Math.floor((z - reach) / side); j <= (z + reach) / side; j++) squares.set(`${i},${j}`, { i, j, list: coverSquare(kind, i, j, world) })
-  gather({ mesh, squares, side, reach, near: Infinity, most: CAPS[kind][0], far: 0, carded: 0 }, new THREE.Vector3(x, y, z), new THREE.Vector3(Math.cos(turn), 0, Math.sin(turn)))
-  for (let n = 0; n < mesh.count; n++) { const m = mesh.instanceMatrix.array.subarray(n * 16, n * 16 + 16); out.set([m[12], m[13], m[14]].join(), [...m, ...mesh.instanceColor.array.subarray(n * 3, n * 3 + 3), mesh.geometry.attributes.aTipMul?.array[n]].join()) }
-  return out
+// One kind as Cover holds it, with every square about (x, z) grown.
+const heldAt = (kind, x, z) => {
+  const { side, reach, fades } = COVER[kind], squares = new Map()
+  const pool = (most) => {
+    const m = new THREE.InstancedMesh(new THREE.BufferGeometry(), null, most)
+    m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(most * 3), 3)
+    for (const slot of ['aTipMul', 'aPropFade']) m.geometry.setAttribute(slot, new THREE.InstancedBufferAttribute(new Float32Array(most), 1))
+    return m
+  }
+  for (let i = Math.floor((x - reach) / side); i <= (x + reach) / side; i++) for (let j = Math.floor((z - reach) / side); j <= (z + reach) / side; j++) squares.set(`${i},${j}`, squareOf(kind, i, j, world))
+  return { mesh: pool(CAPS[kind][0]), fading: fades ? pool(FADING) : null, squares, side, reach, near: Infinity, far: 0, carded: 0 }
 }
+// What a mesh draws, by its place.
+const drawn = (mesh) => { const out = new Map(); for (let n = 0; n < mesh.count; n++) { const m = mesh.instanceMatrix.array.subarray(n * 16, n * 16 + 16); out.set([m[12], m[13], m[14]].join(), [...m, ...mesh.instanceColor.array.subarray(n * 3, n * 3 + 3), mesh.geometry.attributes.aTipMul.array[n]].join()) } return out }
+const drawnFrom = (kind, x, y, z, turn) => { const k = heldAt(kind, x, z); gather(k, new THREE.Vector3(x, y, z), new THREE.Vector3(Math.cos(turn), 0, Math.sin(turn)), 0, true); return drawn(k.mesh) }
 for (const kind of ['grass', 'pebble']) {
   const p = of('forest')[0], x = (p.i + 0.5) * SIDE, z = (p.j + 0.5) * SIDE, up = [], walk = [0, 1, 2, 3, 4, 5, 6].map((k) => { ground.surface(ground.at(x, z).pack, x, z, up); return drawnFrom(kind, x + 2.5 * k, up[0] + 1.7, z, 0.3 * k) })
   let same = 0, changed = 0
   for (let k = 1; k < walk.length; k++) for (const [place, look] of walk[k]) if (walk[k - 1].has(place)) walk[k - 1].get(place) === look ? same++ : changed++
   check(changed === 0 && same > 500, `${kind} keeps its place, size and colours as she walks`, `${same} the same and ${changed} changed over ${walk.length - 1} steps`)
+}
+{ // a step to the side, and a quarter of a second after it, of the grass well within the cone she looks along
+  const p = of('forest')[0], x = (p.i + 0.5) * SIDE, z = (p.j + 0.5) * SIDE, up = [], k = heldAt('grass', x, z), ahead = new THREE.Vector3(1, 0, 0), fore = (m) => new Map([...m].filter(([q]) => { const [a, , c] = q.split(','); return a - x > Math.abs(c - z) + 1.5 }))
+  ground.surface(ground.at(x, z).pack, x, z, up)
+  const at = (dz, clock, cut) => { gather(k, new THREE.Vector3(x, up[0] + 1.7, z + dz), ahead, clock, cut); return [fore(drawn(k.mesh)), fore(drawn(k.fading)), new Map([...drawn(k.fading).keys()].map((q, n) => [q, k.fading.geometry.attributes.aPropFade.array[n]]))] }
+  const [before, none] = at(0, 10, true), [held, moving, slots] = at(1.5, 10, false), [after, left] = at(1.5, 10 + PROP_FADE_SECONDS / 2, false).slice(0, 2), [settled, over] = at(1.5, 10.01 + PROP_FADE_SECONDS, false)
+  const came = [...settled.keys()].filter((q) => !before.has(q)), went = [...before.keys()].filter((q) => !settled.has(q))
+  check(none.size === 0 && over.size === 0 && came.length > 5 && went.length > 5 && [...came, ...went].every((q) => moving.has(q) && left.has(q) && !held.has(q) && !after.has(q)) && moving.size === came.length + went.length, 'grass dissolves in and out in its own small pool', `${came.length} coming and ${went.length} going`)
+  check(came.every((q) => slots.get(q) === -(10 + 4096)) && went.every((q) => slots.get(q) === -(10 + 1)), 'what comes fades in and what goes fades out')
+}
+{ // the light on grass: a floor in the light map's sun and shade, then a wall turned to the sun and one from it
+  const lit = (n, floor, open, sun, snowy) => CoverGround.prototype.light({ light: () => [open, sun] }, 0, 0, [0, 0, 1, 0, 0, 0, 0, 0, ...n, open, sun, floor], snowy).reduce((a, c) => a + c) / 3
+  const sunny = lit([0, 1, 0], 1, 1, 1), shady = lit([0, 1, 0], 1, 0.7, 0), facing = lit([-0.6, 0.4, 0.7], 0, 1, 1), turned = lit([0.6, 0.4, -0.7], 0, 1, 1)
+  check(shady < 0.45 * sunny && turned < 0.5 * facing && lit([0, 1, 0], 1, 0.7, 0, true) < 0.4 * lit([0, 1, 0], 1, 1, 1, true), 'grass is as dark as the shaded or turned ground it stands on', [sunny, shady, facing, turned].map((v) => v.toFixed(2)).join(', '))
 }
 { // a ledge whose lip, x over 0, the floor map gives half the sand's colour below it
   const GREEN = [0.4, 0.55, 0.2], SAND = [0.9, 0.85, 0.65], floor = (x) => GREEN.map((c, k) => c + (SAND[k] - c) * Math.min(1, Math.max(0, x / 2 + 0.25))), got = CoverGround.prototype.turf({ floor }, 0.5, 0)

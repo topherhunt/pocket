@@ -101,7 +101,7 @@ const FRAGMENT = /* glsl */ `
   // Slope variance the far water gains, the share of its swell it loses, and how much of the roughness blurs the far picture of land and sky.
   const float ROUGH = 0.035, EVEN = 0.6, BLUR = 0.05, GAIN = 1.5;
   // Metres off over which the sea melts into the sky behind it, done before the sheet's rim.
-  const float MELT = 5000.0, MELTED = 7800.0; const vec2 AURORA_MELT = vec2(1200.0, 5000.0); // metres over which the sea melts into the sky, and through Aurora's air, whose far sea is darker than its sky
+  const float MELT = 5000.0, MELTED = 7800.0;
 
   void skylineAt(vec2 d, out vec4 near, out vec4 far) {
     float s = d.x / (abs(d.x) + abs(d.y) + 1e-5), az = d.y >= 0.0 ? 0.25 - 0.25 * s : 0.75 + 0.25 * s;
@@ -123,7 +123,7 @@ const FRAGMENT = /* glsl */ `
     rgb.b = rgb.g * max(0.33 + 0.6 * smoothstep(0.7, 1.0, rg) - 1.8 * max(rg - 1.03, 0.0), 0.35);
     vec3 light = vec3(0.3, 0.36, 0.5) + vec3(1.0, 0.9, 0.72) * 1.1 * (0.6 - 0.4 * dot(dir.xz, normalize(uSun.xz)));
     float far = 1.0 - smoothstep(sine - 0.003 - soft, sine + 0.003 + soft, dir.y), near = 1.0 - smoothstep(n.a - 0.015 - soft, n.a + 0.015 + soft, dir.y);
-    rgb = uAurora.x > 0.0 ? untone(aurora(tone(rgb * light), away, uAuroraNear)) : haze(rgb * light, vPos + dir * away, vPos, uHaze);
+    rgb = uAurora.x > 0.0 ? untone(aurora(tone(rgb * light), away, uAuroraAir)) : haze(rgb * light, vPos + dir * away, vPos, uHaze);
     return vec4(mix(rgb, n.rgb * light, near), max(far, near));
   }
   // How much of the sun this patch of water sees over the land and the trees, 0 to 1.
@@ -205,8 +205,7 @@ const FRAGMENT = /* glsl */ `
     c = mix(c, vec3(0.62, 0.7, 0.74), clamp(vLeft.a * (0.62 + 0.3 * streak), 0.0, 1.0));
     #endif
     c = uUnder > 0.5 ? tone(sunk(c, -toEye)) : finish(c, vPos, cameraPosition, uHaze, 1.0 / gl_FragCoord.w);
-    vec2 melt = uAurora.x > 0.0 ? AURORA_MELT : vec2(MELT, MELTED);
-    if (dist > melt.x && uUnder < 0.5) c = mix(c, finishSky(skyColor(-V, uSun, uZenith, uHorizon), -V), smoothstep(melt.x, melt.y, dist));
+    if (dist > MELT && uUnder < 0.5) c = mix(c, finishSky(skyColor(-V, uSun, uZenith, uHorizon), -V), smoothstep(MELT, MELTED, dist));
     gl_FragColor = vec4(c, 1.0);
   }
 `

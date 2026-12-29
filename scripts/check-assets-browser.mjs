@@ -8,6 +8,7 @@
 // Otherwise starts its own Vite on ASSETS_VITE_PORT and a headless Chrome on ASSETS_CDP_PORT, and kills both.
 
 import { spawn } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { launchChrome } from '../tmp/headless-chrome.mjs'
 import { Page, sleep } from './lib/cdp.mjs'
 import { readBatches } from '../tools/assets/batch.mjs'
@@ -299,8 +300,8 @@ try {
     check(want.every((c) => have.includes(c)), `${a.id}'s page shows every candidate it has`, `missing ${want.filter((c) => !have.includes(c)).join(', ') || 'none'}`)
   }
   // A slot with several versions: one cell with a border of its own, whose click opens the page of them, and back.
-  const choosing = pick((a) => a.oh?.only?.length > 1, 'approved creature with candidates to choose between')
-  const move = choosing.oh.only[0].replace(/^oh_|\d+$/g, '')
+  const choosing = pick((a) => a.oh && !a.oh.only && a.view?.vat && a.stage === 'shipped' && JSON.parse(readFileSync('public/creatures/roster/roster.json')).forms[a.id].clips.attack.src === 'attack', 'creature with an attack in the game and candidates for it')
+  const move = 'attack', waiting = candidates(choosing).filter((c) => /^oh_attack\d*$/.test(c))
   await open(choosing, 'lod0')
   await settled()
   const [stack, plainCell] = [`document.querySelector('.qa-cell-${move}.qa-versions')`, `document.querySelector('#clips .cell:not(.qa-versions)')`]
@@ -320,9 +321,9 @@ try {
   await press(0)
   await settled()
   const versions = await names()
-  check(await js('location.hash') === `#${choosing.id}/${move}` && choosing.oh.only.every((c) => versions.includes(c)) && versions.every((c) => c.replace(/^oh_|\d+$/g, '') === move) && await js(`!document.querySelector('.qa-versions')`), 'a click on it opens a page of that move\'s versions alone', versions.join(', '))
+  check(await js('location.hash') === `#${choosing.id}/${move}` && waiting.every((c) => versions.includes(c)) && versions.every((c) => c.replace(/^oh_|\d+$/g, '') === move) && await js(`!document.querySelector('.qa-versions')`), 'a click on it opens a page of that move\'s versions alone', versions.join(', '))
   const standing = await js(`[...document.querySelectorAll('.qa-standing')].map((s) => s.textContent)`)
-  check(versions.every((c, i) => standing[i] === (choosing.oh.only.includes(c) ? 'candidate' : 'in the game')), 'each says whether it is in the game or a candidate', standing.join(', '))
+  check(versions.every((c, i) => standing[i] === (waiting.includes(c) ? 'candidate' : 'in the game')), 'each says whether it is in the game or a candidate', standing.join(', '))
   await js(`document.querySelector('.qa-back').click()`)
   await sleep(200)
   await settled()

@@ -157,7 +157,7 @@ Wish list (00-requirements.md, Wish list): sky seen under a bridge, an overhang 
 
 ## If needed: a marionette for far trees
 
-After the wish list, and only if the far cards' five views still look stale or break from a high cliff (00-requirements.md, If needed).
+After the wish list, and only if the far cards' four views still look stale or break from a high cliff (00-requirements.md, If needed).
 
 - [ ] **Six or eight quads a tree**, each a card turned to the camera with its own top and side views, in the shared card pool.
 
