@@ -120,7 +120,7 @@ const BAKE_SKY = 1.0
  * mid-grey scree, so `bounce` lets a solid subject ask for a real one --
  * BAKE_ROCK_BOUNCE is 0.2 in linear light, which is what open ground is.
  */
-const BAKE_GROUND = 0x0e0f12
+export const BAKE_GROUND = 0x0e0f12
 export const BAKE_ROCK_BOUNCE = 0x7b7b7b
 
 /**
@@ -296,9 +296,9 @@ export function bakeImpostorPlate(
  * Photograph `geometry` from `elevation` radians above the horizon at `azimuth` into a `size` px square of its own, for a
  * subject wide and low enough that side-on it is a row of sticks (render/palisades.js, a whole labyrinth). The frame is
  * ±`half` across and runs from `bottom` to `top` in the picture's up, which leans back from world up by `elevation`, all
- * about the origin. Rows are top first, as every other bake's.
+ * about the origin. `bounce` and `exposure` are bakeImpostor's. Rows are top first, as every other bake's.
  */
-export function bakeImpostorView(renderer, geometry, texArray, { half, bottom, top, elevation, azimuth = 0, size, vertexColors = false }) {
+export function bakeImpostorView(renderer, geometry, texArray, { half, bottom, top, elevation, azimuth = 0, size, vertexColors = false, bounce = BAKE_ROCK_BOUNCE, exposure = 1 }) {
   if (!(half > 0) || !(top > bottom)) throw new Error(`bakeImpostorView: need a positive frame, got ±${half} x [${bottom}, ${top}]`)
   if (!(elevation > 0 && elevation < Math.PI / 2)) throw new Error(`bakeImpostorView: elevation must be in (0, pi/2), got ${elevation}`)
   const reach = Math.max(half, top - bottom)
@@ -308,7 +308,7 @@ export function bakeImpostorView(renderer, geometry, texArray, { half, bottom, t
   cam.lookAt(0, 0, 0)
   cam.updateMatrixWorld()
   const key = new THREE.Vector3(Math.sin(azimuth) * reach * 0.9, reach * 2.1, Math.cos(azimuth) * reach * 0.9)
-  return captureLayer(renderer, geometry, texArray, null, cam, key, { tint: null, vertexColors, bounce: BAKE_ROCK_BOUNCE, size })
+  return captureLayer(renderer, geometry, texArray, null, cam, key, { tint: null, vertexColors, bounce, exposure, size })
 }
 
 /**

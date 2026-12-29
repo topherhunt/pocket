@@ -9,7 +9,7 @@ import { PropMeshes } from './prop-arena.js'
 // ---------------------------------------------------------------------------
 // THE SHARED CARDS. Every far card of the ground litter (stumps, logs, skeletons, skulls, mushrooms) is one instance of ONE unit quad in ONE InstancedMesh, so the whole band is a single draw call however many kinds there are. A layer's instance carries its picture index in `aLayerShift` (PropArena `cards`); the quad's extents come from a uniform row per picture and its picture from a layer of one 128 px array.
 //
-// A picture is SPUN (the quad turns about the instance's Y to face her, billboardVertex), CANOPY (spun, and lit as a tree card is: material.js facingNormal at the trees' cardFacing and the trees' albedo-weighted night lift, so a clump matches the single cards around it; every other picture is facingNormal at 1, CARD_NORMAL), AXIAL (the piece lies along its own Z and its card stands along it: turned about Y from the piece's X toward her by its picture's turn share, then rolled about its axis from upright toward her by its roll share; a log takes no turn and the whole roll, a boat half the roll and a quarter of the turn, so a boat seen from above leans toward her and never lies flat on the water, and one seen end-on shows some of its side), FIXED (the quad stays in the XY plane the instance matrix put it in: a face on a wall) HEADING (the side view along the instance's +X, turned toward her only as far as keeps it within 45 degrees of face-on: critters.js HEADING_CARD_VERTEX, the wildlife cards' rule) or ROCK (stood up in world space facing her about the box centre of a rolled, squashed solid, sized to its ellipsoid across the view, pushed toward her and shaded as a lump: `addRockPicture`).
+// A picture is SPUN (the quad turns about the instance's Y to face her, billboardVertex), CANOPY (spun, and lit as a tree card is: material.js facingNormal at the trees' cardFacing and the trees' albedo-weighted night lift, so a clump matches the single cards around it; every other picture is facingNormal at 1, CARD_NORMAL), AXIAL (the piece lies along its own Z and its card stands along it: turned about Y from the piece's X toward her by its picture's turn share, then rolled about its axis from upright toward her by its roll share; a log takes no turn and the whole roll, a boat half the roll and a quarter of the turn, so a boat seen from above leans toward her and never lies flat on the water, and one seen end-on shows some of its side), FIXED (the quad stays in the XY plane the instance matrix put it in: a face on a wall) HEADING (the side view along the instance's +X, turned toward her only as far as keeps it within 45 degrees of face-on: critters.js HEADING_CARD_VERTEX, the wildlife cards' rule), VIEWS (a canopy with a picture for each side she can stand on, and one from above: `addViews`) or ROCK (stood up in world space facing her about the box centre of a rolled, squashed solid, sized to its ellipsoid across the view, pushed toward her and shaded as a lump: `addRockPicture`).
 //
 // Pictures are stored top row first (the prop atlas's order); critter bakes arrive bottom row first and `setCritterPixels` flips them.
 //
@@ -25,6 +25,9 @@ const FIXED = 2
 const CANOPY = 3
 const HEADING = 4
 const ROCK = 5
+const VIEWS = 6
+/** How far above the horizon a VIEWS card's crown picture is taken from, and how high she must stand over its middle for it to show, in radians. */
+export const CROWN_VIEW = (40 * Math.PI) / 180, CROWN_FROM = (20 * Math.PI) / 180
 
 const VERTEX_COMMON = /* glsl */ `
   #define PROP_FADE_ATTRIBUTE
@@ -52,14 +55,36 @@ const VERTEX_BODY = /* glsl */ `
     vec4 cm = texelFetch( uCardTable, ivec2( ci, 1 ), 0 );
     float ck = cm.x;
     vCardLayer = cardId;
-    vCardCanopy = abs( ck - 3.0 ) < 0.5 ? 1.0 : 0.0;
+    vCardCanopy = abs( ck - 3.0 ) < 0.5 || ck > 5.5 ? 1.0 : 0.0;
     vCardRock = 0.0;
     vCardFront = vec3( 0.0 );
     vCardSx = vec3( 0.0 );
     vCardSy = vec3( 0.0 );
     vCardFan = vec2( 0.0 );
     vCardUv = vec2( position.x + 0.5, 0.5 - position.y );
-    if ( abs( ck - 5.0 ) < 0.5 ) {
+    if ( ck > 5.5 ) {
+      // Built in world axes about the foot at the instance's own size, then turned back by its yaw.
+      mat4 cim = modelMatrix * instanceMatrix;
+      vec3 cd = ${HEAD_EYE_GLSL} - cim[ 3 ].xyz;
+      vec2 cx = normalize( cim[ 0 ].xz ), cz = vec2( -cx.y, cx.x );
+      float cl = length( cd.xz );
+      vec2 cf = cl > 1e-4 ? cd.xz / cl : cz;
+      vec2 cs = vec2( dot( cf, cx ), dot( cf, cz ) );
+      bool cSide = abs( cs.x ) > abs( cs.y );
+      float ce = atan( cd.y - cb.y * length( cim[ 0 ].xyz ), cl );
+      bool cOver = ce > ${CROWN_FROM.toFixed(5)};
+      int cn = cOver ? 2 : cSide ? 1 : 0;
+      cb = texelFetch( uCardTable, ivec2( ci + cn, 0 ), 0 );
+      vCardLayer = cardId + float( cn );
+      if ( ( cSide ? cs.x : cs.y ) < 0.0 ) vCardUv.x = 1.0 - vCardUv.x;
+      // From above the card faces her squarely, stretched as an upright thing shortens from the height it was taken at to hers, and stands toward her until its lowest edge clears the ground.
+      float ct = cOver ? clamp( cos( ce ) / ${Math.cos(CROWN_VIEW).toFixed(5)}, 0.8, 1.25 ) : 1.0;
+      float ca = cOver ? ce : atan( cd.y, cl ) * cm.y;
+      vec2 cq = vec2( cb.x + 2.0 * position.x * cb.z, ( cb.y + 2.0 * position.y * cb.w ) * ct );
+      float cp = cOver ? max( 0.0, cb.w - cb.y ) * ct / tan( ce ) : 0.0;
+      vec2 cg = vec2( cf.y, -cf.x ) * cq.x + cf * ( cp * cos( ca ) - cq.y * sin( ca ) );
+      transformed = vec3( dot( cg, cx ), cq.y * cos( ca ) + cp * sin( ca ), dot( cg, cz ) );
+    } else if ( abs( ck - 5.0 ) < 0.5 ) {
       // Assumes the group's modelMatrix carries no rotation: the card is built in world space and carried back.
       mat4 cim = modelMatrix * instanceMatrix;
       mat3 cia = mat3( cim );
@@ -229,6 +254,14 @@ export class SharedCards {
     t.set([kind === 'axial' ? AXIAL : kind === 'fixed' ? FIXED : kind === 'heading' ? HEADING : canopy ? CANOPY : SPUN, kind === 'axial' ? roll : tilt, turn, 0], (this.room + i) * 4)
     this.table.needsUpdate = true
     return i
+  }
+
+  /** A VIEWS card: three pictures in a row, from its front (+Z), its right (+X) and CROWN_VIEW above its front, each `{ cx, cy, hw, hh }` about its foot. The back and the left are the first two mirrored. Returns the first, the value a layer writes with `setLayerShiftAt`; `tilt` is addPicture's. */
+  addViews(boxes, tilt) {
+    if (boxes.length !== 3) throw new Error(`SharedCards: a thing with views has 3 pictures, got ${boxes.length}`)
+    const [first] = boxes.map(({ cx, cy, hw, hh }) => this.addPicture({ kind: 'spun', canopy: true, cx, cy, hw, hh, tilt }))
+    this.table.image.data[(this.room + first) * 4] = VIEWS
+    return first
   }
 
   /** A ROCK picture: `box` the half extents of the solid's ellipsoid in its own frame, origin at the foot; `push` how far toward her the card stands, as a share of that ellipsoid's depth along the view; `frame` the photograph's width and height in units of the box's half extents (impostorCardExtents of a unit box, the bottom edge at the foot); `round` how far the normal leans out toward the card's rim, so it shades as the solid's visible hemisphere does. */

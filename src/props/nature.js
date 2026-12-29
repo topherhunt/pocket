@@ -58,10 +58,10 @@ export const TREE_SCALE = {
   'oak-ragged': [1.4, 1.75],
   'pine-ragged': [0.85, 1.2],
   'pine-scots': [0.85, 1.2],
-  'pine-ragged-white': [0.85, 1.2],
-  'pine-scots-white': [0.85, 1.2],
+  'pine-ragged-white': [0.55, 1.5],
+  'pine-scots-white': [0.55, 1.5],
   'jungle-banyan': [0.85, 2.4],
-  'jungle-kapok': [0.85, 1.1],
+  'jungle-kapok': [0.65, 1.15],
   'mangrove-stilt': [0.8, 1.25],
   'jungle-plantain': [0.85, 1.25],
 }
@@ -79,7 +79,7 @@ export const CARD_GAIN = {
   'pine-scots-white': 0.745,
   'jungle-banyan': 0.93,
   'jungle-kapok': 0.82,
-  'mangrove-stilt': 0.98,
+  'mangrove-stilt': 0.96,
   'jungle-plantain': 0.86,
 }
 

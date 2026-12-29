@@ -12,7 +12,7 @@ import { candidates, settle } from './scatter.js'
 import { treeSizes } from './tree-sizes.js'
 import shell from '../../v19.html?raw'
 
-const MAX = 16000, STONES = 2500 // trees and boulders; the whole island is planted at once
+const MAX = 32000, STONES = 6000 // trees and boulders; the whole island is planted at once
 
 const q = new URLSearchParams(location.search)
 if (!q.has('w')) { q.set('w', 'all'); history.replaceState(null, '', `?${q}`) }
@@ -50,7 +50,7 @@ if (q.get('trees') !== '0') {
   const survey = async (p, owns) => {
     const [walk, cells, soil] = await Promise.all([fetched(`${p.base}/walk.json`).then((r) => r.json()), inflated(`${p.base}/walk.bin`), inflated(`${p.base}/soil.bin`)])
     const ground = groundOf({ index: p.index, walk, land: p.land, waterBin: p.waterBin, cells, soil })
-    found.set(p, candidates(ground, (x, z) => owns(p, x, z), { palms: new Float32Array(p.trees), walls: walk.walls, picks: BIOME_TREES, scales: TREE_SCALE, sizes }))
+    found.set(p, candidates(ground, (x, z) => owns(p, x, z), { palms: new Float32Array(p.trees), picks: BIOME_TREES, scales: TREE_SCALE, sizes }))
     const stand = settle([...found.values()].flatMap((l) => l ?? []))
     trees.plant(stand.trees)
     boulders.place(stand.boulders)

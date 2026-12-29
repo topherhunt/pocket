@@ -3,16 +3,24 @@ import { hash2, noise2, smoothstep } from '../v16/noise.js'
 import { BIOMES } from '../v19/world.js'
 
 const at = (id) => BIOMES.findIndex((b) => b.name === id), SWAMP = at('swamp')
-/** Per biome: metres between the places a tree may stand, and the least and most of them that hold one, from the bare patches to the thick ones. */
-export const WOODS = { forest: [6.5, 0, 0.62], canyon: [9, 0.2, 0.75], jungle: [4.5, 0.15, 0.85], desert: [14, 0.2, 0.75], swamp: [6, 0.1, 0.75], snow: [7, 0.05, 0.7] }
-/** Per biome: metres between the places a lone boulder may stand. */
-const LONE = { forest: 34, canyon: 24, jungle: 38, desert: 30, swamp: 40, snow: 28 }
-const LONE_SHARE = 0.55, WALL_GAP = 26 // the share of those that hold one where stones gather; metres between boulders set in walls
+/** Per biome: metres between the places a tree may stand, and the share of them that hold one in its barest and its thickest woods. */
+export const WOODS = { forest: [4.6, 0.03, 0.95], canyon: [5.5, 0.1, 0.95], jungle: [3.4, 0.3, 1], desert: [5, 0.01, 0.95], swamp: [4.6, 0.12, 0.95], snow: [4.6, 0.03, 0.95] }
+/** How much likelier a tree is within VERGE m of a way, so that woods line the paths; how much of a wood's thickness is its room's, the rest being patches and clearings within it. */
+const LINED = 0.2, VERGE = 9, ROOMLY = 0.55
+/** Trees that stand deep in swamp water, off the rooms' floors, by how many times their mesh's size: metres between the places for one, the share that hold one, and the least depth. */
+export const GIANT = { 'mangrove-stilt': [1.7, 2.5], 'dead-claw-mossy': [1.7, 2.4] }
+const GIANTS = [13, 0.6, 1]
+/** Palms on the coast: metres between the places for one, how far inland they reach, and the share that stand by biome where not all do. */
+const PALMS = 3.4, INLAND = 10, PALM_SHARE = { desert: 0.5, snow: 0 }
+const BANYANS = 0.2 // the share of the jungle's trees that try to be one
+/** Per biome: metres between the places a boulder may stand; STONY is the share of them that hold one where stones gather. */
+const STONES = { forest: 10, canyon: 8, jungle: 10, desert: 13, swamp: 10, snow: 9 }
+const STONY = 0.8
 export const BOULDER = [2, 10] // metres across
-const LEDGE = 1.6, WAY = 2.6, BANK = 0.6 // how far (m) a trunk of 1 m radius stands from a ledge and a way, a thicker one farther; how far over water ground is dry
+const LEDGE = 1.6, WAY = 3, BANK = 0.6 // how far (m) a trunk of 1 m radius stands from a ledge and a way, a thicker one farther; how far over water ground is dry
 const PALM = 6, SUNK = 0.3, MOSSLESS = 3, MOSSES = 4 // plant.js's kind of an oasis palm and how far it lowers one; MOSS_STATES (props/ragged/moss.js)
 /** The room a tree keeps, as a share of its crown's radius: two trees stand no closer than their rooms together. Banyans keep whole crowns apart from each other. */
-const ROOM = { tree: 0.5, banyan: 1.1 }
+const ROOM = { tree: 0.5, kapok: 0.36, banyan: 1.1 }
 const BANYAN = 'jungle-banyan'
 
 const roll = (x, z, salt) => hash2(Math.round(x * 100), Math.round(z * 100), salt) / 4294967296
@@ -24,6 +32,21 @@ function* grid(g, step, salt) {
   }
 }
 
+/** How wooded (x, z) is, 0 to 1: rooms run from open to deep wood, neighbours mostly alike, with patches and clearings inside each. The desert is bare but for tight stands. */
+function thickness(S, biome, x, z, [rx, rz]) {
+  if (biome === 'desert') return smoothstep(0.18, 0.4, noise2(x / 30, z / 30, S + 423) + 0.35 * noise2(x / 110, z / 110, S + 424))
+  const room = smoothstep(-0.5, 0.35, noise2(rx / 130, rz / 130, S + 420) + 0.5 * (roll(rx, rz, 7) - 0.5)), patch = smoothstep(-0.4, 0.1, noise2(x / 24, z / 24, S + 421))
+  return room * (ROOMLY + (1 - ROOMLY) * patch) * (patch > 0.05 ? 1 : 0.2)
+}
+
+/** Which of its biome's trees stands at (x, z): in the swamp mangroves by the water and claws away from it. */
+function kindAt(name, ids, x, z, p) {
+  const t = roll(x, z, 1)
+  if (name === 'swamp') return t < 0.95 - 0.9 * smoothstep(2, 12, p.pool) ? 'mangrove-stilt' : 'dead-claw-mossy'
+  if (name === 'jungle') return t < BANYANS ? BANYAN : 'jungle-kapok'
+  return ids[Math.floor(t * ids.length)]
+}
+
 /** The lowest and highest ground on a ring `r` round (x, z), and its height there. */
 function footing(g, x, z, r) {
   const ys = [g.height(x, z)]
@@ -31,19 +54,19 @@ function footing(g, x, z, r) {
   return { y: ys[0], low: Math.min(...ys), high: Math.max(...ys) } // NaN anywhere makes all three fail every test
 }
 
-/** Every tree and boulder pack ground `g` (ground.js) could hold where `owns(x, z)`, before they are kept apart. `palms` is its trees.bin, `walls` its walk.json's, `picks` BIOME_TREES, `scales` TREE_SCALE, and `sizes` maps a tree's id to `{ crown, foot, deep }`: its crown's width, its trunk's radius at the ground and how far its foot runs down, at scale 1. */
-export function candidates(g, owns, { palms, walls, picks, scales, sizes }) {
+/** Every tree and boulder pack ground `g` (ground.js) could hold where `owns(x, z)`, before they are kept apart. `palms` is its trees.bin, `picks` BIOME_TREES, `scales` TREE_SCALE, and `sizes` maps a tree's id to `{ crown, foot, deep }`: its crown's width, its trunk's radius at the ground and how far its foot runs down, at scale 1. */
+export function candidates(g, owns, { palms, picks, scales, sizes }) {
   const out = [], S = g.seed * 1000
-  const tree = (id, biome, x, y, z) => { const scale = between(scales[id], roll(x, z, 3)); return { id, biome, x, y, z, yaw: roll(x, z, 2) * Math.PI * 2, scale, moss: biome === 'desert' ? MOSSLESS : Math.floor(roll(x, z, 4) * MOSSES), order: roll(x, z, 5), crown: (sizes[id].crown * scale) / 2 } }
+  const tree = (id, biome, x, y, z, range = scales[id]) => { const scale = between(range, roll(x, z, 3)); return { id, biome, x, y, z, yaw: roll(x, z, 2) * Math.PI * 2, scale, moss: biome === 'desert' ? MOSSLESS : Math.floor(roll(x, z, 4) * MOSSES), order: roll(x, z, 5), crown: (sizes[id].crown * scale) / 2 } }
   BIOMES.forEach(({ name }, b) => {
     const [step, least, most] = WOODS[name], ids = picks[name]
     for (const [x, z] of grid(g, step, 1400 + b * 10)) {
       if (!owns(x, z)) continue
       const p = g.at(x, z)
       if (!p || p.biome !== b) continue
-      const thick = smoothstep(-0.45, 0.25, noise2(x / 85, z / 85, S + 420) + 0.5 * noise2(x / 27, z / 27, S + 421))
+      const thick = thickness(S, name, x, z, p.room) * (1 + LINED * (p.way < VERGE ? 1 : 0))
       if (roll(x, z, 6) > least + (most - least) * thick) continue
-      const t = tree(ids[Math.floor(roll(x, z, 1) * ids.length)], name, x, 0, z), { foot, deep } = sizes[t.id], r = foot * t.scale
+      const t = tree(kindAt(name, ids, x, z, p), name, x, 0, z), { foot, deep } = sizes[t.id], r = foot * t.scale
       if (p.edge < LEDGE + Math.max(0, r - 1) / 2 || p.way < WAY + Math.max(0, r - 1)) continue
       const f = footing(g, x, z, r)
       // The foot, which narrows to a point, must reach the ground all round it, and no bank may bury the trunk.
@@ -51,44 +74,50 @@ export function candidates(g, owns, { palms, walls, picks, scales, sizes }) {
       t.y = f.y
       out.push(t)
     }
-    for (const [x, z] of grid(g, LONE[name], 1500 + b * 10)) {
+    for (const [x, z] of grid(g, STONES[name], 1500 + b * 10)) {
       if (!owns(x, z)) continue
-      const p = g.at(x, z), size = between(BOULDER, roll(x, z, 11) ** 2.2)
-      if (!p || p.biome !== b || p.edge < size * 0.35 || p.way < size * 0.6 + 1.2) continue
-      if (roll(x, z, 12) > LONE_SHARE * (0.35 + 0.65 * smoothstep(-0.3, 0.35, noise2(x / 60, z / 60, S + 422)))) continue
+      const p = g.at(x, z), size = between(BOULDER, roll(x, z, 11) ** 0.7)
+      if (!p || p.biome !== b || p.way < size * 0.6 + 1.2) continue
+      if (roll(x, z, 12) > STONY * (0.35 + 0.65 * smoothstep(-0.3, 0.35, noise2(x / 60, z / 60, S + 422)))) continue
       const f = footing(g, x, z, size * 0.4)
-      if (f.high - f.low < size * 0.35 && f.low >= 1.6 && f.low >= p.water - 0.2 * size) out.push(boulder(name, x, f.low, z, size, false))
+      // Beside a wall it may cut into it, so only ground that falls well away rules it out there.
+      const wall = p.edge < size / 2
+      if (f.y - f.low < size * (wall ? 0.5 : 0.35) && (wall || f.high - f.y < size * 0.35) && f.low >= 1.6 && f.low >= p.water - 0.2 * size) out.push(boulder(name, x, f.low, z, size, wall))
     }
   })
-  for (let i = 0; i < palms.length; i += 5) if (palms[i + 4] === PALM && owns(palms[i], palms[i + 2])) out.push(tree(picks.coast[Math.floor(roll(palms[i], palms[i + 2], 1) * picks.coast.length)], 'coast', palms[i], palms[i + 1] + SUNK, palms[i + 2]))
-  // A boulder half in a wall: [x, z, the way out of the wall (nx, nz), rim, drop, run], as walk.json lists the tall walls between two floors.
-  for (const [wx, wz, nx, nz, rim, drop, run] of walls) {
-    const size = Math.min(between([3, BOULDER[1]], roll(wx, wz, 21) ** 1.4), drop * 0.8), floor = rim - drop
-    // The plan's run is not the drawn wall's, so its foot is where the drawn ground comes down to the floor.
-    let far = 0
-    while (far < run + 8 && !(Math.abs(g.height(wx + nx * far, wz + nz * far) - floor) < 1.2)) far += 0.5
-    if (far >= run + 8) continue
-    const x = wx + nx * (far - size * 0.12), z = wz + nz * (far - size * 0.12), fx = x + nx * size * 0.5, fz = z + nz * size * 0.5
-    if (!owns(x, z) || roll(wx, wz, 22) > 0.4 || g.wayFrom(x, z) < size * 0.6 + 1.2) continue
-    const front = g.at(fx, fz)
-    if (!front) continue
-    const y = Math.min(...[-0.9, 0, 0.9].map((a) => g.height(x + (nx * Math.cos(a) - nz * Math.sin(a)) * size * 0.45, z + (nz * Math.cos(a) + nx * Math.sin(a)) * size * 0.45)))
-    if (Math.abs(y - floor) < 2 && y >= Math.max(1.6, front.water)) out.push(boulder(BIOMES[front.biome].name, x, y, z, size, true))
+  for (const [x, z] of grid(g, GIANTS[0], 1600)) {
+    const p = owns(x, z) && g.shore(x, z)
+    if (!p || p.biome !== SWAMP || p.water === -Infinity || p.sea < INLAND || roll(x, z, 6) > GIANTS[1]) continue
+    const id = roll(x, z, 1) < 0.5 ? 'mangrove-stilt' : 'dead-claw-mossy', t = tree(id, 'swamp', x, 0, z, GIANT[id]), { foot, deep } = sizes[id], r = foot * t.scale
+    if (g.wayFrom(x, z) < WAY + r) continue
+    const f = footing(g, x, z, r)
+    // It stands at the water, its foot running down to the bed.
+    t.y = Math.max(f.y, p.water - 0.35 * t.scale)
+    if (p.water - f.y < GIANTS[2] || t.y - f.low > 0.65 * deep * t.scale || f.high > p.water) continue
+    out.push({ ...t, giant: true })
   }
+  for (const [x, z] of grid(g, PALMS, 1700)) {
+    const s = owns(x, z) && g.shore(x, z)
+    if (!s || s.sea <= 0 || s.sea > INLAND) continue
+    if (roll(x, z, 6) > (PALM_SHARE[BIOMES[s.biome].name] ?? 1) * 0.85 * smoothstep(0, 0.25, noise2(x / 22, z / 22, S + 425))) continue
+    const f = footing(g, x, z, 0.8), t = tree(picks.coast[Math.floor(roll(x, z, 1) * picks.coast.length)], 'coast', x, f.y, z)
+    if (f.low >= 0.3 && f.high - f.low < 1.1 && g.wayFrom(x, z) >= WAY) out.push(t)
+  }
+  for (let i = 0; i < palms.length; i += 5) if (palms[i + 4] === PALM && owns(palms[i], palms[i + 2])) out.push({ ...tree(picks.coast[Math.floor(roll(palms[i], palms[i + 2], 1) * picks.coast.length)], 'coast', palms[i], palms[i + 1] + SUNK, palms[i + 2]), oasis: true })
   return out
 }
 
 const boulder = (biome, x, y, z, size, wall) => ({ id: 'boulder', biome, x, y, z, yaw: roll(x, z, 2) * Math.PI * 2, size, wall, order: roll(x, z, 5) })
 
-/** What stands, of `list` (candidates of one pack or many): boulders first, then banyans, then the rest, each only where the ones before leave it room. Returns `{ trees, boulders }`. */
+/** What stands, of `list` (candidates of one pack or many): boulders first, then banyans and the swamp's giants, then the rest, each only where the ones before leave it room. Returns `{ trees, boulders }`. */
 export function settle(list) {
-  const cells = new Map(), CELL = 24, kept = [], rank = (o) => (o.id === 'boulder' ? 0 : o.id === BANYAN ? 1 : 2)
-  const room = (o, other) => (o.id === 'boulder' ? (o.wall && other.wall ? WALL_GAP / 2 : o.size / 2) : o.crown * (o.id === BANYAN && other.id === BANYAN ? ROOM.banyan : ROOM.tree))
+  const cells = new Map(), CELL = 24, kept = [], rank = (o) => (o.id === 'boulder' ? 0 : o.id === BANYAN || o.giant ? 1 : 2)
+  const room = (o, other) => (o.id === 'boulder' ? o.size / 2 : o.crown * (o.id === BANYAN && other.id === BANYAN ? ROOM.banyan : o.id === 'jungle-kapok' ? ROOM.kapok : ROOM.tree))
   const widest = Math.max(0, ...list.map((o) => Math.max(room(o, o), 0)))
   for (const o of [...list].sort((a, b) => rank(a) - rank(b) || a.order - b.order || a.x - b.x || a.z - b.z)) {
     const i = Math.floor(o.x / CELL), j = Math.floor(o.z / CELL), reach = Math.ceil((room(o, o) + widest) / CELL)
     let free = true
-    for (let a = i - reach; a <= i + reach && free; a++) for (let b = j - reach; b <= j + reach && free; b++) free = (cells.get(`${a},${b}`) ?? []).every((k) => Math.hypot(k.x - o.x, k.z - o.z) >= (o.biome === 'coast' && k.biome === 'coast' ? 0 : room(o, k) + room(k, o)))
+    for (let a = i - reach; a <= i + reach && free; a++) for (let b = j - reach; b <= j + reach && free; b++) free = (cells.get(`${a},${b}`) ?? []).every((k) => Math.hypot(k.x - o.x, k.z - o.z) >= (o.oasis && k.oasis ? 0 : room(o, k) + room(k, o)))
     if (!free) continue
     const key = `${i},${j}`
     cells.has(key) ? cells.get(key).push(o) : cells.set(key, [o])
