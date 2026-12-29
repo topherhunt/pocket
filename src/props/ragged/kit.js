@@ -22,6 +22,7 @@ export const toward = (azimuth, rise = 0) => V(Math.cos(azimuth), rise, Math.sin
 
 // How many points of a bough's spine and of each side's outline a coarse tree keeps between butt and end.
 const COARSE = { spine: 1, hem: 3 }
+const FOOT_POINT = 0.9
 
 export class Tree {
   /** `coarse` builds the same tree off the same random draws in fewer triangles: its LOD1. */
@@ -63,7 +64,7 @@ export class Tree {
 
   /**
    * Solid wood round `points`, `radii` at each: a trunk or a great limb. `lobes` [count, depth] flutes it, `twist` turns the flutes, radians a metre.
-   * `roots` (parts.js rootCrown) draws its foot in the same mesh, one root to a flute, a `round` ring cutting each side in three so its roots come out curved; `skirt` [depth, radius] only runs the foot it has further down.
+   * `roots` (parts.js rootCrown) draws its foot in the same mesh, one root to a flute, a `round` ring cutting each side in three so its roots come out curved; `skirt` [depth, radius] only runs the foot it has further down. Either foot then draws in to a point, FOOT_POINT of its radius deeper, so no slope shows into it.
    */
   wood(points, radii, { layer, sides = 6, tint = [1, 1, 1], shade = () => 1, lobes, twist = 0, tile = 1, roots, skirt }) {
     if (roots && (roots.each.length !== lobes[0] || sides !== 2 * lobes[0])) throw new Error('ragged tree: a root crown wants one flute a root and two sides a flute')
@@ -75,7 +76,8 @@ export class Tree {
     } else if (skirt) { points = [points[0].clone().setY(points[0].y - skirt[0]), ...points]; radii = [skirt[1], ...radii] }
     // Twist and shade both start at ring `base`, the top of the foot.
     const n = points.length, rings = [], base = roots ? foot.length - 1 : skirt ? 1 : 0
-    let x = null, run = -points.slice(0, base).reduce((sum, p, i) => sum + p.distanceTo(points[i + 1]), 0)
+    const run0 = -points.slice(0, base).reduce((sum, p, i) => sum + p.distanceTo(points[i + 1]), 0)
+    let x = null, run = run0
     for (let i = 0; i < n; i++) {
       const crown = foot[i], t = crown ? UP.clone() : points[Math.min(n - 1, i + 1)].clone().sub(points[Math.max(0, i - 1)]).normalize()
       x = (x ?? (Math.abs(t.x) < 0.9 ? V(1, 0, 0) : V(0, 0, 1))).clone().addScaledVector(t, -t.dot(x ?? (Math.abs(t.x) < 0.9 ? V(1, 0, 0) : V(0, 0, 1)))).normalize()
@@ -99,6 +101,11 @@ export class Tree {
         else { if (radii[hi] > 0.001) this.index.push(low[i], high[j], high[j + 1]); j++ }
       }
     })
+    if (!roots && !skirt) return
+    const rim = rings[0].filter((_, k) => k % step === 0), deep = FOOT_POINT * radii[0], end = points[0].clone().setY(points[0].y - deep)
+    const tip = this.vertex(end, V(0, -1, 0), wraps / 2, (run0 - deep) / tile, shade(0, 1) * 0.7, layer, tint, 0)
+    for (let i = 0; i + 1 < rim.length; i++) this.index.push(rim[i], rim[i + 1], tip)
+    return end.y
   }
 
   /** A ribbon along `points` that faces her, `halves` its half width at each; a last half of 0 is a point. Its texture runs in metres: the shader reads uvProj.x as the half width. */

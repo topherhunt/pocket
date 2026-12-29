@@ -320,6 +320,27 @@
       "scale": {
         "root": 1.3
       }
+    },
+    "eat-down": {
+      "scale": {
+        "root": 0.8,
+        "spine": 0.7,
+        "head": 0.7
+      }
+    },
+    "eat-loop": {
+      "scale": {
+        "root": 0.8,
+        "spine": 0.7,
+        "head": 0.7
+      }
+    },
+    "eat-up": {
+      "scale": {
+        "root": 0.8,
+        "spine": 0.7,
+        "head": 0.7
+      }
     }
   },
   "rigid": [

@@ -32,8 +32,8 @@
   },
   "oh_eat": {
    "scale": {
-    "root": 0.4,
-    "legs": 0.5
+    "root": 0.34,
+    "legs": 0.4
    }
   }
  }

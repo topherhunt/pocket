@@ -22,7 +22,7 @@ export function kapok(seed) {
   const T = new Tree(seed), H = 17
   const trunk = [-0.4, 3, 8, 13, H, H + 2.6].map((y, i) => V(i ? T.R(-0.25, 0.25) : 0, y, i ? T.R(-0.25, 0.25) : 0))
   T.wood(trunk, [1.05, 0.82, 0.7, 0.6, 0.42, 0], { ...GREY, sides: 14, lobes: [7, 0.06], shade: (t) => 0.7 + 0.25 * t, tile: 1.6, roots: rootCrown(T, 7, 0.8, { turn: 0, rings: [
-    { y: -2.4, r: 3, depth: 0.4, w: 1.1, round: true }, { y: 0, r: 2.2, depth: 0.4, w: 1, round: true }, { y: 0.9, r: 1.4, depth: 0.42, w: 0.85 }, { y: 2.4, r: 1.06, depth: 0.27, w: 0.5 }, { y: 4.6, r: 0.8, depth: 0.1, w: 0.2 }] }) })
+    { y: -2.4, r: 3, depth: 0.4, w: 1.1 }, { y: 0, r: 2.2, depth: 0.4, w: 1, round: true }, { y: 0.9, r: 1.4, depth: 0.42, w: 0.85 }, { y: 2.4, r: 1.06, depth: 0.27, w: 0.5 }, { y: 4.6, r: 0.8, depth: 0.1, w: 0.2 }] }) })
   T.axis = axisOf(trunk)
   const shade = crownShade(15.5, 21.5, [0.4, 0.82])
   seats(T, 9, [0.64, 0.88], 0.02).forEach(({ t, azimuth }) => {
@@ -40,7 +40,7 @@ export function kapok(seed) {
 /** A banyan: one low spreading roof on a grove of its own aerial roots, room to walk between them. */
 export function banyan(seed) {
   const T = new Tree(seed), trunk = [V(0, -0.4, 0), V(0, 1.5, 0), V(0.15, 4, 0.1), V(0, 6.8, 0), V(0.1, 8.8, 0)]
-  T.wood(trunk, [1.5, 0.95, 0.75, 0.4, 0], { ...FIG, sides: 10, lobes: [5, 0.22], twist: 0.18, shade: (t) => 0.62 + 0.35 * t, tile: 2.8, skirt: [1.6, 2.2] })
+  const deep = T.wood(trunk, [1.5, 0.95, 0.75, 0.4, 0], { ...FIG, sides: 10, lobes: [5, 0.22], twist: 0.18, shade: (t) => 0.62 + 0.35 * t, tile: 2.8, skirt: [1.6, 2.2] })
   T.axis = axisOf(trunk)
   const shade = crownShade(6, 10.5, [0.38, 0.84])
   seats(T, 9, [0.44, 0.79]).forEach(({ t, azimuth }, i) => {
@@ -48,10 +48,10 @@ export function banyan(seed) {
     T.limb(limb, 0.27, 0.1, FIG)
     const w = toward(azimuth + 1.57)
     for (const [u, off, up] of [[1, 0, 0.1], [0.72, 1.3, 0.7], [0.7, -1.3, 0.8], [0.4, T.R(-0.5, 0.5), 1.3]]) spray(T, BANYAN_LEAF, along(limb, u).addScaledVector(w, off + T.R(-0.3, 0.3)).add(V(0, up, 0)), T.R(1.5, 2.1), shade, { points: 8 })
-    // Pillar roots to the ground, and thinner ones still on their way down.
+    // Pillar roots, and thinner ones between them: all run down as deep as the trunk's own foot, each to a point.
     const foot = along(limb, T.R(0.55, 0.8)), r = T.R(0.1, 0.2)
-    if (i % 3) T.ribbon([foot, foot.clone().add(V(T.R(-0.2, 0.2), -foot.y * 0.45, T.R(-0.2, 0.2))), foot.clone().setY(0.5), foot.clone().setY(-0.3)], [r * 0.7, r * 0.8, r, r * 1.7], FIG)
-    for (let k = 0; k < 3; k++) { const p = along(limb, T.R(0.25, 0.95)); T.ribbon([p, p.clone().add(V(T.R(-0.15, 0.15), -T.R(0.9, 1.6), T.R(-0.15, 0.15))), p.clone().setY(T.R(1.2, 3))], [0.05, 0.045, 0.02], FIG) }
+    if (i % 3) T.ribbon([foot, foot.clone().add(V(T.R(-0.2, 0.2), -foot.y * 0.45, T.R(-0.2, 0.2))), foot.clone().setY(0.5), foot.clone().setY(-0.3), foot.clone().setY(deep)], [r * 0.7, r * 0.8, r, r * 1.7, 0], FIG)
+    for (let k = 0; k < 3; k++) { const p = along(limb, T.R(0.25, 0.95)); T.ribbon([p, p.clone().add(V(T.R(-0.15, 0.15), -T.R(0.9, 1.6), T.R(-0.15, 0.15))), p.clone().setY(T.R(1.2, 3)), p.clone().setY(deep)], [0.05, 0.045, 0.045, 0], FIG) }
   })
   for (let k = 0; k < 5; k++) { const o = toward(k * 1.257).multiplyScalar(T.R(0.5, 2)); spray(T, BANYAN_LEAF, o.setY(10 - o.length() * 0.35), T.R(1.6, 2.1), shade) }
   T.shadow(0.35)

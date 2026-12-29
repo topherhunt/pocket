@@ -481,7 +481,7 @@ if (q.get('trees') !== '0') {
   const t = new Float32Array(L.trees), n = t.length / 5, rnd = (i, s) => { const v = Math.sin(i * 12.9898 + s * 78.233) * 43758.5453; return v - Math.floor(v) }
   const blocks = new Map()
   for (let i = 0; i < n; i++) {
-    if (!own(t[i * 5], t[i * 5 + 2]) || (guests.trees && t[i * 5 + 4] < 8)) continue
+    if (!own(t[i * 5], t[i * 5 + 2]) || guests.trees) continue
     const b = t[i * 5 + 4], shape = b >= 8 ? 2 : b === 6 ? 3 : b === 5 || ((b === 4 || b === 2) && rnd(i, 1) < 0.35) ? 1 : 0, key = `${shape},${Math.floor(t[i * 5] / 256)},${Math.floor(t[i * 5 + 2] / 256)}`
     if (!blocks.has(key)) blocks.set(key, [])
     blocks.get(key).push(i)

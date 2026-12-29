@@ -93,14 +93,15 @@ export const TINTS = [
  * BatchedMesh.setColorAt -- the shader's `diffuseColor.rgb *= vColor` happens in
  * linear, so the conversion has to happen here rather than at the call site.
  */
-export const TINT_GAIN = TINTS.map(([, hex]) => {
+const gain = (hex) => {
   const srgbToLinear = (v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4))
   return [
     srgbToLinear(((hex >> 16) & 255) / 255) / ROCK_TILE_MEAN[0],
     srgbToLinear(((hex >> 8) & 255) / 255) / ROCK_TILE_MEAN[1],
     srgbToLinear((hex & 255) / 255) / ROCK_TILE_MEAN[2],
   ]
-})
+}
+export const TINT_GAIN = TINTS.map(([, hex]) => gain(hex))
 
 /**
  * The four places a rock can stand. Not a property of the shape any more -- one
@@ -120,6 +121,17 @@ export const ENV_TINTS = {
   cliff: [0, 4, 3, 5, 1, 2, 0, 6],
   peak: [2, 3, 7, 0, 2, 1, 7],
 }
+
+/** What the pocket game's boulders are tinted, by the biome they stand in: the stone of that biome's own walls. */
+export const STONE_GAIN = Object.fromEntries(Object.entries({
+  forest: [0x9c9a96, 0x8e9678, 0xb3b0a9, 0x8d959d],
+  canyon: [0xb0694a, 0xa25a3e, 0xbf8257],
+  jungle: [0x7f8a78, 0x8e9678, 0x8a9088],
+  desert: [0xcbab7c, 0xbd9868, 0xd6bb90],
+  swamp: [0x6a6f68, 0x767d6a],
+  snow: [0x8a92a0, 0xa9aeb4, 0x7a8089],
+  coast: [0x9c9a96, 0xb3b0a9],
+}).map(([biome, list]) => [biome, list.map(gain)]))
 
 // --- the boulder ------------------------------------------------------------
 //

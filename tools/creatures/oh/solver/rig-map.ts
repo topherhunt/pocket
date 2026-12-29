@@ -128,6 +128,7 @@ export interface LegHandles {
   pitch?: number;
   under?: number;
   ground?: number;
+  carried?: number;
 }
 export type Handles = Partial<Record<string, number>>;
 export type WingHandle = "spread" | "sweep" | "tuck" | "open";
@@ -183,6 +184,9 @@ export interface GaitParams {
   spineFlex: number;
   spineFlexPhase: number;
   spineLag: number;
+  undulate: number;
+  undulatePhase: number;
+  stepOut: number;
   tailLag: number;
   tailSway: number;
   tailLift: number;
@@ -267,6 +271,8 @@ export interface ClipSpec extends Partial<GaitParams> {
   riderOptional?: boolean;
   scale?: Handles;
   bodyPath?: boolean;
+  /** With `bodyPath`: a root pitched up lifts the head end and leaves the body behind it at its own height. */
+  rears?: boolean;
   waves?: number;
   /** A pose clip: the body leaves its standing pose along this path, its head placed by the `trail` handles. */
   trail?: TrailSpec;

@@ -4,7 +4,7 @@
   "oh_walk": "quadruped/low-walk-sprawl",
   "oh_flinch": "quadruped/low-flinch",
   "oh_knockdown": "quadruped/low-knockdown-slam",
-  "oh_sleep": "quadruped/low-sleep",
+  "oh_sleep": "quadruped/low-curl",
   "oh_run": "quadruped/low-run-scuttle",
   "oh_knockdown2": "quadruped/low-knockdown-roll",
   "oh_attack": "quadruped/low-attack-tail-club",
@@ -12,8 +12,7 @@
  },
  "tweaks": {
   "oh_walk": {
-   "stride": 0.2,
-   "stepHeight": 0.06
+   "stride": 0.34
   },
   "oh_run": {
    "stride": 0.22,

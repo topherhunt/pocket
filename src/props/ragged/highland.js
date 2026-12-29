@@ -133,6 +133,7 @@ export function thornKnot(seed) {
   for (let k = 0; k < 15; k++) {
     const tint = T.pick(CANES), line = roomiest(() => { const a = k * 2.4 + T.R(-0.6, 0.6); return T.crook(toward(a).multiplyScalar(T.R(0.05, 0.35)).setY(-0.1), toward(a, T.R(0.55, 2.4)), T.R(2.1, 2.9), 5, 0.5, climb) })
     cane(line, 0.065, 3, tint)
+    T.ribbon([line[0], line[0].clone().addScaledVector(line[0].clone().sub(line[1]).normalize(), 0.5).setY(-1)], [0.065, 0], { ...THORN, tint, shade: () => 0.45 }) // its root, to a point
     for (let f = 0; f < (k % 2 ? 1 : 2); f++) {
       const t = T.R(0.3, 0.6), run = along(line, t + 0.05).sub(along(line, t - 0.05)).normalize()
       cane(roomiest(() => {

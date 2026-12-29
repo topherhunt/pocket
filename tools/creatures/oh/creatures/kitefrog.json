@@ -8,7 +8,8 @@
   "oh_attack2": "quadruped/low-attack-bodyslam",
   "oh_knockdown2": "quadruped/low-knockdown-slam",
   "oh_fly": "quadruped/fly",
-  "oh_alert": "quadruped/lookout"
+  "oh_alert": "quadruped/lookout",
+  "oh_eat": "quadruped/low-eat"
  },
  "tweaks": {
   "oh_walk": {

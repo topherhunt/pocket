@@ -1,0 +1,162 @@
+{
+ "kind": "pose",
+ "note": "On the alert, looping: the front of the body reared up off the ground, holding still and cocking its head one way and then the other the way a dog does at a sound.",
+ "samples": 56,
+ "bodyPath": true,
+ "rears": true,
+ "waves": 1,
+ "keys": [
+  {
+   "t": 0,
+   "pose": {
+    "root": {
+     "pitch": -0.75,
+     "yaw": 0.015
+    },
+    "head": {
+     "pitch": 0.55,
+     "yaw": 0.05,
+     "roll": 0
+    },
+    "tail": {
+     "wave": 0.09,
+     "phase": 0,
+     "yaw": 0
+    }
+   }
+  },
+  {
+   "t": 0.35,
+   "pose": {
+    "root": {
+     "pitch": -0.79,
+     "yaw": 0.09
+    },
+    "head": {
+     "pitch": 0.5,
+     "yaw": 0.3,
+     "roll": 0.5
+    },
+    "tail": {
+     "wave": 0.09,
+     "phase": 0.011,
+     "yaw": 0
+    }
+   }
+  },
+  {
+   "t": 1.2,
+   "pose": {
+    "root": {
+     "pitch": -0.79,
+     "yaw": 0.096
+    },
+    "head": {
+     "pitch": 0.5,
+     "yaw": 0.32,
+     "roll": 0.54
+    },
+    "tail": {
+     "wave": 0.09,
+     "phase": 0.018,
+     "yaw": 0
+    }
+   }
+  },
+  {
+   "t": 1.5,
+   "pose": {
+    "root": {
+     "pitch": -0.75,
+     "yaw": -0.075
+    },
+    "head": {
+     "pitch": 0.53,
+     "yaw": -0.25,
+     "roll": -0.5
+    },
+    "tail": {
+     "wave": 0.09,
+     "phase": 0.012,
+     "yaw": 0
+    }
+   }
+  },
+  {
+   "t": 2.3,
+   "pose": {
+    "root": {
+     "pitch": -0.75,
+     "yaw": -0.084
+    },
+    "head": {
+     "pitch": 0.53,
+     "yaw": -0.28,
+     "roll": -0.54
+    },
+    "tail": {
+     "wave": 0.09,
+     "phase": -0.012,
+     "yaw": 0
+    }
+   }
+  },
+  {
+   "t": 2.65,
+   "pose": {
+    "root": {
+     "pitch": -0.83,
+     "yaw": -0.015
+    },
+    "head": {
+     "pitch": 0.4,
+     "yaw": -0.05,
+     "roll": 0.42
+    },
+    "tail": {
+     "wave": 0.09,
+     "phase": -0.019,
+     "yaw": 0
+    }
+   }
+  },
+  {
+   "t": 3.3,
+   "pose": {
+    "root": {
+     "pitch": -0.83,
+     "yaw": -0.015
+    },
+    "head": {
+     "pitch": 0.4,
+     "yaw": -0.05,
+     "roll": 0.45
+    },
+    "tail": {
+     "wave": 0.09,
+     "phase": -0.015,
+     "yaw": 0
+    }
+   }
+  },
+  {
+   "t": 3.8,
+   "pose": {
+    "root": {
+     "pitch": -0.75,
+     "yaw": 0.015
+    },
+    "head": {
+     "pitch": 0.55,
+     "yaw": 0.05,
+     "roll": 0
+    },
+    "tail": {
+     "wave": 0.09,
+     "phase": 0,
+     "yaw": 0
+    }
+   }
+  }
+ ]
+}

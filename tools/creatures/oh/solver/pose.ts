@@ -60,6 +60,9 @@
  *          ground             0..1, unscaled: lowers that base to the rig's ground.
  *                             A no-op where the foot joint is a hoof; a hare's
  *                             hind foot joint is its ankle, 16cm up
+ *          carried            0..1, unscaled: moves that base with the leg's top joint and
+ *                             turns the offsets to the way that end of the body now
+ *                             faces, so a curled-up sleeper's paws stay beneath it
  *          all: { ... }       added to every leg, so one spec carries a pounce
  *                             across rigs whatever they name their legs
  *
@@ -449,6 +452,10 @@ export function poseClip(rigFile: string, map: RigMap, rawSpec: ClipSpec, nudge?
         phase: at(t, "tail", "phase"),
       });
       offset = add(offset, scale(lat, shift));
+      if (spec.rears) {
+        const drop = (at: (j: number) => Vec3) => dot(sub(at(root), at(tail[0]!)), up);
+        offset = add(offset, scale(up, drop((j) => pose.pos(j)) - drop((j) => skel.pos(j))));
+      }
       pose.setOffset(offset);
     }
     for (const c of tails) {
@@ -524,14 +531,24 @@ export function poseClip(rigFile: string, map: RigMap, rawSpec: ClipSpec, nudge?
       const key = keyFor(leg.id);
       const under = legRaw(t, key, "under");
       const drop = legRaw(t, key, "ground") * (map.ground - leg.restFoot[1]);
+      const carried = legRaw(t, key, "carried");
       const base = add(
         add(leg.restFoot, scale(fwd, under * dot(sub(skel.pos(leg.hip), leg.restFoot), fwd))),
         scale(up, drop),
       );
+      const segment = skel.parent.get(leg.hip)!;
+      const ahead = qRotate(qMul(pose.rotation(segment), qConj(decompose(skel.world(segment)).rotation)), fwd);
+      const facing = qAxisAngle(up, carried * Math.atan2(dot(ahead, lat), dot(ahead, fwd)));
+      const hip = skel.pos(leg.hip);
+      const moved = sub(pose.pos(leg.hip), hip);
+      const place = add(
+        add(hip, scale(sub(moved, scale(up, dot(moved, up))), carried)),
+        qRotate(facing, sub(base, hip)),
+      );
       const target = add(
         add(
-          add(base, scale(fwd, legAt(t, key, "fore") * map.wheelbase)),
-          scale(lat, legAt(t, key, "lat") * map.wheelbase),
+          add(place, scale(qRotate(facing, fwd), legAt(t, key, "fore") * map.wheelbase)),
+          scale(qRotate(facing, lat), legAt(t, key, "lat") * map.wheelbase),
         ),
         scale(up, legAt(t, key, "lift") * map.height + (nudge?.legs[leg.id]?.[i] ?? 0)),
       );

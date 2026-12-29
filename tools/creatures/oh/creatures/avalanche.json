@@ -12,9 +12,9 @@
  },
  "tweaks": {
   "oh_walk": {
-   "stride": 0.11,
-   "stepHeight": 0.06,
-   "crouch": 0.16
+   "stride": 0.2,
+   "crouch": 0.18,
+   "undulate": 0.2
   },
   "oh_run": {
    "stride": 0.1,

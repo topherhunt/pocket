@@ -28,6 +28,11 @@
   },
   "oh_attack": {
    "fit": {}
+  },
+  "oh_eat": {
+   "scale": {
+    "head": 0.45
+   }
   }
  }
 }

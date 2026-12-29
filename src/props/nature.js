@@ -60,7 +60,7 @@ export const TREE_SCALE = {
   'pine-scots': [0.85, 1.2],
   'pine-ragged-white': [0.85, 1.2],
   'pine-scots-white': [0.85, 1.2],
-  'jungle-banyan': [0.85, 1.2],
+  'jungle-banyan': [0.85, 2.4],
   'jungle-kapok': [0.85, 1.1],
   'mangrove-stilt': [0.8, 1.25],
   'jungle-plantain': [0.85, 1.25],

@@ -315,6 +315,13 @@
   "run": {
    "stride": 0.08,
    "crouch": 0.06
+  },
+  "eat": {
+   "scale": {
+    "root": 0.6,
+    "spine": 0.6,
+    "head": 0.6
+   }
   }
  }
 }

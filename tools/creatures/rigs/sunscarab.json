@@ -62,6 +62,13 @@
     "spine": 0.5,
     "legs": 0.6
    }
+  },
+  "eat": {
+   "scale": {
+    "root": 0.8,
+    "spine": 0.7,
+    "head": 0.7
+   }
   }
  },
  "joints": [

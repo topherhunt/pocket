@@ -4,7 +4,13 @@
   "oh_walk": "serpent/move",
   "oh_flinch": "serpent/serpent-flinch-jolt",
   "oh_attack": "serpent/serpent-attack-flop",
-  "oh_knockdown": "serpent/serpent-knockdown-toss"
+  "oh_knockdown": "serpent/serpent-knockdown-toss",
+  "oh_sleep": "serpent/sleep-coil",
+  "oh_alert": "serpent/alert"
  },
- "tweaks": {}
+ "tweaks": {
+  "oh_alert": {
+   "crouch": -0.13
+  }
+ }
 }

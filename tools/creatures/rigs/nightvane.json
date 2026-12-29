@@ -309,6 +309,13 @@
   },
   "fly": {
    "wingRoll": 1.3
+  },
+  "eat": {
+   "scale": {
+    "root": 0.5,
+    "spine": 0.4,
+    "head": 0.4
+   }
   }
  }
 }

@@ -42,6 +42,10 @@ export const WILD = {
   driftM: 6, // a herd's centre moves this far a wander epoch
   herdReach: 6, // and a member roams this far round the centre
   drinkR: [8, 14, 20, 26], // shore searched at these ranges from the group's centre
+  dipR: [3, 6, 10, 14, 18, 22, 26, 30], // and water to swim in, or a bank to come out on, at these from an amphibious creature's own
+  dipP: 0.5, // share of an amphibious creature's waypoints that are in the water
+  frolicP: 0.7, // and of those, the share spent swimming figures of eight rather than floating
+  frolicR: [4, 3, 2, 1.2], // half-length of the eight, the first with water all round
   calmS: 25, // after release, no notice for this long
   rustleM: 40,
   seenM: 50,
@@ -138,10 +142,10 @@ export class WildWorld {
       .sort((a, b) => (a.id < b.id ? -1 : 1))
   }
 
-  /** The free creatures within `m` of (x, z) who could come to a fight there, nearest first: no guard leaves its post, no apex answers a skirmish, no swimmer comes ashore. */
+  /** The free creatures within `m` of (x, z) who could come to a fight there, nearest first: no guard leaves its post, no apex answers a skirmish, only an amphibious swimmer comes ashore. */
   strangers(x, z, m) {
     const dry = this.#ok(false, x, z)
-    return this.list.filter((c) => c.mode !== 'engaged' && c.mode !== 'gone' && c.dying === null && !c.guard && c.corrupt === null && c.tier !== 'A' && c.swims !== dry && Math.hypot(c.x - x, c.z - z) <= m)
+    return this.list.filter((c) => c.mode !== 'engaged' && c.mode !== 'gone' && c.dying === null && !c.guard && c.corrupt === null && c.tier !== 'A' && (c.amphibious || c.swims !== dry) && Math.hypot(c.x - x, c.z - z) <= m)
       .sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z) || (a.id < b.id ? -1 : 1))
   }
 
@@ -316,6 +320,26 @@ export class WildWorld {
     return swims ? wet : !wet && this.coastM(x, z) >= 0
   }
 
+  /** Whether `c` can be at (x, z): an amphibious creature goes wherever a swimmer or a walker can. */
+  #goes(c, x, z) { return c.amphibious ? this.#ok(true, x, z) || this.#ok(false, x, z) : this.#ok(c.swims, x, z) }
+
+  /** Whether the water at (x, z) floats a body with `draft` m of it under the surface. */
+  #afloat(draft, x, z) {
+    const wl = this.waterLevel(x, z)
+    return wl !== null && wl - this.height(x, z) > draft
+  }
+
+  /** The first point `fits(x, z)` holds of on rings out to the last dipR round (cx, cz), searched from the angle `a0`: { x, z } or null. */
+  #ring(cx, cz, a0, fits) {
+    for (const r of WILD.dipR) {
+      for (let n = 0; n < 8; n++) {
+        const x = cx + r * Math.cos(a0 + (n * Math.PI) / 4), z = cz + r * Math.sin(a0 + (n * Math.PI) / 4)
+        if (fits(x, z)) return { x, z }
+      }
+    }
+    return null
+  }
+
   #make(id, g, m, group) {
     const key = m.form.toLowerCase()
     const body = this.bodies[key]
@@ -323,6 +347,11 @@ export class WildWorld {
     const swims = SWIMS.has(g.family) || g.pool === true
     let hx = m.x, hz = m.z
     if (!this.#ok(swims, hx, hz)) { hx = g.x; hz = g.z }
+    const amphibious = HABITATS[g.family].amphibious === true
+    if (amphibious && !this.#ok(false, hx, hz)) {
+      const bank = this.#ring(hx, hz, 0, (x, z) => this.#ok(false, x, z))
+      if (bank) { hx = bank.x; hz = bank.z }
+    }
     if (!this.#ok(swims, hx, hz)) return null
     const zone = this.corruptAt === null ? null : this.corruptAt(hx, hz)
     const reaction = zone === null && !m.blocks ? reactionOf(g.family, m.form) : 'stalk'
@@ -342,7 +371,7 @@ export class WildWorld {
     else { beats[2] = beats[1] + (beats[2] - beats[1]) * clamp(1.6 - tempo, 0, 1.5) }
     const guard = !!m.guard
     return {
-      id, key, group, room: g.room, roll: g.roll, share: g.share, family: g.family, form: m.form, tier: m.tier, level, danger: g.danger, reaction, swims, corrupt: zone === null ? null : zone.id, scale, size,
+      id, key, group, room: g.room, roll: g.roll, share: g.share, family: g.family, form: m.form, tier: m.tier, level, danger: g.danger, reaction, swims, amphibious, draft: Math.min(0.4, 0.25 * size), corrupt: zone === null ? null : zone.id, scale, size,
       roadM: this.roadM(g.x, g.z), rewardMul: 1 + WILD.hunger * g.danger,
       resting: guard && !g.active, rests: guard && !g.active, guard, marked: !!m.blocks, home: { x: hx, z: hz }, seedKey, hid: hash(...seedKey, 0x11)() * 4294967296 | 0,
       herd: g.members.length > 1 && !guard, gseed: [this.seed, gi, gj, gday, night ? 1 : 0], anchor: { x: g.x, z: g.z }, beats, tempo,
@@ -389,10 +418,11 @@ export class WildWorld {
     return null
   }
 
-  /** Epoch `k`'s waypoint: where, what it does on arrival (graze, look, rest, drink, stand, or ground for a landing flyer) and the flyer's height. Pure in (c, k). */
+  /** Epoch `k`'s waypoint: where, what it does on arrival (graze, look, rest, drink, stand, frolic in the water, or ground for a landing flyer) and the flyer's height. Pure in (c, k). */
   #waypoint(c, k) {
     const rand = hash(...c.seedKey, k, 0x3b)
     const roam = rand() < c.restless
+    const dry = c.amphibious || !c.swims
     const roll = rand()
     const dir = rand() * 2 * Math.PI
     const [lo, hi] = c.flies ? AIR.flyer : c.floats ? AIR.floater : [0, 0]
@@ -406,18 +436,28 @@ export class WildWorld {
       cx = c.anchor.x + d * Math.cos(a)
       cz = c.anchor.z + d * Math.sin(a)
       reach = Math.min(reach, WILD.herdReach)
-      if (!c.swims && r() < c.drinkP) {
+      if (dry && r() < c.drinkP) {
         const shore = this.#shore(cx, cz, r() * 2 * Math.PI)
         if (shore) { cx = shore.x; cz = shore.z; reach = Math.min(reach, 3); wp.kind = 'drink'; wp.face = shore.face }
       }
-    } else if (!c.swims && !c.flies && wp.kind !== 'rest' && hash(...c.seedKey, k, 0xd2)() < c.drinkP) {
+    } else if (dry && !c.flies && wp.kind !== 'rest' && hash(...c.seedKey, k, 0xd2)() < c.drinkP) {
       const shore = this.#shore(cx, cz, rand() * 2 * Math.PI)
       if (shore) { cx = shore.x; cz = shore.z; reach = Math.min(reach, 3); wp.kind = 'drink'; wp.face = shore.face }
+    }
+    if (c.amphibious && wp.kind !== 'drink' && wp.kind !== 'rest' && hash(...(c.herd ? c.gseed : c.seedKey), k, 0xd3)() < WILD.dipP) {
+      const dip = this.#ring(cx, cz, rand() * 2 * Math.PI, (x, z) => this.#afloat(c.draft, x, z))
+      if (dip) {
+        wp.x = dip.x; wp.z = dip.z; wp.kind = 'stand'
+        const all = [0, 1, 2, 3, 4, 5, 6, 7].map((n) => (n * Math.PI) / 4)
+        const eight = WILD.frolicR.find((q) => all.every((a) => this.#afloat(c.draft, dip.x + q * Math.cos(a), dip.z + q * Math.sin(a))))
+        if (eight !== undefined && rand() < WILD.frolicP) { wp.kind = 'frolic'; wp.eight = eight }
+        return wp
+      }
     }
     for (let n = 0; n < 6; n++) {
       const a = rand() * 2 * Math.PI, r = reach * Math.sqrt(rand())
       const x = cx + r * Math.cos(a), z = cz + r * Math.sin(a)
-      if (this.#ok(c.swims, x, z)) { wp.x = x; wp.z = z; return wp }
+      if (this.#ok(!dry, x, z)) { wp.x = x; wp.z = z; return wp }
     }
     wp.kind = wp.kind === 'drink' || wp.kind === 'rest' ? 'stand' : wp.kind
     return wp
@@ -480,6 +520,16 @@ export class WildWorld {
     }
     switch (b.kind) {
       case 'graze': s.anim = 'graze'; break
+      case 'frolic': {
+        // Whole figures of eight, setting off the way it arrived and ending where it began.
+        const laps = Math.max(1, Math.round((len * c.walkV) / (6.1 * b.eight))), w = (2 * Math.PI * laps) / len, q = w * at
+        const turn = heading - Math.PI / 4, ex = b.eight * Math.sin(q), ez = ex * Math.cos(q)
+        s.x += ex * Math.cos(turn) - ez * Math.sin(turn)
+        s.z += ex * Math.sin(turn) + ez * Math.cos(turn)
+        s.heading = turn + Math.atan2(Math.cos(2 * q), Math.cos(q))
+        s.anim = 'walk'
+        break
+      }
       case 'drink': s.anim = 'graze'; s.heading = b.face; break
       case 'look': s.anim = 'alert'; s.heading = heading + 1.4 * Math.sin((2 * Math.PI * at) / 7 + b.lp); break
       case 'rest':
@@ -558,7 +608,7 @@ export class WildWorld {
       if (d < 1e-6) return
       const step = Math.min(d, v * dt)
       const nx = c.x + (dx / d) * step, nz = c.z + (dz / d) * step
-      if (this.#ok(c.swims, nx, nz)) { c.off.x = nx - s.x; c.off.z = nz - s.z }
+      if (this.#goes(c, nx, nz)) { c.off.x = nx - s.x; c.off.z = nz - s.z }
     }
     const anim = (name) => { if (c.anim !== name) { c.anim = name; c.animAt = this.now } }
     c.t += dt
@@ -581,7 +631,7 @@ export class WildWorld {
     } else if (c.mode === 'bolt') {
       // Straight away from her, veering round water or the coast while that still takes it further off.
       const away = Math.atan2(c.z - c.boltFrom.z, c.x - c.boltFrom.x), r = c.runV * dt
-      const veer = BOLT_VEER.find((v) => this.#ok(c.swims, c.x + r * Math.cos(away + v), c.z + r * Math.sin(away + v)))
+      const veer = BOLT_VEER.find((v) => this.#goes(c, c.x + r * Math.cos(away + v), c.z + r * Math.sin(away + v)))
       if (veer !== undefined) {
         c.heading = away + veer
         move(c.x + 10 * Math.cos(c.heading), c.z + 10 * Math.sin(c.heading), c.runV)
@@ -645,7 +695,7 @@ export class WildWorld {
     } else if (c.mode === 'hunt') {
       face(you.x, you.z)
       anim('run')
-      if (d <= (c.swims ? c.attackM + WILD.shoreReach : c.attackM) && c.dying === null) this.#strike(c, you)
+      if (d <= (c.swims && !c.amphibious ? c.attackM + WILD.shoreReach : c.attackM) && c.dying === null) this.#strike(c, you)
       else if (c.from === 'back' && d > c.threatM * 2) this.#to(c, 'back')
       else {
         move(you.x, you.z, c.runV)
@@ -674,9 +724,10 @@ export class WildWorld {
     c.px = c.x
     c.pz = c.z
     const ground = this.height(c.x, c.z)
+    if (c.amphibious) c.swims = this.#afloat(c.draft, c.x, c.z)
     if (c.swims) {
       const wl = this.waterLevel(c.x, c.z)
-      c.y = Math.max(ground + 0.05, (wl ?? ground) - Math.min(0.4, 0.25 * this.bodies[c.key].sizeM * c.scale))
+      c.y = Math.max(ground + 0.05, (wl ?? ground) - c.draft)
     } else {
       // A pinned height, a fall, a bolt or the first beats after a pin is let go are eased toward, so a flyer rises, lands
       // or falls rather than jumping. A bolting flyer takes off; one that cannot fly runs on the ground.

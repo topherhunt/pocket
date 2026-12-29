@@ -14,7 +14,7 @@ import { ladderGeometries } from './v2/render/gen-props.js'
 import { SharedCards, cardPicture } from './v2/render/shared-cards.js'
 import { buildingCard } from './v2/render/building-card.js'
 import { TEX_SIZE } from './textures.js'
-import { glowTime } from './creature-glow.js'
+import { applyGlow, glowTime } from './creature-glow.js'
 import { SPOTS } from './pocket/eggs.js'
 import { SKIN_PX, eggShape, eggSkin, eggWear } from './pocket/egg-look.js'
 import { creatureMarionette, personMarionette } from './models-marionette.js'
@@ -152,6 +152,7 @@ const loadGlb = (url) => {
       o.material = new THREE.MeshLambertMaterial({ map: m.map, color: m.map ? 0xffffff : m.color, side: BOTH_SIDES.test(url) ? THREE.DoubleSide : m.side, transparent: m.transparent, alphaTest: m.alphaTest })
     })
     for (const o of tiers) o.removeFromParent()
+    applyGlow(gltf.scene)
     gltf.scene.updateMatrixWorld(true)
     gltf.frame = frameOf(new THREE.Box3().setFromObject(gltf.scene))
     gltf.stats = meshStats(gltf.scene)

@@ -104,5 +104,13 @@
     "sleep-idle",
     "attack",
     "flinch"
-  ]
+  ],
+  "clipTweaks": {
+    "eat": {
+      "scale": {
+        "root": 0.3,
+        "head": 0.5
+      }
+    }
+  }
 }

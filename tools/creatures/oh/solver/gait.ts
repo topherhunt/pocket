@@ -318,6 +318,13 @@ export const DEFAULTS: GaitParams = {
   // Radians of phase each joint trails the one before: a body wave on a long
   // chain (a serpent, a fish) needs nearer a full cycle across it than 0.4 gives.
   spineLag: 0.4,
+  // A sprawler's body wave, in radians: at `undulatePhase` (of the cycle) the hips are yawed this far to
+  // the right and the shoulders as far to the left, the back a C between them, so the body carries the left
+  // hind and right fore forward. The head looks ahead and the tail carries the wave on, trailing by `tailLag`.
+  undulate: 0,
+  undulatePhase: 0,
+  // How far out to its side a foot arcs at mid-swing, a fraction of the wheelbase.
+  stepOut: 0,
   tailLag: 0.8,
   tailSway: 0,
   tailLift: 0,
@@ -637,6 +644,13 @@ export function solveClip(rigFile: string, map: RigMap, rawSpec: ClipSpec): Solv
     }
     wave(spine, spec.spineYaw, up, 1, spec.spineLag);
     wave(spine, spec.spineRoll, fwd, 2, 0.3);
+    if (spec.undulate) {
+      const c = (k: number) => spec.undulate * Math.cos(TAU * (u - spec.undulatePhase) - k * spec.tailLag);
+      pose.rotateWorld(root, qAxisAngle(up, -c(0)));
+      bend(pose, spine.filter((j) => j !== root), up, 2 * c(0));
+      bendHeads(pose, heads, up, -c(0));
+      for (const t of tails) t.forEach((j, k) => pose.rotateWorld(j, qAxisAngle(up, (2 * c(k + 1)) / t.length)));
+    }
     // Back flexion: negligible at a walk, and the whole engine of a gallop.
     wave(spine, spec.spineFlex, lat, 1, 0.25, spec.spineFlexPhase);
     if (spec.pathAmp) {
@@ -725,6 +739,8 @@ export function solveClip(rigFile: string, map: RigMap, rawSpec: ClipSpec): Solv
         spec.legDangle *
         Math.sin(TAU * (u * (spec.dangleFreq || spec.wingFreq) - k / 4)) *
         map.wheelbase;
+      const side = Math.sign(dot(sub(leg.restFoot, map.frame.centre), lat));
+      const out = (f.lift / (stepHeight || 1)) * spec.stepOut * map.wheelbase * side;
       const target = pivotOnToe(
         leg,
         add(
@@ -733,7 +749,7 @@ export function solveClip(rigFile: string, map: RigMap, rawSpec: ClipSpec): Solv
               spec.airborne ? add(leg.restFoot, body) : leg.restFoot,
               scale(fwd, f.fore + (hold.fore ?? 0) * map.wheelbase + dangle),
             ),
-            scale(lat, (hold.lat ?? 0) * map.wheelbase),
+            scale(lat, (hold.lat ?? 0) * map.wheelbase + out),
           ),
           scale(up, f.lift + (hold.lift ?? 0) * map.height),
         ),

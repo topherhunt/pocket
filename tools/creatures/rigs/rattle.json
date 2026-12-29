@@ -149,5 +149,14 @@
     "Tail1",
     "Tail2"
   ],
-  "legs": []
+  "legs": [],
+  "clipTweaks": {
+    "eat": {
+      "scale": {
+        "root": 0.7,
+        "spine": 0.7,
+        "head": 0.7
+      }
+    }
+  }
 }

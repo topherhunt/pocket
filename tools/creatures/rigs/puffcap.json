@@ -226,6 +226,13 @@
   "idle": {
    "crouch": 0.06,
    "bodyBob": 0.004
+  },
+  "eat": {
+   "scale": {
+    "root": 0.5,
+    "spine": 0.4,
+    "head": 0.4
+   }
   }
  },
  "rigid": [

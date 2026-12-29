@@ -4,7 +4,7 @@
   "oh_attack2": "quadruped/odd-attack-tailslap",
   "oh_flinch": "quadruped/flinch",
   "oh_sleep": "quadruped/sleep",
-  "oh_eat": "quadruped/eat",
+  "oh_eat": "quadruped/low-eat",
   "oh_idle": "quadruped/idle",
   "oh_walk": "quadruped/walk",
   "oh_alert": "quadruped/lookout",

@@ -5,7 +5,9 @@
   "oh_flinch": "serpent/serpent-flinch-jolt",
   "oh_attack": "serpent/serpent-attack-strike",
   "oh_attack2": "serpent/attack-side-lash",
-  "oh_knockdown": "serpent/serpent-knockdown-toss"
+  "oh_knockdown": "serpent/serpent-knockdown-toss",
+  "oh_sleep": "serpent/sleep-coil",
+  "oh_alert": "serpent/alert"
  },
  "tweaks": {
   "oh_attack2": {
@@ -13,6 +15,9 @@
    "fit": {
     "returns": true
    }
+  },
+  "oh_alert": {
+   "crouch": -0.29
   }
  }
 }

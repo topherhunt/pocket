@@ -95,7 +95,7 @@ export function stiltMangrove(seed) {
   const trunk = T.crook(V(0, 2, 0), V(0.1, 1, 0), 3.6, 3, 0.28), wood = { ...ROOT, layer: LAYER.FLORA_MANGROVE_BARK }
   T.wood([V(0.13, 0.7, 0.06), V(0.04, 1.4, 0), ...trunk], [0, 0.17, 0.26, 0.24, 0.17, 0.08], { ...wood, sides: 6, shade: deadShade })
   // The taproot leaves the trunk near its point and carries on down.
-  T.ribbon([V(0.04, 1.4, 0), V(0.13, 0.8, 0.06), V(0.08, 0.2, 0.14), V(0.2, -4.5, 0.2)], [0.11, 0.1, 0.09, 0.07], { ...wood, shade: (t) => 0.6 - 0.15 * t })
+  T.ribbon([V(0.04, 1.4, 0), V(0.13, 0.8, 0.06), V(0.08, 0.2, 0.14), V(0.2, -4.5, 0.2)], [0.11, 0.1, 0.09, 0], { ...wood, shade: (t) => 0.6 - 0.15 * t })
   T.axis = axisOf(trunk)
   for (let k = 0; k < 17; k++) {
     const root = stilt(T, V(0, T.R(1.9, 3.1), 0), k * 2.4 + T.R(-0.3, 0.3), T.R(1, 3.4), T.R(0.06, 0.11), { wood: ROOT, sink: 4.5 })
@@ -148,8 +148,8 @@ export function walker(seed) {
   T.axis = axisOf(trunk)
   for (let k = 0; k < 6; k++) {
     const a = a0 + (k * Math.PI) / 3 + T.R(-0.25, 0.25), o = toward(a), r = T.R(2.6, 3.8), knee = T.R(0.42, 0.6), high = T.R(4.2, 5.2)
-    const leg = [V(0, 4.5, 0), o.clone().multiplyScalar(r * knee * 0.6).setY(high * 0.98), o.clone().multiplyScalar(r * knee * 1.25).setY(high * 0.74), o.clone().multiplyScalar(r * 0.86).setY(1.7), o.clone().multiplyScalar(r).setY(-0.3), o.clone().multiplyScalar(r * 1.04).setY(-1.3)]
-    T.wood(leg, [0.24, 0.2, 0.21, 0.13, 0.16, 0.19], { ...ROOT, sides: 5, shade: (t) => 0.95 - 0.25 * t })
+    const leg = [V(0, 4.5, 0), o.clone().multiplyScalar(r * knee * 0.6).setY(high * 0.98), o.clone().multiplyScalar(r * knee * 1.25).setY(high * 0.74), o.clone().multiplyScalar(r * 0.86).setY(1.7), o.clone().multiplyScalar(r).setY(-0.3), o.clone().multiplyScalar(r * 1.04).setY(-1.3), o.clone().multiplyScalar(r * 1.06).setY(-2)]
+    T.wood(leg, [0.24, 0.2, 0.21, 0.13, 0.16, 0.19, 0], { ...ROOT, sides: 5, shade: (t) => 0.95 - 0.25 * t })
     for (let j = 0; j < 2; j++) stilt(T, along(leg.slice(0, 5), T.R(0.3, 0.75)), a + T.R(-1.4, 1.4), T.R(0.5, 1.5), T.R(0.045, 0.07), { wood: ROOT, stretches: 4, arch: 0.05 })
     if (k % 2) T.tassel(along(leg.slice(0, 5), 0.35), T.R(1, 1.9), 0.2, MOSS)
   }

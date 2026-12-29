@@ -1,0 +1,69 @@
+{
+ "kind": "pose",
+ "note": "Asleep curled up in a coil on the ground, looping: the body bent right round into a ring with the head laid inside the tail; it swells and sinks a little with each breath.",
+ "samples": 36,
+ "bodyPath": true,
+ "waves": 1,
+ "keys": [
+  {
+   "t": 0,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": -0.1,
+     "lat": -0.36,
+     "yaw": 0.3
+    },
+    "head": {
+     "pitch": 0.06,
+     "yaw": 0.7
+    },
+    "tail": {
+     "wave": 0,
+     "phase": 0,
+     "yaw": -5.2
+    }
+   }
+  },
+  {
+   "t": 1.9,
+   "pose": {
+    "root": {
+     "lift": 0.05,
+     "fore": -0.1,
+     "lat": -0.36,
+     "yaw": 0.3
+    },
+    "head": {
+     "pitch": 0.02,
+     "yaw": 0.7
+    },
+    "tail": {
+     "wave": 0,
+     "phase": 0,
+     "yaw": -5.2
+    }
+   }
+  },
+  {
+   "t": 4.2,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": -0.1,
+     "lat": -0.36,
+     "yaw": 0.3
+    },
+    "head": {
+     "pitch": 0.06,
+     "yaw": 0.7
+    },
+    "tail": {
+     "wave": 0,
+     "phase": 0,
+     "yaw": -5.2
+    }
+   }
+  }
+ ]
+}

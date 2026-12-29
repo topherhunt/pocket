@@ -58,7 +58,7 @@ export function rootCrown(tree, n, r, { turn = tree.R(0, Math.PI * 2), deep = Ma
   return { turn, rings, each, at }
 }
 
-/** A stilt root from `from` out along `azimuth` to the ground `reach` away, crooked, its foot buried. With `sink` its last stretch runs on as deep as that, for deep water beside a shore. */
+/** A stilt root from `from` out along `azimuth` to the ground `reach` away, crooked, its foot buried. With `sink` its last stretch runs on to a point as deep as that, for deep water beside a shore. */
 export function stilt(tree, from, azimuth, reach, half, { wood, kink = 0.16, arch = 0.25, stretches = 5, foot = -0.3, sink }) {
   const out = toward(azimuth), side = V(-out.z, 0, out.x), points = []
   for (let i = 0; i <= stretches; i++) {
@@ -70,7 +70,7 @@ export function stilt(tree, from, azimuth, reach, half, { wood, kink = 0.16, arc
     const [knee, end] = points.slice(-2), run = end.clone().sub(knee), deep = knee.y + sink, k = Math.min(deep / Math.max(-run.y, 0.01), 0.35 * deep / Math.hypot(run.x, run.z))
     end.set(knee.x + run.x * k, -sink, knee.z + run.z * k)
   }
-  tree.ribbon(points, points.map((_, i) => half * (1 - 0.35 * (i / stretches))), wood)
+  tree.ribbon(points, points.map((_, i) => (sink && i === stretches ? 0 : half * (1 - 0.35 * (i / stretches)))), wood)
   return points
 }
 

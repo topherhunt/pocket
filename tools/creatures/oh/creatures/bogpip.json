@@ -36,7 +36,7 @@
       "root": {
        "lift": -0.1,
        "fore": 0.02,
-       "pitch": 0.62
+       "pitch": 0.54
       },
       "spine": {
        "pitch": 0.14
@@ -56,7 +56,7 @@
       "root": {
        "lift": -0.1,
        "fore": 0.02,
-       "pitch": 0.62
+       "pitch": 0.54
       },
       "spine": {
        "pitch": 0.14
@@ -76,7 +76,7 @@
       "root": {
        "lift": -0.1,
        "fore": 0.02,
-       "pitch": 0.62
+       "pitch": 0.54
       },
       "spine": {
        "pitch": 0.14
@@ -96,7 +96,7 @@
       "root": {
        "lift": -0.1,
        "fore": 0.02,
-       "pitch": 0.62
+       "pitch": 0.54
       },
       "spine": {
        "pitch": 0.14
@@ -116,7 +116,7 @@
       "root": {
        "lift": -0.1,
        "fore": 0.02,
-       "pitch": 0.62
+       "pitch": 0.54
       },
       "spine": {
        "pitch": 0.14
@@ -156,7 +156,7 @@
       "root": {
        "lift": -0.1,
        "fore": 0.02,
-       "pitch": 0.62
+       "pitch": 0.54
       },
       "spine": {
        "pitch": 0.14
@@ -176,7 +176,7 @@
       "root": {
        "lift": -0.1,
        "fore": 0.02,
-       "pitch": 0.62
+       "pitch": 0.54
       },
       "spine": {
        "pitch": 0.14
@@ -196,7 +196,7 @@
       "root": {
        "lift": -0.1,
        "fore": 0.02,
-       "pitch": 0.62
+       "pitch": 0.54
       },
       "spine": {
        "pitch": 0.14
@@ -216,7 +216,7 @@
       "root": {
        "lift": -0.1,
        "fore": 0.02,
-       "pitch": 0.62
+       "pitch": 0.54
       },
       "spine": {
        "pitch": 0.14
@@ -236,7 +236,7 @@
       "root": {
        "lift": -0.1,
        "fore": 0.02,
-       "pitch": 0.62
+       "pitch": 0.54
       },
       "spine": {
        "pitch": 0.14

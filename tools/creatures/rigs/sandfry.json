@@ -23,6 +23,13 @@
   "walk": {
    "stride": 0.08,
    "crouch": 0.05
+  },
+  "eat": {
+   "scale": {
+    "root": 0.5,
+    "spine": 0.4,
+    "head": 0.4
+   }
   }
  },
  "joints": [

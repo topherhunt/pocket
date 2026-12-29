@@ -256,7 +256,7 @@
       0.82,
       0.9
     ],
-    "strength": 1,
+    "strength": 0.5,
     "steady": true,
     "boxes": [
       {

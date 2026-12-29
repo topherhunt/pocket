@@ -352,8 +352,8 @@ function jawOf(head: number[], bind: Float32Array, forward: Vec3): number[] {
 /** How near the ground a meal is eaten, in heights: the jaw comes down to the first, and one already under the second is let be. */
 const BITE = 0.01;
 const NEAR = 0.05;
-/** How far a head may push into the ground, in heights, for its jaw to reach it: tusks and a beard do. */
-const ROOTS = 0.06;
+/** How far a head may push into the ground for its jaw to reach it, in its own lengths: tusks and a beard do. */
+const ROOTS = 0.09;
 
 /**
  * Bring an eater's jaw to the ground where the clip has it lowest: the body dips over bending forelegs and
@@ -382,14 +382,21 @@ function reachDown(file: string, map: RigMap, spec: ClipSpec, skin: Skin, nudge:
   const tucked = (at: Float32Array) =>
     Math.max(0, -dot(norm(sub(middle(at, snout), middle(at, head))), forward));
   if (!jaw.length) throw new Error("an eater needs skin on its jaw");
+  const long = Math.max(
+    ...[0, 1, 2].map((a) => {
+      const of = head.map((v) => bind[v * 3 + a]!);
+      return Math.max(...of) - Math.min(...of);
+    }),
+  );
   const area = vertexAreas(skin);
   const trunk = trunkOf(skel, map, skin);
   const rests = (at: Float32Array, verts: number[]) =>
     restHeight((v) => at[v * 3 + 1]!, verts, area) / map.height;
   const clear = rests(bind, trunk);
+  const deepest = Math.min(...solved.times.map((_, i) => lowest(skinAt(solved, skin, i), head)));
   const high = solved.times.map((_, i) => rests(skinAt(solved, skin, i), jaw));
   const [least, most] = [Math.min(...high), Math.max(...high)];
-  if (least > -NEAR && least < NEAR) return solved;
+  if (least > -NEAR && least < NEAR && deepest > -ROOTS * long) return solved;
   const share = high.map((y) => (most - least > 0.02 ? (most - y) / (most - least) : 1));
   const when = solved.times[high.indexOf(least)]!;
   const bent = (dip: number, nod: number, drop: number, share: number[]): Nudge => ({
@@ -409,7 +416,7 @@ function reachDown(file: string, map: RigMap, spec: ClipSpec, skin: Skin, nudge:
         const skinNow = skinAt(poseClip(file, map, still, bent(dip, nod, drop, [1, 1])), skin, 0);
         const miss =
           4 * Math.abs(rests(skinNow, jaw) - BITE) +
-          4 * Math.max(0, -ROOTS - lowest(skinNow, head) / map.height) +
+          20 * Math.max(0, (-ROOTS * long - lowest(skinNow, head)) / map.height) +
           4 * Math.max(0, clear / 2 - rests(skinNow, trunk)) +
           0.5 * tucked(skinNow) +
           0.15 * Math.abs(dip) +

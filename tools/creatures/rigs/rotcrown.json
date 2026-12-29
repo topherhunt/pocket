@@ -438,9 +438,10 @@
   },
   "eat": {
    "scale": {
-    "root": 0.5,
-    "head": 0.5,
-    "arms": 0
+    "root": 0.35,
+    "head": 0.3,
+    "arms": 0,
+    "spine": 0.4
    }
   },
   "flinch": {

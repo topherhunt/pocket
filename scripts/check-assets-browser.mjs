@@ -1,7 +1,7 @@
 // models.html in a real browser: the batch filter shows the newest batch alone, each of its tiles is a still the page drew and the dev
 // server kept, the type filter keeps each type apart and the discarded plants out of sight until asked for, the list comes back where it was left, and the detail page of a building,
 // a creature and a person lays its views beside a details sidebar and switches between LOD0, far card and source mesh with their triangle
-// counts, a creature or person between those and its moving marionette, and pans on a shift-drag. The wheel zooms only over the cell clicked last, and a clip other creatures play carries a badge that lists them. A comment on an asset or a clip copies out as JSON and is cleared only on a yes.
+// counts, a creature or person between those and its moving marionette, and pans on a shift-drag. The wheel zooms only over the cell clicked last, a clip other creatures play carries a badge that lists them, and a creature that glows does so in every clip. A comment on an asset or a clip copies out as JSON and is cleared only on a yes.
 //
 //   node scripts/check-assets-browser.mjs        (ASSETS_BASE=http://localhost:6271 to use a running dev server)
 //
@@ -266,6 +266,13 @@ try {
   const flow = JSON.parse(await js(`JSON.stringify({ width: document.querySelector('#clips').clientWidth, cells: [...document.querySelectorAll('#clips .cell')].map((c) => { const r = c.getBoundingClientRect(); return [r.left, r.top, r.width].map(Math.round) }) })`))
   const lines = Object.values(Object.groupBy(flow.cells, ([, top]) => top)).map((l) => l.length)
   check(flow.cells.every(([, , w]) => w <= flow.width / 3) && lines.slice(0, -1).every((n) => n === 3), `${allNew.id}'s clips flow into one grid, three to a line with no gaps`, `${lines.join(', ')} cells a line; widths ${[...new Set(flow.cells.map((c) => c[2]))].join(', ')} of ${flow.width}`)
+  // A candidate clip glows as the current ones do.
+  for (const id of ['chimeworm', 'wispmother']) {
+    await open(pick((a) => a.id === id, id), 'lod0')
+    await until(`document.querySelectorAll('.qa-clip').length > 3`, 20000)
+    const lit = JSON.parse(await js(`JSON.stringify(window.__assets.detailViews.map((v) => { const keys = []; v.scene.traverse((o) => { if (o.isMesh && o.geometry.attributes._glow) keys.push(o.material.customProgramCacheKey()) }); return keys }))`))
+    check(lit.length > 3 && lit.every((keys) => keys.some((k) => k.includes('glow-'))), `every clip of ${id} glows, current and candidate`, `${lit.filter((k) => k.some((x) => x.includes('glow-'))).length} of ${lit.length} views`)
+  }
   const flier = pick((a) => a.id === 'ashwing', 'ashwing')
   await open(flier, 'lod0')
   await until(`document.querySelectorAll('.qa-clip').length > 3`, 20000)

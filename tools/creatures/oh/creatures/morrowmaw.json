@@ -7,8 +7,9 @@
   "oh_sleep": "quadruped/low-sleep",
   "oh_knockdown2": "quadruped/low-knockdown-slam",
   "oh_alert": "quadruped/lookout",
-  "oh_swim": "quadruped/swim",
-  "oh_swimidle": "quadruped/swim-idle"
+  "oh_swim": "quadruped/low-swim",
+  "oh_swimidle": "quadruped/swim-idle",
+  "oh_eat": "quadruped/low-eat"
  },
  "tweaks": {
   "oh_walk": {

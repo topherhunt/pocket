@@ -5,5 +5,7 @@
   "spider/move", "spider/spider-run",
   "quadruped/walk", "quadruped/run", "quadruped/lookout", "quadruped/sleep", "quadruped/low-walk-sprawl", "quadruped/low-idle-reptile",
   "quadruped/low-idle-toad", "quadruped/low-flinch", "quadruped/low-flinch-toad", "quadruped/low-flinch-heavy", "quadruped/low-attack-gulp", "quadruped/hoof-attack-hop-butt",
-  "quadruped/hoof-attack-gore", "quadruped/hoof-attack-antler-sweep"
+  "quadruped/hoof-attack-gore", "quadruped/hoof-attack-antler-sweep",
+  "quadruped/curl", "quadruped/low-curl", "quadruped/swim", "quadruped/low-eat",
+  "quadruped/low-swim", "quadruped/swim-idle", "serpent/alert", "serpent/sleep-coil"
 ]

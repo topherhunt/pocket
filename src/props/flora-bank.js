@@ -23,7 +23,8 @@ export async function loadFloraBank() {
     if (layers.length !== m.layers.length) throw new Error(`flora-bank: ${id} exports ${m.layers.length} layers, FLORA_LAYERS has ${layers.length}`)
     const res = await fetch(`flora/${id}.bin`)
     if (!res.ok) throw new Error(`flora-bank: ${id}.bin: ${res.status}`)
-    return { id, biome: m.biome, height: m.height, radius: m.radius, geometry: decode(await res.arrayBuffer(), m, layers) }
+    const geometry = decode(await res.arrayBuffer(), m, layers)
+    return { id, biome: m.biome, height: m.height, radius: m.radius, geometry: ROOTED.includes(id) ? rooted(geometry) : geometry }
   }))
 }
 
@@ -46,6 +47,33 @@ function decode(buf, { vertices: v, indices: n, wideIndex }, layers) {
   g.setAttribute('texLayer', new THREE.BufferAttribute(Float32Array.from(local, (k) => layers[k]), 1))
   g.setAttribute('hem', new THREE.BufferAttribute(new Float32Array(v), 1))
   g.setIndex(new THREE.BufferAttribute(index, 1))
+  g.computeBoundingSphere()
+  return g
+}
+
+const ROOTED = ['joshua-proc', 'candelabra-1'] // the picked trees (nature.js BIOME_TREES) of this bank, which end at the ground
+const FOOT_M = 0.16, POINT = 2.2 // the height the lowest vertices are taken under, and how deep a root point runs, in foot radii
+
+/** A tree's geometry with a closed cone under it, from the outline of its foot to a point, so steep ground shows neither a cut end nor into it. It wears one texel of the foot. */
+function rooted(g) {
+  const { position: p, uvProj, color, texLayer } = g.attributes, low = []
+  for (let i = 0; i < p.count; i++) if (p.getY(i) < FOOT_M) low.push(i)
+  // The foot's convex outline, counter-clockwise from above (gift wrapping).
+  const cross = (o, a, b) => (p.getX(a) - p.getX(o)) * (p.getZ(b) - p.getZ(o)) - (p.getZ(a) - p.getZ(o)) * (p.getX(b) - p.getX(o))
+  const off = (a, b) => Math.hypot(p.getX(a) - p.getX(b), p.getZ(a) - p.getZ(b)), rim = [low.reduce((a, b) => (p.getX(b) < p.getX(a) ? b : a))]
+  for (;;) {
+    const at = rim.at(-1), next = low.filter((i) => off(i, at) > 1e-3).reduce((a, b) => { const c = cross(at, a, b); return c > 1e-9 || (Math.abs(c) <= 1e-9 && off(b, at) > off(a, at)) ? b : a })
+    if (off(next, rim[0]) < 1e-3) break
+    if (rim.push(next) > low.length) throw new Error('flora-bank: a foot has no outline')
+  }
+  if (rim.length < 3) throw new Error('flora-bank: a foot needs three corners')
+  const n = rim.length, cx = rim.reduce((s, i) => s + p.getX(i), 0) / n, cz = rim.reduce((s, i) => s + p.getZ(i), 0) / n, r = Math.max(...rim.map((i) => Math.hypot(p.getX(i) - cx, p.getZ(i) - cz)))
+  const cone = [...rim.map((i) => [p.getX(i), p.getY(i), p.getZ(i), (p.getX(i) - cx) / r, 0, (p.getZ(i) - cz) / r]), [cx, -POINT * r, cz, 0, -1, 0]], one = (a) => cone.flatMap(() => Array.from({ length: a.itemSize }, (_, k) => a.array[rim[0] * a.itemSize + k]))
+  const grown = (name, extra) => { const a = g.attributes[name], out = new Float32Array(a.array.length + extra.length); out.set(a.array); out.set(extra, a.array.length); g.setAttribute(name, new THREE.BufferAttribute(out, a.itemSize)) }
+  const from = p.count, faces = rim.flatMap((_, i) => [from + ((i + 1) % n), from + i, from + n])
+  grown('uvProj', one(uvProj)); grown('color', one(color)); grown('texLayer', one(texLayer)); grown('hem', cone.map(() => 0))
+  grown('position', cone.flatMap((c) => c.slice(0, 3))); grown('normal', cone.flatMap((c) => c.slice(3)))
+  g.setIndex([...g.index.array, ...faces])
   g.computeBoundingSphere()
   return g
 }

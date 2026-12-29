@@ -6,8 +6,8 @@ import { MOSS_STATES, shownIndex } from '../src/props/ragged/moss.js'
 import { BIOME_TREES, CARD_GAIN, TREE_SCALE } from '../src/props/nature.js'
 import { CLUMP_COUNT, CLUMP_REACH, SWAP_M, groupTrees, isFar, swapDistance } from '../src/game/world/tree-swap.js'
 
-const TRIANGLES = 1000, GIANT = 1500, PIECES = 60, SLIVER = 0.06, LEAF_FLOOR = 2, SKIRT = 0.75
-const LEAF = 2, WOOD = 0
+const TRIANGLES = 1020, GIANT = 1500, PIECES = 60, SLIVER = 0.06, LEAF_FLOOR = 2, SKIRT = 0.75
+const LEAF = 2, RIBBON = 1, WOOD = 0
 let failed = 0
 assert.equal(new Set(RAGGED_TREES.map((t) => t.id)).size, RAGGED_TREES.length, 'every tree has its own id')
 
@@ -24,6 +24,17 @@ function painted(tree, g, sheet = true) {
     if ((p[b + 2] - p[a + 2]) * (p[c] - p[a]) < (p[b] - p[a]) * (p[c + 2] - p[a + 2]) - 1e-6) { out.push('a leaf whose front is its underside'); break }
   }
   return out
+}
+
+/** Whether any edge under the ground of the solid wood of `g` lacks a second face beside it, turned the same way out. */
+function open(g) {
+  const p = g.attributes.position, at = g.index.array, { part } = g.userData, name = (i) => [p.getX(i), p.getY(i), p.getZ(i)].map((v) => Math.round(v * 1e4)).join(), sides = new Map()
+  for (let t = 0; t < at.length; t += 3) if (!part || part[at[t]] === WOOD) for (let k = 0; k < 3; k++) {
+    const a = at[t + k], b = at[t + ((k + 1) % 3)], [m, n] = [name(a), name(b)]
+    if (p.getY(a) >= -0.05 || p.getY(b) >= -0.05 || m === n) continue
+    sides.set(m < n ? `${m} ${n}` : `${n} ${m}`, (sides.get(m < n ? `${m} ${n}` : `${n} ${m}`) ?? 0) + (m < n ? 1 : -1))
+  }
+  return !sides.size || [...sides.values()].some((n) => n !== 0)
 }
 
 /** The rules a built tree breaks, as sentences. */
@@ -51,12 +62,13 @@ export function faults(tree, g, again) {
   if (pieces > PIECES) out.push(`${pieces} leaf sheets, most ${PIECES}`)
   if (!part.includes(WOOD) && !tree.low) out.push('no solid trunk')
   // A root is part of its trunk's mesh, never a piece of its own, and runs on under the ground so a slope shows no end.
-  const lowest = new Map()
-  part.forEach((k, i) => { if (k === WOOD) lowest.set(find(i), Math.min(p[i * 3 + 1], lowest.get(find(i)) ?? 1e9)) })
+  const lowest = new Map(), used = new Set(at)
+  part.forEach((k, i) => { if (k === WOOD && used.has(i)) lowest.set(find(i), Math.min(p[i * 3 + 1], lowest.get(find(i)) ?? 1e9)) })
   const feet = [...lowest.values()].filter((y) => y < 0.3), wanted = tree.feet ?? 1
   if (!tree.low && feet.length !== wanted) out.push(`${feet.length} pieces of solid wood reach the ground, not ${wanted}`)
   const short = Math.max(...feet)
   if (feet.length && short > -SKIRT) out.push(`a foot ends ${(-short).toFixed(2)} m under the ground, least ${SKIRT}`)
+  if (feet.length && !tree.low && open(g)) out.push('its foot is open')
   return { out, tris, pieces }
 }
 
@@ -101,7 +113,7 @@ for (const [id, bare] of [['pine-ragged-white', 'pine-ragged'], ['pine-scots-whi
   assert.deepEqual(corners(mossy, none), corners(bare, bare.index.array), 'with all moss hidden it is the bare claw')
   console.log(`  ok   dead-claw-mossy      states of ${[full, noA, noB, none].map((s) => s.length / 3).join(', ')} triangles`)
 }
-// The thorn knot's canes only climb from the ground they root in: past a cane's or thorn's first pair of vertices none is under it.
+// The thorn knot's canes only climb from the ground they root in: under it are their butts, and a root from each to a point 1 m down.
 {
   const g = RAGGED_TREES.find((t) => t.id === 'thorn-knot').build(), p = g.attributes.position, under = Array.from({ length: p.count }, (_, i) => i).filter((i) => p.getY(i) < 0), joined = new Set()
   g.index.array.forEach((i, k) => { if (k % 3 === 2) joined.add(i) })
@@ -123,7 +135,20 @@ for (const [id, bare] of [['pine-ragged-white', 'pine-ragged'], ['pine-scots-whi
     grown++
   })
   assert.ok(grown > 100, `thorns and forks were measured: ${grown}`)
-  assert.ok(under.length > 0 && under.every((i) => !joined.has(i)), 'only the butts of the thorn knot\'s canes are under the ground')
+  const roots = ribbons.filter((r) => [...r].every((i) => p.getY(i) < 0)), butts = under.filter((i) => !roots.some((r) => r.has(i)))
+  assert.ok(roots.length > 0 && roots.length * 2 === butts.length && roots.every((r) => r.size === 3 && Math.min(...[...r].map((i) => p.getY(i))) < -0.95), 'every cane of the thorn knot has a root that ends in a point')
+  assert.ok(butts.every((i) => !joined.has(i)), 'only the butts and roots of the thorn knot\'s canes are under the ground')
+}
+// The banyan's hanging roots all run as deep as its trunk, each to a point.
+{
+  const g = RAGGED_TREES.find((t) => t.id === 'jungle-banyan').build(), p = g.attributes.position, { part } = g.userData, at = g.index.array, foot = Math.min(...part.map((k, i) => (k === WOOD ? p.getY(i) : 1e9))), ribbons = []
+  for (let t = 0; t < at.length; t += 3) if (part[at[t]] === RIBBON) {
+    const last = ribbons.at(-1), c = [at[t], at[t + 1], at[t + 2]]
+    if (last && c.some((i) => last.has(i))) c.forEach((i) => last.add(i)); else ribbons.push(new Set(c))
+  }
+  const lows = ribbons.map((r) => { const y = Math.min(...[...r].map((i) => p.getY(i))); return { y, ends: [...r].filter((i) => p.getY(i) < y + 0.01).length } }).filter((r) => r.y < 3)
+  assert.ok(lows.length > 25 && lows.every((r) => Math.abs(r.y - foot) < 0.01 && r.ends === 1), `every root of the banyan ends in a point as deep as its trunk, ${foot.toFixed(2)}: ${lows.map((r) => `${r.y.toFixed(2)}/${r.ends}`).join(' ')}`)
+  console.log(`  ok   jungle-banyan        ${lows.length} roots to a point at ${foot.toFixed(2)} m`)
 }
 // How the picks are planted and swapped (00-requirements.md "How large the trees are"; src/game/world/tree-swap.js).
 {
@@ -135,8 +160,8 @@ for (const [id, bare] of [['pine-ragged-white', 'pine-ragged'], ['pine-scots-whi
     g.computeBoundingBox()
     size[id] = TREE_SCALE[id].map((k) => k * g.boundingBox.max.y)
   }
-  const mean = (id) => (size[id][0] + size[id][1]) / 2, pine = (mean('pine-ragged') + mean('pine-scots')) / 2, others = picks.filter((id) => size[id] && !['jungle-kapok', 'thorn-knot'].includes(id)), usual = others.reduce((s, id) => s + mean(id), 0) / others.length
-  assert.ok(mean('jungle-kapok') / usual >= 1.5 && mean('jungle-kapok') / usual <= 2.5, `the kapok is about twice the others: ${(mean('jungle-kapok') / usual).toFixed(2)}`)
+  const mean = (id) => (size[id][0] + size[id][1]) / 2, pine = (mean('pine-ragged') + mean('pine-scots')) / 2, others = picks.filter((id) => size[id] && !['jungle-kapok', 'jungle-banyan', 'thorn-knot'].includes(id)), usual = others.reduce((s, id) => s + mean(id), 0) / others.length
+  assert.ok(mean('jungle-kapok') / usual >= 1.5 && mean('jungle-kapok') / usual <= 2.5, `the kapok is about twice the usual tree: ${(mean('jungle-kapok') / usual).toFixed(2)}`)
   assert.ok(size['thorn-knot'][1] < size['jungle-plantain'][0], 'the largest thorn knot is smaller than the smallest plantain')
   assert.ok(mean('oak-ragged') >= pine, 'oaks average at least a pine')
   assert.ok(mean('mangrove-stilt') < pine && size['mangrove-stilt'][1] > size['pine-ragged'][0] * 0.85, 'mangroves average under the pines')
