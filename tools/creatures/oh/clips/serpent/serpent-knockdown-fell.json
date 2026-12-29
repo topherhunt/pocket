@@ -171,6 +171,31 @@
    }
   },
   {
+   "t": 1.25,
+   "pose": {
+    "root": {
+     "lift": 0,
+     "fore": -0.12,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 1.52
+    },
+    "head": {
+     "pitch": -0.02,
+     "yaw": 0.12,
+     "roll": 0.15
+    },
+    "tail": {
+     "wave": 0.11,
+     "phase": 0.27,
+     "yaw": -0.38,
+     "curl": 0,
+     "pitch": 0
+    }
+   }
+  },
+  {
    "t": 1.5,
    "pose": {
     "root": {

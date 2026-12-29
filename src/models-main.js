@@ -17,7 +17,7 @@ import { TEX_SIZE } from './textures.js'
 import { applyGlow, glowTime } from './creature-glow.js'
 import { SPOTS } from './pocket/eggs.js'
 import { SKIN_PX, eggShape, eggSkin, eggWear } from './pocket/egg-look.js'
-import { creatureMarionette, personMarionette, turnOf } from './models-marionette.js'
+import { creatureMarionette, personMarionette, playVat, oneShot, turnOf } from './models-marionette.js'
 import { mossStates, natureCard, natureMesh } from './models-nature.js'
 import { commentButton } from './models-comments.js'
 
@@ -122,19 +122,11 @@ function vatBody(kit, key, clipName) {
   const g = new THREE.BufferGeometry()
   for (const [n, a] of Object.entries(base.attributes)) g.setAttribute(n, a)
   g.setIndex(base.index)
-  const A = new THREE.InstancedBufferAttribute(new Float32Array(4), 4)
-  g.setAttribute('aInstA', A)
-  g.setAttribute('aInstB', new THREE.InstancedBufferAttribute(new Float32Array(4), 4))
+  const [A, B] = ['aInstA', 'aInstB'].map((n) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(4), 4); g.setAttribute(n, a); return a })
   const mesh = new THREE.InstancedMesh(g, kit.material(key), 1)
   mesh.setMatrixAt(0, new THREE.Matrix4())
   mesh.frustumCulled = false
-  // A one-shot clip replays after a beat, so a grid of them keeps showing all of each.
-  const tick = (t) => {
-    const ct = t * clip.rate
-    const at = clip.loop ? ((ct / clip.dur) % 1) * clip.frames : Math.min(clip.frames - 1, (ct % (clip.dur + 0.8)) * kit.roster.fps)
-    A.setXYZW(0, clip.start, clip.loop ? clip.frames : -clip.frames, at, body.joints)
-    A.needsUpdate = true
-  }
+  const tick = (t) => playVat(A, B, clip, body.clips.idle, t, kit.roster.fps, body.joints)
   return { root: mesh, tick, turn: turnOf(clip.dur, clip.loop) / clip.rate, frame: vatFrame(body), stats: vatStats(kit, key), dispose: () => g.dispose() }
 }
 
@@ -183,21 +175,26 @@ function meshStats(root) {
   return `${Math.round(tris).toLocaleString()} triangles · texture ${[...maps].join(', ') || 'none'}`
 }
 
-/** `hold` null loops the clip; a number plays it once, holds its last pose that many seconds and plays it again. */
-function glbBody(gltf, clipName, hold = null) {
+/** Loops the clip, or, given the name of an `idle`, plays it as a one-shot that eases into that idle for a beat before each replay. */
+function glbBody(gltf, clipName, idle = null) {
   const root = gltf.animations.length ? cloneSkinned(gltf.scene) : gltf.scene.clone()
   const mixer = clipName ? new THREE.AnimationMixer(root) : null
   const clip = mixer && gltf.animations.find((c) => c.name === clipName)
   const action = mixer?.clipAction(clip).play()
-  if (hold !== null) { action.setLoop(THREE.LoopOnce); action.clampWhenFinished = true }
+  const rest = idle && mixer.clipAction(gltf.animations.find((c) => c.name === idle)).play()
   let at = 0
   const tick = (t, dt) => {
     at += dt
-    if (hold !== null && at > clip.duration + hold) { at = 0; action.reset() }
-    mixer?.update(dt)
+    if (!rest) { mixer?.update(dt); return }
+    const shot = oneShot(at, clip.duration)
+    action.time = shot.at
+    rest.time = at % rest.getClip().duration
+    action.setEffectiveWeight(shot.share)
+    rest.setEffectiveWeight(1 - shot.share)
+    mixer.update(0)
   }
   const restart = () => { at = 0; action.reset() }
-  return { root, tick, ...(clip && { turn: turnOf(clip.duration, hold === null), restart }), frame: gltf.frame, stats: gltf.stats, dispose: () => mixer?.stopAllAction() }
+  return { root, tick, ...(clip && { turn: turnOf(clip.duration, !rest), restart }), frame: gltf.frame, stats: gltf.stats, dispose: () => mixer?.stopAllAction() }
 }
 
 /** How a body in `box` is framed, the height of its `floor`, and how far from its middle the sheet under a tree reaches. */
@@ -249,7 +246,8 @@ async function clipsOf(a) {
   if (a.view.vat) {
     const { clips } = (await rosterKit()).roster.forms[a.view.vat], names = Object.keys(clips)
     const own = a.oh && !a.oh.only ? names.filter((c) => !clips[c].src.startsWith('oh_')) : names // a candidate slot shows the rest
-    return own.filter((c) => !names.some((o) => o !== c && !(o === 'run' || o === 'sleep') && (c === 'run' || c === 'sleep') && clips[o].src === clips[c].src && clips[o].rate === clips[c].rate))
+    const aloft = clips.walk.src === clips.fly?.src // it cannot walk: the game's walk and run are its flight
+    return own.filter((c) => !(aloft && (c === 'walk' || c === 'run') && clips[c].src === clips.fly.src)).filter((c) => !names.some((o) => o !== c && !(o === 'run' || o === 'sleep') && (c === 'run' || c === 'sleep') && clips[o].src === clips[c].src && clips[o].rate === clips[c].rate))
   }
   const names = (await loadGlb(a.view.glb)).animations.map((c) => c.name)
   return names.sort((x, y) => (y === 'idle') - (x === 'idle'))
@@ -269,7 +267,7 @@ const OH_LOOPS = ['idle', 'walk', 'run', 'fly', 'swim', 'swimidle', 'alert', 'sl
 const ohKind = (clip) => /^oh_([a-z]+)\d*$/.exec(clip)[1]
 const ohBody = async (a, clip) => {
   const gltf = await loadGlb(a.oh.glb)
-  const body = glbBody(gltf, clip, OH_LOOPS.includes(ohKind(clip)) ? null : 0.8)
+  const body = glbBody(gltf, clip, OH_LOOPS.includes(ohKind(clip)) ? null : 'oh_idle')
   return { ...body, stats: vatStats(await rosterKit(), a.view.vat), frame: travelFrame(gltf, clip) }
 }
 
@@ -569,10 +567,29 @@ function showWire(on) {
   }
 }
 
-/** The badge of a clip other creatures play too; hovering lists them. */
+/** The badge of a clip other creatures play too: hovering names them, and a click drops a list of links to them. */
 function sharedBadge({ name, with: others }) {
-  const badge = h('div', 'shared qa-shared', 'shared')
+  const badge = h('button', 'shared qa-shared', 'shared')
+  badge.type = 'button'
+  badge.setAttribute('aria-expanded', 'false')
+  badge.addEventListener('pointerdown', (e) => e.stopPropagation()) // a drag of the view would capture the pointer
+  badge.addEventListener('click', () => {
+    const open = badge.getAttribute('aria-expanded') === 'true'
+    hideShared()
+    if (open) return
+    hideTip()
+    const list = h('div', 'qa-shared-list')
+    list.id = 'shared-list'
+    for (const id of others) { const to = h('a', `qa-shared-to-${id}`, byId.get(id).name); to.href = `#${id}`; list.append(to) }
+    document.body.append(list)
+    badge.setAttribute('aria-expanded', 'true')
+    const r = badge.getBoundingClientRect(), under = innerHeight - r.bottom - 12, above = r.top - 12, down = list.offsetHeight <= under || under >= above
+    list.style.maxHeight = `${down ? under : above}px`
+    list.style.left = `${Math.max(8, r.right - list.offsetWidth)}px`
+    list.style.top = `${down ? r.bottom + 4 : r.top - 4 - list.offsetHeight}px`
+  })
   badge.addEventListener('pointerenter', () => {
+    if (sharedList()) return
     const tip = h('div', 'qa-tip')
     tip.id = 'tip'
     tip.append(h('b', '', name), h('div', '', `Also played by ${others.length}: ${others.map((o) => byId.get(o).name).join(', ')}`))
@@ -585,6 +602,13 @@ function sharedBadge({ name, with: others }) {
   return badge
 }
 const hideTip = () => $('#tip')?.remove()
+const sharedList = () => $('#shared-list')
+function hideShared() {
+  sharedList()?.remove()
+  $('.shared[aria-expanded="true"]')?.setAttribute('aria-expanded', 'false')
+}
+document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#shared-list, .shared')) hideShared() }, true)
+$('#detail').addEventListener('scroll', hideShared)
 
 /** Open `id`, or the page of one `slot` of it, or swap the open detail to it: only opening from the list starts the orbit afresh. The orbit is in units of the asset's own
  * framing, so a hut and an inn held at one orbit fill the view alike. */
@@ -687,6 +711,7 @@ function closeDetail(leave = true) {
   detailViews = []
   focused = null
   hideTip()
+  hideShared()
   $('.qa-head').replaceChildren()
   $('.qa-lods').replaceChildren()
   $('#clips').replaceChildren()
@@ -793,7 +818,7 @@ $('.qa-prev').addEventListener('click', () => step(-1))
 $('.qa-next').addEventListener('click', () => step(1))
 addEventListener('keydown', (e) => {
   if (!detailOpen || e.target.closest?.('input, select, textarea')) return
-  if (e.key === 'Escape') up()
+  if (e.key === 'Escape') { if (sharedList()) hideShared(); else up() }
   if (e.key === 'ArrowLeft') step(-1)
   if (e.key === 'ArrowRight') step(1)
   if (e.key === 'l' || e.key === 'L') {

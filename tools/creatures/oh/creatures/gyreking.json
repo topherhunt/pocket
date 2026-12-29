@@ -4,20 +4,24 @@
   "oh_walk": "bird/walk",
   "oh_attack": "bird/bird-attack-dive",
   "oh_attack2": "bird/bird-attack-rake",
-  "oh_flinch": "bird/bird-flinch-recoil",
+  "oh_flinch": "bird/bird-flinch-skid",
   "oh_knockdown": "bird/bird-knockdown-bowled",
   "oh_knockdown2": "bird/bird-knockdown-breast",
   "oh_eat": "bird/eat",
   "oh_fly": "bird/fly",
   "oh_alert": "bird/bird-alert",
   "oh_attack3": "bird/bird-attack-rear",
-  "oh_flinch2": "bird/bird-flinch-skid",
   "oh_sleep": "bird/sleep"
  },
  "tweaks": {
   "oh_walk": {
-   "stride": 0.3,
-   "stepHeight": 0.04
+   "stride": 0.46,
+   "stepHeight": 0.22,
+   "bodyBob": 0.04,
+   "bodySway": 0.05,
+   "spineYaw": 0.16,
+   "spineRoll": 0.08,
+   "headBob": 0.2
   },
   "oh_knockdown": {
    "keys": [
@@ -773,5 +777,6 @@
   "oh_alert": {
    "crouch": 0.05
   }
- }
+ },
+ "ships": {}
 }

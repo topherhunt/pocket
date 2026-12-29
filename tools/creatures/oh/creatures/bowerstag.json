@@ -22,6 +22,12 @@
    "crouch": 0.1,
    "bodyBob": 0.09,
    "headPitch": -0.05
+  },
+  "oh_idle": {
+   "bodyBob": 0.012,
+   "headBob": 0.055,
+   "tailSway": 0.4,
+   "headYaw": 0.1
   }
  },
  "ships": {

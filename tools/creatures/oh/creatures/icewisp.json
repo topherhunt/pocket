@@ -3,7 +3,6 @@
   "oh_idle": "floater/air-idle",
   "oh_walk": "floater/air-travel",
   "oh_attack": "floater/air-attack-lash",
-  "oh_attack2": "floater/air-attack-engulf",
   "oh_flinch": "floater/air-flinch"
  },
  "own": {
@@ -293,5 +292,14 @@
     }
    ]
   }
+ },
+ "ships": {
+  "idle": [
+   "pulse",
+   "oh_idle"
+  ],
+  "run": [
+   "oh_walk"
+  ]
  }
 }

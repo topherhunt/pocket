@@ -32,11 +32,11 @@
    "t": 0.35,
    "pose": {
     "root": {
-     "lift": -0.05,
+     "lift": -0.08,
      "pitch": 0.2
     },
     "head": {
-     "pitch": 0.35,
+     "pitch": 0.38,
      "yaw": 0.07
     },
     "tail": {
@@ -52,7 +52,7 @@
      "pitch": 0.2
     },
     "head": {
-     "pitch": 0.19,
+     "pitch": 0.06,
      "yaw": -0.05
     },
     "tail": {
@@ -64,11 +64,11 @@
    "t": 1.05,
    "pose": {
     "root": {
-     "lift": -0.05,
+     "lift": -0.08,
      "pitch": 0.2
     },
     "head": {
-     "pitch": 0.35,
+     "pitch": 0.38,
      "yaw": 0.07
     },
     "tail": {
@@ -84,7 +84,7 @@
      "pitch": 0.2
     },
     "head": {
-     "pitch": 0.19,
+     "pitch": 0.06,
      "yaw": -0.05
     },
     "tail": {
@@ -126,11 +126,11 @@
    "t": 2.65,
    "pose": {
     "root": {
-     "lift": -0.05,
+     "lift": -0.08,
      "pitch": 0.2
     },
     "head": {
-     "pitch": 0.35,
+     "pitch": 0.38,
      "yaw": -0.07
     },
     "tail": {
@@ -146,11 +146,27 @@
      "pitch": 0.2
     },
     "head": {
-     "pitch": 0.19,
+     "pitch": 0.06,
      "yaw": 0.05
     },
     "tail": {
      "pitch": 0.1
+    }
+   }
+  },
+  {
+   "t": 3.2,
+   "pose": {
+    "root": {
+     "lift": -0.07,
+     "pitch": 0.2
+    },
+    "head": {
+     "pitch": 0.33,
+     "yaw": -0.05
+    },
+    "tail": {
+     "pitch": 0.16
     }
    }
   },

@@ -1,21 +1,23 @@
 {
-  "note": "Deliberate two-legged stride: the feet half a cycle apart, a double-support overlap (duty above 0.5), the body rising over each stance leg and swaying onto it, the head held nearly level.",
-  "duration": 1.2,
+  "note": "Assertive two-legged stride: the feet half a cycle apart, a double-support overlap (duty above 0.5), knees picked up high, the body rising over each stance leg and rolling its weight onto it, the chest swinging and the head driving forward with every step.",
+  "duration": 1,
   "samples": 24,
   "stride": 0.85,
-  "stepHeight": 0.1,
+  "stepHeight": 0.17,
   "duty": 0.62,
-  "crouch": 0.06,
+  "crouch": 0.07,
   "toeOff": 0.35,
   "phases": {
     "hindLeft": 0,
     "hindRight": 0.5
   },
-  "bodyBob": 0.015,
-  "bodySway": 0.02,
-  "spineYaw": 0.06,
+  "bodyBob": 0.028,
+  "bodySway": 0.035,
+  "spineYaw": 0.11,
   "headPitch": -0.05,
-  "headBob": 0.07,
-  "tailLift": 0.12,
-  "tailSway": 0.2
+  "headBob": 0.14,
+  "tailLift": 0.05,
+  "tailPitch": -0.08,
+  "tailSway": 0.3,
+  "spineRoll": 0.05
 }

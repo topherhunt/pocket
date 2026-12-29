@@ -16,7 +16,11 @@
    "crouch": 0.07
   },
   "oh_idle": {
-   "crouch": 0.03
+   "crouch": 0.03,
+   "headBob": 0.16,
+   "headYaw": 0.24,
+   "tailSway": 0.3,
+   "bodyBob": 0.024
   },
   "oh_alert": {
    "crouch": 0.01

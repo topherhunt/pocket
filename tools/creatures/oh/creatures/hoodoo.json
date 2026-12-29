@@ -13,8 +13,8 @@
   "oh_idle": {
    "duration": 4.2,
    "headYaw": 0.35,
-   "headBob": 0.02,
-   "bodySway": 0.012
+   "headBob": 0.06,
+   "bodySway": 0.02
   },
   "oh_walk": {
    "duration": 1.1,

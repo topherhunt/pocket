@@ -2,11 +2,9 @@
  "clips": {
   "oh_idle": "quadruped/low-idle-toad",
   "oh_walk": "quadruped/hop",
-  "oh_attack": "quadruped/low-attack-gulp",
+  "oh_attack": "quadruped/low-attack-bodyslam",
   "oh_flinch": "quadruped/low-flinch-toad",
   "oh_sleep": "quadruped/low-sleep",
-  "oh_attack2": "quadruped/low-attack-bodyslam",
-  "oh_knockdown2": "quadruped/low-knockdown-slam",
   "oh_fly": "quadruped/fly",
   "oh_alert": "quadruped/lookout",
   "oh_eat": "quadruped/low-eat",
@@ -2493,5 +2491,6 @@
    ],
    "duration": 2.8
   }
- }
+ },
+ "ships": {}
 }

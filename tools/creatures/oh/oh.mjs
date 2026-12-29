@@ -19,7 +19,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readGlb, writeGlb } from './glb.ts'
 import { bakeClip } from './solver/bake.ts'
-import { checkBody } from './solver/body-check.ts'
+import { checkBody, readSkin, skinned, worldsAt } from './solver/body-check.ts'
 import { swingChains } from './solver/dangle.ts'
 import { fitClip, returns } from './solver/fit.ts'
 import { diagnose, solveClip } from './solver/gait.ts'
@@ -35,7 +35,7 @@ import { tunedSpec as currentSpec } from '../anim/build.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const WORK = path.join(HERE, '../work')
-export const REQUIRED = ['oh_idle', 'oh_walk', 'oh_attack', 'oh_flinch', 'oh_knockdown']
+export const REQUIRED = ['oh_idle', 'oh_attack', 'oh_flinch', 'oh_knockdown']
 const LOOPS = /^oh_(idle|walk|run|fly|swim|swimidle|sleep|eat|alert)\d*$/
 
 const rigOf = (id) => path.join(WORK, id, 'rig-fixed.glb')
@@ -54,6 +54,7 @@ export function candidateMap(id) {
   for (const s of Object.keys(tweaks)) if (!clips[s]) throw new Error(`${id}: tweaks.${s} tunes no library clip`)
   for (const s of candidates) if (!slots.includes(s)) throw new Error(`${id}: candidates names ${s}, which it has no clip for`)
   const missing = REQUIRED.filter((s) => !slots.includes(s))
+  if (!slots.includes('oh_walk') && !slots.includes('oh_fly')) missing.push('oh_walk or oh_fly')
   if (missing.length) throw new Error(`${id}: no ${missing.join(', ')}`)
   const idle = map.wings && map.clips.includes('idle') ? currentSpec('idle', map) : {}
   const wingRest = { spread: idle.wingSpread ?? 0, sweep: idle.wingSweep ?? 0, tuck: idle.wingTuck ?? 0 }
@@ -105,21 +106,21 @@ export function solveSlot(id, slot, map) {
   return { spec, solved, ending, ragdoll }
 }
 
-/** Joints turning slower than this, in radians a second, and a root moving slower than this many heights a second, look dead still. */
-const DEAD_STILL = { turn: 0.02, move: 0.004 }
-/** The longest a clip may hold dead still, in seconds, and a sleeper, which slows to nothing at the top of each breath. */
-const FREEZE = 0.15, FREEZE_ASLEEP = 0.35
+/** The longest a clip may go with no point of the skin moving `slow` heights a second, in seconds: it reads as stone. A sleeper only breathes. */
+const FREEZE = { slow: 0.05, most: 0.2 }, FREEZE_ASLEEP = { slow: 0.02, most: 0.6 }
 
-/** The longest stretch of a solved clip in which nothing moves, or null if none outlasts `most`. */
-function frozenIn({ times, tracks, rootTranslations, scales, slides }, height, most) {
-  const step = (v, size, i) => Math.hypot(...Array.from({ length: size }, (_, k) => v[(i + 1) * size + k] - v[i * size + k]))
-  const turned = (q, i) => 2 * Math.min(step(q, 4, i), Math.hypot(...[0, 1, 2, 3].map((k) => q[(i + 1) * 4 + k] + q[i * 4 + k])))
-  const moved = [[rootTranslations, height], ...[...(scales?.values() ?? [])].map((v) => [v, 1]), ...[...(slides?.values() ?? [])].map((v) => [v, height])]
-  let worst = null, from = 0
-  for (let i = 0; i < times.length - 1; i++) {
-    const dt = times[i + 1] - times[i]
-    if ([...tracks.values()].some((q) => turned(q, i) > DEAD_STILL.turn * dt) || moved.some(([v, of]) => step(v, 3, i) > DEAD_STILL.move * of * dt)) from = i + 1
-    else if (times[i + 1] - times[from] > (worst?.long ?? most)) worst = { t: times[from], long: times[i + 1] - times[from] }
+/** The longest such stretch of a solved clip, or null if none outlasts `most`. */
+function frozenIn(id, solved, height, { slow, most }) {
+  const { times } = solved, skin = readSkin(rigOf(id))
+  const pose = (i) => { const w = worldsAt(solved, i); return Float32Array.from(skinned(skin, (j) => w.get(j))) }
+  let worst = null, from = 0, last = pose(0)
+  for (let i = 1; i < times.length; i++) {
+    const now = pose(i), far = slow * height * (times[i] - times[i - 1])
+    let moves = false
+    for (let k = 0; k < now.length && !moves; k += 3) moves = Math.hypot(now[k] - last[k], now[k + 1] - last[k + 1], now[k + 2] - last[k + 2]) > far
+    if (moves) from = i
+    else if (times[i] - times[from] > (worst?.long ?? most)) worst = { t: times[from], long: times[i] - times[from] }
+    last = now
   }
   return worst
 }
@@ -138,7 +139,7 @@ function faultsOf(id, slot, map, { spec, solved, ending, ragdoll }) {
     const off = Math.max(...[...solved.tracks.values()].map((q) => 2 * Math.acos(Math.min(1, Math.abs([0, 1, 2, 3].reduce((m, k) => m + q[k] * q[q.length - 4 + k], 0))))))
     if (off > 0.1) bad.push(`ENDS ${off.toFixed(2)} rad off the pose it began in`)
   }
-  const still = frozenIn(solved, map.height, slot === 'oh_sleep' ? FREEZE_ASLEEP : FREEZE)
+  const still = frozenIn(id, solved, map.height, slot === 'oh_sleep' ? FREEZE_ASLEEP : FREEZE)
   if (still) bad.push(`FROZEN ${still.long.toFixed(2)}s from ${still.t.toFixed(2)}s`)
   if (slot === 'oh_idle') {
     const motion = motionOf(rigOf(id), solved)

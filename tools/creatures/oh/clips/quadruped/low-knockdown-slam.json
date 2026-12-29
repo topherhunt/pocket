@@ -177,7 +177,7 @@
      "lat": 0,
      "pitch": 0.06,
      "yaw": 0,
-     "roll": 0.0
+     "roll": 0
     },
     "spine": {
      "pitch": 0.08,
@@ -193,25 +193,25 @@
      "frontLeft": {
       "fore": -0.2,
       "lat": 0.22,
-      "lift": 0.0,
+      "lift": 0,
       "pitch": 0.3
      },
      "frontRight": {
       "fore": -0.2,
       "lat": -0.22,
-      "lift": 0.0,
+      "lift": 0,
       "pitch": 0.3
      },
      "hindLeft": {
       "fore": -0.48,
       "lat": 0.24,
-      "lift": 0.0,
+      "lift": 0,
       "pitch": 0.3
      },
      "hindRight": {
       "fore": -0.48,
       "lat": -0.24,
-      "lift": 0.0,
+      "lift": 0,
       "pitch": 0.3
      }
     }
@@ -247,25 +247,25 @@
      "frontLeft": {
       "fore": -0.2,
       "lat": 0.22,
-      "lift": 0.0,
+      "lift": 0,
       "pitch": 0.3
      },
      "frontRight": {
       "fore": -0.2,
       "lat": -0.22,
-      "lift": 0.0,
+      "lift": 0,
       "pitch": 0.3
      },
      "hindLeft": {
       "fore": -0.48,
       "lat": 0.24,
-      "lift": 0.0,
+      "lift": 0,
       "pitch": 0.3
      },
      "hindRight": {
       "fore": -0.48,
       "lat": -0.24,
-      "lift": 0.0,
+      "lift": 0,
       "pitch": 0.3
      }
     }
@@ -300,30 +300,136 @@
      "frontLeft": {
       "fore": -0.2,
       "lat": 0.22,
-      "lift": 0.0,
+      "lift": 0,
       "pitch": 0.3
      },
      "frontRight": {
       "fore": -0.2,
       "lat": -0.22,
-      "lift": 0.0,
+      "lift": 0,
       "pitch": 0.3
      },
      "hindLeft": {
       "fore": -0.48,
       "lat": 0.24,
-      "lift": 0.0,
+      "lift": 0,
       "pitch": 0.3
      },
      "hindRight": {
       "fore": -0.48,
       "lat": -0.24,
-      "lift": 0.0,
+      "lift": 0,
       "pitch": 0.3
      }
     }
    },
    "hit": true
+  },
+  {
+   "t": 1.02,
+   "pose": {
+    "root": {
+     "lift": -0.36,
+     "fore": -0.34,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "head": {
+     "pitch": 0.02,
+     "yaw": -0.02,
+     "roll": 0.05
+    },
+    "tail": {
+     "pitch": 0.12,
+     "yaw": -0.1
+    },
+    "spine": {
+     "pitch": -0.03,
+     "yaw": 0,
+     "roll": 0
+    },
+    "legs": {
+     "frontLeft": {
+      "fore": -0.2,
+      "lat": 0.22,
+      "lift": 0,
+      "pitch": 0.3
+     },
+     "frontRight": {
+      "fore": -0.2,
+      "lat": -0.22,
+      "lift": 0,
+      "pitch": 0.3
+     },
+     "hindLeft": {
+      "fore": -0.48,
+      "lat": 0.24,
+      "lift": 0,
+      "pitch": 0.3
+     },
+     "hindRight": {
+      "fore": -0.48,
+      "lat": -0.24,
+      "lift": 0,
+      "pitch": 0.3
+     }
+    }
+   }
+  },
+  {
+   "t": 1.2,
+   "pose": {
+    "root": {
+     "lift": -0.38,
+     "fore": -0.34,
+     "lat": 0,
+     "pitch": 0,
+     "yaw": 0,
+     "roll": 0
+    },
+    "head": {
+     "pitch": 0.24,
+     "yaw": 0.2,
+     "roll": 0.28
+    },
+    "tail": {
+     "pitch": -0.08,
+     "yaw": 0.15
+    },
+    "spine": {
+     "pitch": 0.05,
+     "yaw": 0,
+     "roll": 0
+    },
+    "legs": {
+     "frontLeft": {
+      "fore": -0.2,
+      "lat": 0.22,
+      "lift": 0,
+      "pitch": 0.3
+     },
+     "frontRight": {
+      "fore": -0.2,
+      "lat": -0.22,
+      "lift": 0,
+      "pitch": 0.3
+     },
+     "hindLeft": {
+      "fore": -0.48,
+      "lat": 0.24,
+      "lift": 0,
+      "pitch": 0.3
+     },
+     "hindRight": {
+      "fore": -0.48,
+      "lat": -0.24,
+      "lift": 0,
+      "pitch": 0.3
+     }
+    }
+   }
   },
   {
    "t": 1.4,
@@ -345,25 +451,25 @@
      "frontLeft": {
       "fore": -0.2,
       "lat": 0.22,
-      "lift": 0.0,
+      "lift": 0,
       "pitch": 0.3
      },
      "frontRight": {
       "fore": -0.2,
       "lat": -0.22,
-      "lift": 0.0,
+      "lift": 0,
       "pitch": 0.3
      },
      "hindLeft": {
       "fore": -0.48,
       "lat": 0.24,
-      "lift": 0.0,
+      "lift": 0,
       "pitch": 0.3
      },
      "hindRight": {
       "fore": -0.48,
       "lat": -0.24,
-      "lift": 0.0,
+      "lift": 0,
       "pitch": 0.3
      }
     },
@@ -431,7 +537,7 @@
    "t": 1.92,
    "pose": {
     "root": {
-     "lift": 0.0,
+     "lift": 0,
      "fore": -0.1,
      "lat": 0,
      "pitch": 0.03,

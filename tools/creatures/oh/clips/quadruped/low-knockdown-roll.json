@@ -340,25 +340,25 @@
      "frontLeft": {
       "fore": 0.04,
       "lat": 1.14,
-      "lift": 0.0,
+      "lift": 0,
       "pitch": 0.3
      },
      "frontRight": {
       "fore": 0.04,
       "lat": 0.7,
-      "lift": 0.0,
+      "lift": 0,
       "pitch": 0.3
      },
      "hindLeft": {
       "fore": -0.24,
       "lat": 1.16,
-      "lift": 0.0,
+      "lift": 0,
       "pitch": 0.3
      },
      "hindRight": {
       "fore": -0.24,
       "lat": 0.68,
-      "lift": 0.0,
+      "lift": 0,
       "pitch": 0.3
      }
     }
@@ -384,25 +384,25 @@
      "frontLeft": {
       "fore": 0.04,
       "lat": 1.14,
-      "lift": 0.0,
+      "lift": 0,
       "pitch": 0.3
      },
      "frontRight": {
       "fore": 0.04,
       "lat": 0.7,
-      "lift": 0.0,
+      "lift": 0,
       "pitch": 0.3
      },
      "hindLeft": {
       "fore": -0.24,
       "lat": 1.16,
-      "lift": 0.0,
+      "lift": 0,
       "pitch": 0.3
      },
      "hindRight": {
       "fore": -0.24,
       "lat": 0.68,
-      "lift": 0.0,
+      "lift": 0,
       "pitch": 0.3
      }
     },
@@ -417,6 +417,34 @@
     }
    },
    "hit": true
+  },
+  {
+   "t": 1.2,
+   "pose": {
+    "head": {
+     "pitch": 0.12,
+     "yaw": -0.05,
+     "roll": 0.05
+    },
+    "tail": {
+     "pitch": 0.15,
+     "yaw": -0.1
+    }
+   }
+  },
+  {
+   "t": 1.38,
+   "pose": {
+    "head": {
+     "pitch": 0.38,
+     "yaw": 0.2,
+     "roll": 0.3
+    },
+    "tail": {
+     "pitch": -0.05,
+     "yaw": 0.2
+    }
+   }
   },
   {
    "t": 1.55,
@@ -438,25 +466,25 @@
      "frontLeft": {
       "fore": 0.04,
       "lat": 1.14,
-      "lift": 0.0,
+      "lift": 0,
       "pitch": 0.3
      },
      "frontRight": {
       "fore": 0.04,
       "lat": 0.7,
-      "lift": 0.0,
+      "lift": 0,
       "pitch": 0.3
      },
      "hindLeft": {
       "fore": -0.24,
       "lat": 1.16,
-      "lift": 0.0,
+      "lift": 0,
       "pitch": 0.3
      },
      "hindRight": {
       "fore": -0.24,
       "lat": 0.68,
-      "lift": 0.0,
+      "lift": 0,
       "pitch": 0.3
      }
     },
@@ -540,25 +568,25 @@
      "frontLeft": {
       "fore": 0,
       "lat": 0.4,
-      "lift": 0.0,
+      "lift": 0,
       "pitch": 0
      },
      "frontRight": {
       "fore": 0,
       "lat": 0.4,
-      "lift": 0.0,
+      "lift": 0,
       "pitch": 0
      },
      "hindLeft": {
       "fore": 0,
       "lat": 0.4,
-      "lift": 0.0,
+      "lift": 0,
       "pitch": 0
      },
      "hindRight": {
       "fore": 0,
       "lat": 0.4,
-      "lift": 0.0,
+      "lift": 0,
       "pitch": 0
      }
     },

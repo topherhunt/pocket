@@ -4,8 +4,27 @@ import { Marionettes, PERSON_GONE_M, QUADS, goneM, longestM, swapM } from './v2/
 import { buildSet } from '../tools/creatures/marionette/marionette.js'
 import { loadPerson } from '../tools/creatures/marionette/people.js'
 
+const BEAT = 0.8 // seconds of idling between two plays of a one-shot
+const EASE_IN = 0.1, EASE_OUT = 0.25
 /** Seconds a clip plays before a view that shows several in turn moves on: a one-shot and a beat after it, or whole loops for 3 s or more. */
-export const turnOf = (dur, loop) => (loop ? dur * Math.ceil(3 / dur) : dur + 0.8)
+export const turnOf = (dur, loop) => (loop ? dur * Math.ceil(3 / dur) : dur + BEAT)
+/** `{ at, share }` of a one-shot `t` seconds into a view: how far into it, and how much of the pose is its own, the rest being the body's idle. */
+export function oneShot(t, dur) {
+  const at = t % (dur + BEAT)
+  return { at: Math.min(at, dur), share: at < dur ? Math.min(1, at / EASE_IN) : Math.max(0, 1 - (at - dur) / EASE_OUT) }
+}
+/** Writes a roster or person clip at `t` seconds into the instance attributes `A` and `B`; a one-shot eases into `idle` and plays again after a beat. */
+export function playVat(A, B, clip, idle, t, fps, joints) {
+  const looped = (c) => ((t * c.rate / c.dur) % 1) * c.frames
+  if (clip.loop) A.setXYZW(0, clip.start, clip.frames, looped(clip), joints)
+  else {
+    const { at, share } = oneShot(t * clip.rate, clip.dur), frame = Math.min(clip.frames - 1, at * fps)
+    if (share > 0) { A.setXYZW(0, clip.start, -clip.frames, frame, joints); B.setXYZW(0, idle.start, idle.frames, looped(idle), 1 - share) }
+    else { A.setXYZW(0, idle.start, idle.frames, looped(idle), joints); B.setXYZW(0, 0, 0, 0, 0) }
+    B.needsUpdate = true
+  }
+  A.needsUpdate = true
+}
 
 const PX = 32 // a picture's width in the game (design/pocket/wildlife/far-creatures.md "Cost")
 const FPS = 30 // a person's clips are sampled at this
@@ -25,18 +44,12 @@ function puppetOf(renderer, source, atlas, pose, fps, gone = goneM(longestM(sour
   const make = (name) => {
     const clip = body.clips[name], g = new THREE.BufferGeometry().setIndex(quads.index)
     for (const n of ['position', 'normal']) g.setAttribute(n, quads.attributes[n])
-    const at = new THREE.InstancedBufferAttribute(new Float32Array(4), 4)
-    g.setAttribute('aInstA', at)
-    g.setAttribute('aInstB', new THREE.InstancedBufferAttribute(new Float32Array(4), 4))
+    const [A, B] = ['aInstA', 'aInstB'].map((n) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(4), 4); g.setAttribute(n, a); return a })
     g.setAttribute('aKind', new THREE.InstancedBufferAttribute(new Float32Array([0, 0, 1]), 3))
     const root = new THREE.InstancedMesh(g, material, 1)
     root.setMatrixAt(0, new THREE.Matrix4())
     root.frustumCulled = false
-    const tick = (t) => {
-      const u = t * clip.rate
-      at.setXYZW(0, clip.start, clip.loop ? clip.frames : -clip.frames, clip.loop ? ((u / clip.dur) % 1) * clip.frames : Math.min(clip.frames - 1, (u % (clip.dur + 0.8)) * fps), body.joints)
-      at.needsUpdate = true
-    }
+    const tick = (t) => playVat(A, B, clip, body.clips.idle, t, fps, body.joints)
     return { root, tick, turn: turnOf(clip.dur, clip.loop) / clip.rate, frame, stats, dispose: () => g.dispose() }
   }
   return { clips: Object.keys(body.clips).sort((x, y) => (y === 'idle') - (x === 'idle')), make }

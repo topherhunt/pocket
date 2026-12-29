@@ -1,21 +1,276 @@
 {
   "kind": "pose",
-  "note": "Battle stomp, in place, for heavy shelled or squat bodies (`styles: { attack: \"stomp\" }`): heaves the front end up off both forefeet, slams them back down onto their rest spots with the whole body dropping hard behind them, and snaps the head forward and down at the target. The hind feet never move.",
-  "samples": 36,
+  "note": "Battle stomp for heavy bodies: sinks back on its haunches, rears right up with the forelegs tucked and pawing and the head thrown back, hangs there a moment, then crashes down with its whole weight, forefeet and lowered head together, bounces off the blow and shakes it out. The hind feet never move.",
+  "samples": 66,
   "crouch": 0.03,
   "limits": {
-    "fold": 2.6
+    "fold": 2.8,
+    "hipLimit": 1.8
   },
   "hitAt": [
-    0.52
+    0.82
   ],
   "keys": [
-    {"t": 0, "pose": {}},
-    {"t": 0.16, "pose": {"root": {"lift": -0.08}, "head": {"pitch": 0.1}}},
-    {"t": 0.4, "pose": {"root": {"lift": -0.02, "fore": -0.04, "pitch": -0.18}, "spine": {"pitch": -0.15}, "head": {"pitch": -0.4}, "tail": {"pitch": 0.2}, "legs": {"frontLeft": {"lift": 0.22}, "frontRight": {"lift": 0.22}}}},
-    {"t": 0.52, "pose": {"root": {"lift": -0.16, "fore": 0.03, "pitch": 0.05}, "spine": {"pitch": 0.12}, "head": {"pitch": 0.7}, "tail": {"pitch": -0.15}}},
-    {"t": 0.62, "pose": {"root": {"lift": -0.13, "fore": 0.03, "pitch": 0.04}, "spine": {"pitch": 0.1}, "head": {"pitch": 0.5, "roll": 0.15}, "tail": {"pitch": -0.1}}},
-    {"t": 0.9, "pose": {"root": {"lift": -0.05}, "head": {"pitch": 0.05}}},
-    {"t": 1.15, "pose": {}}
-  ]
+    {
+      "t": 0,
+      "pose": {}
+    },
+    {
+      "t": 0.2,
+      "pose": {
+        "root": {
+          "lift": -0.16,
+          "fore": -0.08,
+          "pitch": 0.08
+        },
+        "spine": {
+          "pitch": 0.1
+        },
+        "head": {
+          "pitch": 0.35,
+          "roll": 0
+        },
+        "tail": {
+          "pitch": 0.2
+        },
+        "legs": {
+          "frontLeft": {
+            "carried": 0,
+            "fore": 0,
+            "lift": 0,
+            "pitch": 0
+          },
+          "frontRight": {
+            "carried": 0,
+            "fore": 0,
+            "lift": 0,
+            "pitch": 0
+          }
+        }
+      }
+    },
+    {
+      "t": 0.45,
+      "pose": {
+        "root": {
+          "lift": 0.06,
+          "fore": -0.16,
+          "pitch": -0.7
+        },
+        "spine": {
+          "pitch": -0.2
+        },
+        "head": {
+          "pitch": 0.05
+        },
+        "tail": {
+          "pitch": -0.3
+        },
+        "legs": {
+          "frontLeft": {
+            "carried": 1,
+            "fore": -0.05,
+            "lift": 0.3,
+            "pitch": 0.4
+          },
+          "frontRight": {
+            "carried": 1,
+            "fore": 0.05,
+            "lift": 0.4,
+            "pitch": 0.4
+          }
+        }
+      }
+    },
+    {
+      "t": 0.62,
+      "pose": {
+        "root": {
+          "lift": 0.1,
+          "fore": -0.18,
+          "pitch": -0.88
+        },
+        "spine": {
+          "pitch": -0.28
+        },
+        "head": {
+          "pitch": -0.15
+        },
+        "tail": {
+          "pitch": -0.4
+        },
+        "legs": {
+          "frontLeft": {
+            "carried": 1,
+            "fore": 0.1,
+            "lift": 0.42,
+            "pitch": 0.3
+          },
+          "frontRight": {
+            "carried": 1,
+            "fore": -0.01999999999999999,
+            "lift": 0.3,
+            "pitch": 0.3
+          }
+        }
+      }
+    },
+    {
+      "t": 0.7,
+      "pose": {
+        "root": {
+          "lift": 0.09,
+          "fore": -0.13,
+          "pitch": -0.82
+        },
+        "spine": {
+          "pitch": -0.2
+        },
+        "head": {
+          "pitch": 0
+        },
+        "legs": {
+          "frontLeft": {
+            "carried": 1,
+            "fore": 0.15,
+            "lift": 0.4,
+            "pitch": 0
+          },
+          "frontRight": {
+            "carried": 1,
+            "fore": 0.15,
+            "lift": 0.4,
+            "pitch": 0
+          }
+        }
+      }
+    },
+    {
+      "t": 0.82,
+      "hit": true,
+      "pose": {
+        "root": {
+          "lift": -0.2,
+          "fore": 0.06,
+          "pitch": 0.12
+        },
+        "spine": {
+          "pitch": 0.2
+        },
+        "head": {
+          "pitch": 0.6
+        },
+        "tail": {
+          "pitch": 0.6
+        },
+        "legs": {
+          "frontLeft": {
+            "carried": 0,
+            "fore": 0.05,
+            "lift": 0,
+            "pitch": 0
+          },
+          "frontRight": {
+            "carried": 0,
+            "fore": 0.05,
+            "lift": 0,
+            "pitch": 0
+          }
+        }
+      }
+    },
+    {
+      "t": 0.93,
+      "pose": {
+        "root": {
+          "lift": -0.08,
+          "fore": 0.05,
+          "pitch": 0.02
+        },
+        "spine": {
+          "pitch": 0.05
+        },
+        "head": {
+          "pitch": 0.2,
+          "roll": 0.15
+        },
+        "tail": {
+          "pitch": 0.1
+        }
+      }
+    },
+    {
+      "t": 1.06,
+      "pose": {
+        "root": {
+          "lift": -0.15,
+          "fore": 0.04,
+          "pitch": 0.06
+        },
+        "spine": {
+          "pitch": 0.12
+        },
+        "head": {
+          "pitch": 0.45,
+          "roll": -0.15
+        },
+        "tail": {
+          "pitch": 0.3
+        },
+        "legs": {
+          "frontLeft": {
+            "carried": 0,
+            "fore": 0.05,
+            "lift": 0,
+            "pitch": 0
+          },
+          "frontRight": {
+            "carried": 0,
+            "fore": 0.05,
+            "lift": 0,
+            "pitch": 0
+          }
+        }
+      }
+    },
+    {
+      "t": 1.25,
+      "pose": {
+        "root": {
+          "lift": -0.05,
+          "fore": 0.01,
+          "pitch": 0
+        },
+        "spine": {
+          "pitch": 0.02
+        },
+        "head": {
+          "pitch": 0.05,
+          "roll": 0.12
+        },
+        "tail": {
+          "pitch": 0
+        },
+        "legs": {
+          "frontLeft": {
+            "carried": 0,
+            "fore": 0,
+            "lift": 0,
+            "pitch": 0
+          },
+          "frontRight": {
+            "carried": 0,
+            "fore": 0,
+            "lift": 0,
+            "pitch": 0
+          }
+        }
+      }
+    },
+    {
+      "t": 1.45,
+      "pose": {}
+    }
+  ],
+  "flow": true
 }
