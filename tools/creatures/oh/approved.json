@@ -7,5 +7,7 @@
   "quadruped/low-idle-toad", "quadruped/low-flinch", "quadruped/low-flinch-toad", "quadruped/low-flinch-heavy", "quadruped/low-attack-gulp", "quadruped/hoof-attack-hop-butt",
   "quadruped/hoof-attack-gore", "quadruped/hoof-attack-antler-sweep",
   "quadruped/curl", "quadruped/low-curl", "quadruped/swim", "quadruped/low-eat",
-  "quadruped/low-swim", "quadruped/swim-idle", "serpent/alert", "serpent/sleep-coil"
+  "quadruped/low-swim", "quadruped/swim-idle", "serpent/alert", "serpent/sleep-coil",
+  "insect/eat", "spider/eat", "wyvern/eat", "serpent/eat", "spider/pick", "spider/sleep", "insect/sleep", "insect/insect-idle", "insect/insect-walk", "insect/insect-run", "insect/insect-attack-lunge",
+  "serpent/idle", "serpent/move", "quadruped/fly", "quadruped/low-sleep", "quadruped/heavy-curl", "quadruped/hoof-sleep", "quadruped/side-sleep", "quadruped/heavy-alert", "quadruped/hop"
 ]

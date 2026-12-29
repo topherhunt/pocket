@@ -23,7 +23,7 @@ Status: settled with Topher, 2026-12-21, apart from "Claude's choices" at the en
 
 - **No sight through walls.** Wild creatures and trainers see you only if you are within *pathable* sight distance: if reaching you round the obstacles would take further than their sight distance, they don't see you.
 - **A creature moves as you do, less the ladders.** It can go down a steep slope but not up one. It can cross a bridge, so it can see you across one. It can't use a ladder. So a creature on a ledge above you sees you, and one below a ledge you stand on doesn't.
-- **Water creatures** see you when a path over land from them to you is within their sight distance. Then they bounce comically out of the water and boing over to you. In battle, fish and the like float about 1 m off the ground, swimming as if in water.
+- **Water creatures** see you when a path over land from them to you is within their sight distance. Then they bounce comically out of the water and boing over to you. In battle, fish and the like float about 1 m off the ground, swimming as if in water; one with legs stands on the ground.
 
 ## Entering
 

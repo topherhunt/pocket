@@ -2,14 +2,16 @@
  "clips": {
   "oh_idle": "insect/insect-idle",
   "oh_walk": "insect/insect-crawl-wave",
-  "oh_knockdown2": "insect/insect-knockdown-splat"
+  "oh_knockdown2": "insect/insect-knockdown-splat",
+  "oh_eat": "insect/eat",
+  "oh_sleep": "insect/sleep"
  },
  "tweaks": {
   "oh_idle": {
    "crouch": 0.02
   },
   "oh_walk": {
-   "stride": 0.024,
+   "stride": 0.14,
    "crouch": 0.14,
    "spineFlex": 0.05,
    "bodyBob": 0.012,

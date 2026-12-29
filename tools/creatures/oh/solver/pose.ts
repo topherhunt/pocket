@@ -218,7 +218,11 @@ export interface Nudge {
   /** Radians added to the head's pitch, the spine's, the head's `bow`, the skull's levelling on that bowed neck and the
    *  tail's pitch, with the share of the head's `cheek` it turns. */
   chin: { nod: number; slump: number; bow: number; level: number; turned: number; tail: number };
-  /** How much of `chin.nod` each frame takes. */
+  /** Radians every arm, and any leg with no pair, is pitched up at its root to clear the ground its body bows to. */
+  raise: number;
+  /** Radians the head bows further on each frame, to stay down while the body under it breathes. */
+  steady: number[];
+  /** How much of `raise` and of `chin.nod`, `slump` and `level` each frame takes. */
   share: number[];
   /** A wing going limp: `amount` of the way shut along its own fold, or along `fold` when it has none; its handles fade as it shuts, and `hitch` (radians of them) holds a sleeper's wing clear of the ground. */
   wings: Record<string, { fold: Pair["fold"]; amount: number[]; hitch?: Hitch }>;
@@ -421,21 +425,21 @@ export function poseClip(rigFile: string, map: RigMap, rawSpec: ClipSpec, nudge?
     }
     pose.setOffset(offset);
 
-    bend(pose, spine, lat, at(t, "spine", "pitch") + (nudge?.chin.slump ?? 0));
+    bend(pose, spine, lat, at(t, "spine", "pitch") + (nudge ? nudge.chin.slump * nudge.share[i]! : 0));
     bend(pose, spine, up, at(t, "spine", "yaw"));
     bend(pose, spine, fwd, at(t, "spine", "roll"));
     faceForward(pose, heads, up);
     bendHeads(pose, heads, lat, at(t, "head", "pitch") + (nudge ? nudge.chin.nod * nudge.share[i]! : 0));
     bendHeads(pose, heads, up, at(t, "head", "yaw"));
     bendHeads(pose, heads, fwd, at(t, "head", "roll"));
-    const bow = at(t, "head", "bow") + (nudge?.chin.bow ?? 0);
+    const bow = at(t, "head", "bow") + (nudge ? nudge.chin.bow + nudge.steady[i]! : 0);
     const cheek = at(t, "head", "cheek") * (nudge?.chin.turned ?? 1);
     for (const h of heads) {
       const j = h.chain.at(-1)!;
       const bound = decompose(skel.world(j)).rotation;
       const muzzle = () => qRotate(qMul(pose.rotation(j), qConj(bound)), qRotate(qAxisAngle(up, -h.yaw), fwd));
       if (bow) bend(pose, h.chain, norm(cross(up, muzzle())), bow);
-      const level = nudge?.chin.level ?? 0;
+      const level = nudge ? nudge.chin.level * nudge.share[i]! : 0;
       if (level) bend(pose, [j], norm(cross(up, muzzle())), -level);
       if (cheek) bend(pose, h.chain, muzzle(), cheek);
     }
@@ -458,7 +462,7 @@ export function poseClip(rigFile: string, map: RigMap, rawSpec: ClipSpec, nudge?
       }
       pose.setOffset(offset);
     }
-    for (const c of tails) {
+    for (const c of tails.filter((c) => c.length)) {
       const swing = at(t, "tail", "swing");
       if (swing) pose.rotateWorld(c[0]!, qAxisAngle(lat, swing));
       bend(pose, c, lat, at(t, "tail", "pitch") + (nudge?.chin.tail ?? 0) + at(t, "tail", "curl") + perch.tail);
@@ -502,6 +506,9 @@ export function poseClip(rigFile: string, map: RigMap, rawSpec: ClipSpec, nudge?
         h[f] = armAt(t, "both", f) + armAt(t, which, f) + (nudge?.arms[a.id]?.[i]?.[f] ?? 0);
       poseArm(pose, a, h, map.frame);
     }
+    if (nudge?.raise)
+      for (const a of [...arms.plain, ...arms.jointed, ...(map.legs.length ? ripple : [])])
+        pose.rotateWorld(a.chain[0]!, qAxisAngle(lat, -nudge.raise * nudge.share[i]!));
     if (ripple.length) {
       const s = t / duration;
       const tuck = rippleTuck ? s * s * (3 - 2 * s) : 0;

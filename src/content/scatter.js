@@ -4,7 +4,7 @@ import { BIOMES } from '../v19/world.js'
 
 const at = (id) => BIOMES.findIndex((b) => b.name === id), SWAMP = at('swamp')
 /** Per biome: metres between the places a tree may stand, and the least and most of them that hold one, from the bare patches to the thick ones. */
-export const WOODS = { forest: [6.5, 0, 0.62], canyon: [11, 0.15, 0.7], jungle: [6, 0.05, 0.75], desert: [14, 0.2, 0.75], swamp: [6, 0.1, 0.75], snow: [7, 0.05, 0.7] }
+export const WOODS = { forest: [6.5, 0, 0.62], canyon: [9, 0.2, 0.75], jungle: [4.5, 0.15, 0.85], desert: [14, 0.2, 0.75], swamp: [6, 0.1, 0.75], snow: [7, 0.05, 0.7] }
 /** Per biome: metres between the places a lone boulder may stand. */
 const LONE = { forest: 34, canyon: 24, jungle: 38, desert: 30, swamp: 40, snow: 28 }
 const LONE_SHARE = 0.55, WALL_GAP = 26 // the share of those that hold one where stones gather; metres between boulders set in walls
@@ -46,8 +46,8 @@ export function candidates(g, owns, { palms, walls, picks, scales, sizes }) {
       const t = tree(ids[Math.floor(roll(x, z, 1) * ids.length)], name, x, 0, z), { foot, deep } = sizes[t.id], r = foot * t.scale
       if (p.edge < LEDGE + Math.max(0, r - 1) / 2 || p.way < WAY + Math.max(0, r - 1)) continue
       const f = footing(g, x, z, r)
-      // The foot must reach the ground all round it, and no bank may bury the trunk.
-      if (!(f.y - f.low < 0.6 * deep * t.scale && f.high - f.y < 0.7 + 0.6 * r) || !(b === SWAMP ? f.y >= p.water - 0.75 : f.low >= Math.max(1.6 + BANK, p.water + 0.1))) continue
+      // The foot, which narrows to a point, must reach the ground all round it, and no bank may bury the trunk.
+      if (!(f.y - f.low < 0.3 * deep * t.scale && f.high - f.y < 0.7 + 0.6 * r) || !(b === SWAMP ? f.y >= p.water - 0.75 : f.low >= Math.max(1.6 + BANK, p.water + 0.1))) continue
       t.y = f.y
       out.push(t)
     }
@@ -63,12 +63,17 @@ export function candidates(g, owns, { palms, walls, picks, scales, sizes }) {
   for (let i = 0; i < palms.length; i += 5) if (palms[i + 4] === PALM && owns(palms[i], palms[i + 2])) out.push(tree(picks.coast[Math.floor(roll(palms[i], palms[i + 2], 1) * picks.coast.length)], 'coast', palms[i], palms[i + 1] + SUNK, palms[i + 2]))
   // A boulder half in a wall: [x, z, the way out of the wall (nx, nz), rim, drop, run], as walk.json lists the tall walls between two floors.
   for (const [wx, wz, nx, nz, rim, drop, run] of walls) {
-    const size = Math.min(between([3, BOULDER[1]], roll(wx, wz, 21) ** 1.4), drop * 0.8), x = wx + nx * (Math.max(0, run) + size * 0.1), z = wz + nz * (Math.max(0, run) + size * 0.1), fx = x + nx * size * 0.5, fz = z + nz * size * 0.5
+    const size = Math.min(between([3, BOULDER[1]], roll(wx, wz, 21) ** 1.4), drop * 0.8), floor = rim - drop
+    // The plan's run is not the drawn wall's, so its foot is where the drawn ground comes down to the floor.
+    let far = 0
+    while (far < run + 8 && !(Math.abs(g.height(wx + nx * far, wz + nz * far) - floor) < 1.2)) far += 0.5
+    if (far >= run + 8) continue
+    const x = wx + nx * (far - size * 0.12), z = wz + nz * (far - size * 0.12), fx = x + nx * size * 0.5, fz = z + nz * size * 0.5
     if (!owns(x, z) || roll(wx, wz, 22) > 0.4 || g.wayFrom(x, z) < size * 0.6 + 1.2) continue
     const front = g.at(fx, fz)
     if (!front) continue
-    const y = g.height(fx, fz)
-    if (Math.abs(y - (rim - drop)) < 2 && y >= Math.max(1.6, front.water)) out.push(boulder(BIOMES[front.biome].name, x, y, z, size, true))
+    const y = Math.min(...[-0.9, 0, 0.9].map((a) => g.height(x + (nx * Math.cos(a) - nz * Math.sin(a)) * size * 0.45, z + (nz * Math.cos(a) + nx * Math.sin(a)) * size * 0.45)))
+    if (Math.abs(y - floor) < 2 && y >= Math.max(1.6, front.water)) out.push(boulder(BIOMES[front.biome].name, x, y, z, size, true))
   }
   return out
 }

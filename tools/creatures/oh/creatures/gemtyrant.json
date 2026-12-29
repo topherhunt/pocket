@@ -29,6 +29,9 @@
   "oh_idle": {
    "wingBeat": 0.09,
    "wingFreq": 1
+  },
+  "oh_fly": {
+   "wingRoll": -0.5
   }
  }
 }

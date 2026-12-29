@@ -6,7 +6,9 @@
   "oh_attack": "serpent/attack-coil-spring",
   "oh_knockdown": "serpent/serpent-knockdown-slam-short",
   "oh_knockdown2": "serpent/serpent-knockdown-roll",
-  "oh_alert": "serpent/alert"
+  "oh_alert": "serpent/alert",
+  "oh_eat": "serpent/eat",
+  "oh_sleep": "serpent/sleep-coil"
  },
  "tweaks": {
   "oh_attack": {
@@ -15,5 +17,13 @@
     "returns": true
    }
   }
+ },
+ "ships": {
+  "attack": [
+   "attack"
+  ],
+  "hit": [
+   "flinch"
+  ]
  }
 }

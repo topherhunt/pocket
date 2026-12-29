@@ -7,7 +7,8 @@
   "oh_attack": "bird/attack-talon",
   "oh_attack2": "bird/attack-double-peck",
   "oh_knockdown": "wyvern/air-knockdown-topple",
-  "oh_sleep": "wyvern/sleep"
+  "oh_sleep": "wyvern/sleep",
+  "oh_eat": "wyvern/eat"
  },
  "tweaks": {
   "oh_run": {

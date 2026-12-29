@@ -6,7 +6,8 @@
   "oh_attack": "serpent/serpent-attack-flop",
   "oh_knockdown": "serpent/serpent-knockdown-toss",
   "oh_sleep": "serpent/sleep-coil",
-  "oh_alert": "serpent/alert"
+  "oh_alert": "serpent/alert",
+  "oh_eat": "serpent/eat"
  },
  "tweaks": {
   "oh_alert": {

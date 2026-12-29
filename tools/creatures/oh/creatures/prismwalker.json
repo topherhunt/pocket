@@ -7,7 +7,8 @@
   "oh_attack2": "quadruped/heavy-attack-ram",
   "oh_sleep": "quadruped/hoof-sleep",
   "oh_run": "quadruped/heavy-bound",
-  "oh_alert": "quadruped/heavy-alert"
+  "oh_alert": "quadruped/heavy-alert",
+  "oh_eat": "quadruped/eat"
  },
  "tweaks": {
   "oh_walk": {

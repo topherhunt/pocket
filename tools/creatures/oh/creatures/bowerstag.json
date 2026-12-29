@@ -6,7 +6,8 @@
   "oh_attack": "quadruped/hoof-attack-antler-sweep",
   "oh_knockdown": "quadruped/odd-knockdown-side",
   "oh_sleep": "quadruped/hoof-sleep",
-  "oh_run": "quadruped/heavy-bound"
+  "oh_run": "quadruped/heavy-bound",
+  "oh_eat": "quadruped/eat"
  },
  "tweaks": {
   "oh_walk": {

@@ -112,6 +112,11 @@ const rosterKit = () => rosterLoad ??= loadRoster().then(({ roster, geo, anim, a
 
 const vatFrame = (body) => frameOf(new THREE.Box3(new THREE.Vector3(...body.bounds.min), new THREE.Vector3(...body.bounds.max)), 0)
 
+const vatStats = ({ roster }, key) => {
+  const { tile, w, h } = roster.atlas
+  return `${roster.forms[key].lods[0].tris.toLocaleString()} triangles · texture: a ${tile} px tile of the shared ${w}×${h} creature atlas`
+}
+
 function vatBody(kit, key, clipName) {
   const body = kit.roster.forms[key], clip = body.clips[clipName], base = kit.geometry(key)
   const g = new THREE.BufferGeometry()
@@ -130,9 +135,7 @@ function vatBody(kit, key, clipName) {
     A.setXYZW(0, clip.start, clip.loop ? clip.frames : -clip.frames, at, body.joints)
     A.needsUpdate = true
   }
-  const { tile, w, h: ah } = kit.roster.atlas
-  const stats = `${body.lods[0].tris.toLocaleString()} triangles · texture: a ${tile} px tile of the shared ${w}×${ah} creature atlas`
-  return { root: mesh, tick, frame: vatFrame(body), stats, dispose: () => g.dispose() }
+  return { root: mesh, tick, frame: vatFrame(body), stats: vatStats(kit, key), dispose: () => g.dispose() }
 }
 
 // A GLB is loaded once and cloned per view; its materials become the game's matte Lambert, which also keeps TRELLIS's guessed metalness from
@@ -254,7 +257,7 @@ async function clipsOf(a) {
 async function makeBody(a, clip) {
   if (a.view.nature) return natureBody(a.view.nature, 0, clip)
   if (a.view.code === 'egg') return eggBody(clip)
-  if (a.view.vat) return vatBody(await rosterKit(), a.view.vat, clip)
+  if (a.view.vat) return vatBody(await rosterKit(), a.view.vat, clip ?? 'idle') // null once every clip it has is a candidate's
   return glbBody(await loadGlb(a.view.glb), clip)
 }
 
@@ -265,7 +268,7 @@ const ohKind = (clip) => /^oh_([a-z]+)\d*$/.exec(clip)[1]
 const ohBody = async (a, clip) => {
   const gltf = await loadGlb(a.oh)
   const body = glbBody(gltf, clip, OH_LOOPS.includes(ohKind(clip)) ? null : 0.8)
-  return { ...body, frame: travelFrame(gltf, clip) }
+  return { ...body, stats: vatStats(await rosterKit(), a.view.vat), frame: travelFrame(gltf, clip) }
 }
 
 /** The frame of a clip whose root bone travels: the resting body's box, stretched over the ground and up as far as the root goes. */

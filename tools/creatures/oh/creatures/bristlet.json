@@ -8,7 +8,8 @@
   "oh_attack2": "quadruped/hoof-attack-gore",
   "oh_knockdown": "quadruped/low-knockdown-roll",
   "oh_sleep": "quadruped/side-sleep",
-  "oh_alert": "quadruped/lookout"
+  "oh_alert": "quadruped/lookout",
+  "oh_eat": "quadruped/eat"
  },
  "tweaks": {
   "oh_walk": {
@@ -34,6 +35,11 @@
   "oh_attack2": {
    "scale": {
     "root": 0.7
+   }
+  },
+  "oh_sleep": {
+   "fit": {
+    "lies": "chin"
    }
   }
  },

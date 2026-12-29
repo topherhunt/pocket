@@ -442,10 +442,10 @@ for (const reaction of ['defend', 'display']) {
   check(fights >= 2 && bad.length === 0, 'no notice inside a fight\'s circle: nothing reacts to her during a fight and what stood in the circle walks out of it', bad.length ? bad.join('; ') : `${fights} fights, ${insideTotal} creatures walked out`)
 }
 
-// Brookrunner and Weirwright live on the bank and swim for fun: both, by turns, and the same on every client.
-{
+// The amphibious families live on the bank and swim for fun: both, by turns, and the same on every client.
+for (const [family, names, least, most] of [['Weirwright', 'Brookrunners and Weirwrights', 0.2, 0.6], ['Dirgetoad', 'Bogpips and Dirgetoads', 0.4, 0.6]]) {
   const night = (seconds) => ({ day: 2, hour: 22, seconds })
-  const seen = { bank: 0, water: 0, frolic: 0 }, both = new Set(), bad = []
+  const spent = new Map(), bad = []
   let agreed = 0, apart = 0, jump = 0
   const homes = spots(400, 71, (x, z) => { for (let a = 0; a < 8; a++) if (WI.waterLevel(x + 15 * Math.cos(a), z + 15 * Math.sin(a)) !== null) return true; return false })
   let packs = 0
@@ -453,21 +453,21 @@ for (const reaction of ['defend', 'display']) {
     if (packs >= 4) break
     const you = { ...spot, yaw: 0 }, w = WI.newWorld()
     w.warm(you, night(0))
-    const mine = w.creatures.filter((c) => c.amphibious && !c.resting)
+    const mine = w.creatures.filter((c) => c.family === family && !c.resting)
     if (!mine.length) continue
     packs++
     for (const o of w.creatures) o.calmUntil = Infinity
-    const was = new Map(), last = new Map()
+    const last = new Map()
     for (let t = 0.25; t <= 300; t += 0.25) {
       w.update(you, night(t), 0.25)
       for (const c of mine) {
         if (c.mode !== 'wander' || c.rejoin !== null || c.dying !== null) { last.delete(c.id); continue }
         const wl = WI.waterLevel(c.x, c.z), deep = wl === null ? 0 : wl - WI.height(c.x, c.z)
         if (c.swims !== deep > c.draft) bad.push(`${c.form} ${c.swims ? 'swims' : 'walks'} in ${deep.toFixed(2)} m`)
-        seen[c.swims ? 'water' : 'bank']++
-        if (c.swims && c.anim === 'walk') seen.frolic++
-        was.set(c.id, (was.get(c.id) ?? 0) | (c.swims ? 1 : 2))
-        if (was.get(c.id) === 3) both.add(c.id)
+        const own = spent.get(c.id) ?? { bank: 0, water: 0, frolic: 0 }
+        spent.set(c.id, own)
+        own[c.swims ? 'water' : 'bank']++
+        if (c.swims && c.anim === 'walk') own.frolic++
         const l = last.get(c.id)
         if (l) jump = Math.max(jump, Math.hypot(c.x - l.x, c.z - l.z) / 0.25 / c.walkV)
         last.set(c.id, { x: c.x, z: c.z })
@@ -482,10 +482,13 @@ for (const reaction of ['defend', 'display']) {
       apart = Math.max(apart, Math.hypot(c.x - o.x, c.z - o.z) + (c.swims === o.swims ? 0 : 99))
     }
   }
-  check(both.size >= 3 && seen.water > 0.15 * seen.bank && seen.frolic > 0, 'Brookrunners and Weirwrights spend time on the bank and in the water', `${both.size} did both; ${JSON.stringify(seen)} samples in ${packs} groups`)
-  check(bad.length === 0, 'each swims wherever the water floats it and walks elsewhere', bad.slice(0, 3).join('; '))
-  check(jump < 1.6, 'and never jumps', `fastest ${jump.toFixed(2)} of its walking speed`)
-  check(agreed > 0 && apart <= 0.05, 'and a client that arrives later sees it in the same place', `${agreed} creatures, worst ${apart.toFixed(3)} m`)
+  // Only those with water in reach: a pond too shallow to float in keeps a group ashore.
+  const swam = [...spent.values()].filter((o) => o.water > 0), sum = (k) => swam.reduce((n, o) => n + o[k], 0)
+  const share = sum('water') / (sum('water') + sum('bank')), both = swam.filter((o) => o.bank > 0).length
+  check(both >= 3 && share >= least && share <= most && sum('frolic') > 0, `${names} near water spend ${100 * least}-${100 * most}% of their time in it, some of that swimming about`, `${(100 * share).toFixed(0)}%; ${both} of ${spent.size} did both, in ${packs} groups`)
+  check(bad.length === 0, `${names} swim wherever the water floats them and walk elsewhere`, bad.slice(0, 3).join('; '))
+  check(jump < 1.6, `${names} never jump`, `fastest ${jump.toFixed(2)} of its walking speed`)
+  check(agreed > 0 && apart <= 0.05, `a client that arrives later sees ${names} in the same place`, `${agreed} creatures, worst ${apart.toFixed(3)} m`)
 }
 
 // The schedule is a function of the room's time alone: a slow client and a fast one agree on every creature out of notice range.

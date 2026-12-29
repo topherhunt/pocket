@@ -5,7 +5,8 @@
   "oh_flinch": "wyvern/air-flinch",
   "oh_attack2": "wyvern/air-attack-flail",
   "oh_knockdown": "wyvern/air-knockdown-rollback",
-  "oh_sleep": "wyvern/sleep"
+  "oh_sleep": "wyvern/sleep",
+  "oh_eat": "wyvern/eat"
  },
  "tweaks": {
   "oh_walk": {

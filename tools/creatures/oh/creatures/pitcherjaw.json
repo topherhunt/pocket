@@ -5,7 +5,8 @@
   "oh_attack": "insect/insect-attack-pitcher-gulp",
   "oh_flinch": "insect/insect-flinch-stem",
   "oh_knockdown": "insect/insect-knockdown-wilt",
-  "oh_sleep": "insect/sleep"
+  "oh_sleep": "insect/sleep",
+  "oh_eat": "insect/eat"
  },
  "tweaks": {
   "oh_idle": {
@@ -17,7 +18,7 @@
    "bodyBob": 0.008
   },
   "oh_walk": {
-   "stride": 0.08,
+   "stride": 0.14,
    "crouch": 0.06,
    "rippleLift": 0.4,
    "rippleSwing": 0.3,

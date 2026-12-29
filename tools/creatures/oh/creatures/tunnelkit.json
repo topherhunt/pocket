@@ -4,11 +4,12 @@
   "oh_walk": "quadruped/heavy-walk",
   "oh_sleep": "quadruped/heavy-curl",
   "oh_run": "quadruped/heavy-bound",
-  "oh_alert": "quadruped/heavy-alert"
+  "oh_alert": "quadruped/heavy-alert",
+  "oh_eat": "quadruped/eat"
  },
  "tweaks": {
   "oh_walk": {
-   "stride": 0.1,
+   "stride": 0.284,
    "crouch": 0.06
   },
   "oh_idle": {

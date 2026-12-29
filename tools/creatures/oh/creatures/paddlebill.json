@@ -18,7 +18,7 @@
    "fit": {}
   },
   "oh_walk": {
-   "stride": 0.2,
+   "stride": 0.3,
    "crouch": 0.06,
    "stepHeight": 0.06
   },

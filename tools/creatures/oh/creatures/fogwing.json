@@ -8,7 +8,6 @@
   "oh_flinch": "flyer/air-moth-flinch",
   "oh_sleep": "insect/sleep"
  },
- "tweaks": {},
  "own": {
   "oh_knockdown": {
    "kind": "pose",
@@ -27,7 +26,7 @@
      0.45,
      0.65,
      1.5,
-     2.0
+     2
     ],
     "returns": true
    },
@@ -364,7 +363,7 @@
        "roll": 0.18
       },
       "wings": {
-       "spread": 1.0
+       "spread": 1
       },
       "head": {
        "roll": 0.45
@@ -404,6 +403,13 @@
      }
     }
    ]
+  }
+ },
+ "tweaks": {
+  "oh_sleep": {
+   "fit": {
+    "lies": "chin"
+   }
   }
  }
 }

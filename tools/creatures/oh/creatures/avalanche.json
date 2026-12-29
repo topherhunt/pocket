@@ -8,7 +8,8 @@
   "oh_sleep": "quadruped/low-sleep",
   "oh_run": "quadruped/low-run-scuttle",
   "oh_knockdown2": "quadruped/low-knockdown-roll",
-  "oh_alert": "quadruped/lookout"
+  "oh_alert": "quadruped/lookout",
+  "oh_eat": "quadruped/low-eat"
  },
  "tweaks": {
   "oh_walk": {

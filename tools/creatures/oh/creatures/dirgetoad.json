@@ -7,19 +7,23 @@
   "oh_sleep": "quadruped/low-sleep",
   "oh_attack2": "quadruped/low-attack-bodyslam",
   "oh_knockdown2": "quadruped/low-knockdown-slam",
-  "oh_alert": "quadruped/lookout"
+  "oh_alert": "quadruped/lookout",
+  "oh_eat": "quadruped/low-eat",
+  "oh_swim": "quadruped/low-swim",
+  "oh_swimidle": "quadruped/swim-idle"
  },
  "tweaks": {
   "oh_walk": {
-   "stride": 0.18,
-   "stepHeight": 0.1,
-   "crouch": 0.07,
-   "bodyBob": 0.03,
-   "spineFlex": 0.15,
+   "stride": 0.2,
+   "stepHeight": 0.13,
+   "crouch": 0.1,
+   "bodyBob": 0.05,
+   "spineFlex": 0.3,
    "headPitch": -0.12,
+   "headBob": 0.08,
    "tailPitch": 0,
    "tailLift": 0,
-   "toeOff": 0
+   "toeOff": 0.15
   },
   "oh_flinch": {
    "scale": {

@@ -7,7 +7,8 @@
   "oh_attack": "wyvern/air-attack-pound",
   "oh_attack2": "wyvern/air-attack-haymaker",
   "oh_knockdown": "wyvern/air-knockdown-topple",
-  "oh_sleep": "wyvern/sleep"
+  "oh_sleep": "wyvern/sleep",
+  "oh_eat": "wyvern/eat"
  },
  "tweaks": {
   "oh_run": {
@@ -26,6 +27,11 @@
   },
   "oh_idle": {
    "duration": 3.8
+  },
+  "oh_sleep": {
+   "fit": {
+    "lies": "chin"
+   }
   }
  },
  "own": {}

@@ -14,6 +14,7 @@ One small step at a time, each waiting for Topher: ideas in text, then concept a
 | Human, jungle | picked from its own concept art; the inn, the four shops and the nine houses are meshed and approved (2026-12-20) |
 | Human, desert | picked from its own concept art; the inn, the four shops and the nine houses are meshed and approved (2026-12-20) |
 | Human, canyon | picked from its own concept art; the inn, the four shops and the nine houses are meshed and approved (2026-12-20) |
+| Leafkin | first concept art, awaiting Topher's picks (`tools/concept/villages-leafkin.json`) |
 | Everything else | ideas in text |
 
 Art: `tools/concept/villages-desert.json`, `villages-canyon.json`, `villages-jungle.json` and `villages-swamp.json` (FLUX 3.1), `villages-v2.json` (forest and snow, gritty 3D look, made to be meshed) and `villages-v1.json` (hand-drawn look, kept), each output in `../art/` under its own name; browse both in `../art/index.html`. Each building to be meshed first gets a picture of its own, redrawn from its crop of the lineup with any fix asked for (`tools/concept/villages-mesh.json`), because the mesher reads one building per image. View the meshes in `/models.html` on the dev server.
@@ -68,7 +69,7 @@ Where a nonhuman people has the same trade, it keeps the signature and the emble
 | Windsworn | Nests clinging to spires and cliff ledges, leaning over the drop | teardrops on spikes | rust red | a spire with wooden vanes fanned like a wing |
 | Mirefolk | Dugouts in the swamp's ground, many of them in the carcasses and shells of huge dead beasts | low, spiny, half sunk | egg-glow teal | a hatchery in the largest shell |
 | Bonewardens | Snowy mounds with horns for chimneys and flowers on the roof | mounds and horns | wildflowers | a hall entered through a giant ribcage |
-| Leafkin | Pinecones, acorn caps and stolen human things | lumpy hats | stolen brass | a house in a ship's bell |
+| Leafkin | Crooked giant tree stumps under leaf and forest-litter roofs, with stolen human things built in (00 "Leafkin villages stand in the world, in giant stumps") | lumpy hats | stolen brass | the elder's hall under a stolen village bell (proposal) |
 | Rememberers | Melted black stone full of holes, no lit windows | dripping wax | violet grooves | a giant stone listening horn |
 
 Notes from Topher (2026-12-16):

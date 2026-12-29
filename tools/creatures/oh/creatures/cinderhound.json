@@ -2,8 +2,7 @@
  "clips": {
   "oh_idle": "quadruped/idle",
   "oh_walk": "quadruped/walk",
-  "oh_attack": "quadruped/hound-attack-breath",
-  "oh_attack2": "quadruped/hound-attack-pounce",
+  "oh_attack": "quadruped/hound-attack-pounce",
   "oh_flinch": "quadruped/flinch",
   "oh_knockdown": "quadruped/knockdown-broadside",
   "oh_sleep": "quadruped/curl",
@@ -33,5 +32,6 @@
     "head": 0.65
    }
   }
- }
+ },
+ "ships": {}
 }

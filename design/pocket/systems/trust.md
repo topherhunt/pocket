@@ -130,7 +130,7 @@ Standing decides how a settlement treats you, in seven bands (proposal). NPCs sh
 | `keeper` | Confidant | Whoever holds a people's true piece |
 | `inner` | Sworn | Whoever keeps what a people tells no outsider |
 
-So a stranger walks into a Windsworn aerie at 45, just inside Wary: its people will talk, guardedly. The Rememberers start Cold at 35, where nobody talks but the stranded, and it takes +10 of witnessed good to be spoken to. You have to win a people's trust before they share much: a quest that crosses to another people asks Warm, 30% of them Confidant and 10% Sworn.
+So a stranger walks into a Windsworn aerie at 45, just inside Wary: its people will talk, guardedly. The Leafkin are the exception: too shy to talk or trade until you are Warm, though their inn takes you in (`economy.md` "The Leafkin shops"). The Rememberers start Cold at 35, where nobody talks but the stranded, and it takes +10 of witnessed good to be spoken to. You have to win a people's trust before they share much: a quest that crosses to another people asks Warm, 30% of them Confidant and 10% Sworn.
 
 **Caretakers.** A caretaker's trust in you for eggs (eggs.md, 0-100) is their settlement's standing: typical at 50, never cheating at 100.
 

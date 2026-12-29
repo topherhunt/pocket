@@ -13,15 +13,16 @@
  },
  "tweaks": {
   "oh_walk": {
-   "stride": 0.18,
-   "stepHeight": 0.1,
-   "crouch": 0.07,
-   "bodyBob": 0.03,
-   "spineFlex": 0.15,
+   "stride": 0.15,
+   "stepHeight": 0.13,
+   "crouch": 0.1,
+   "bodyBob": 0.06,
+   "spineFlex": 0.3,
    "headPitch": -0.12,
+   "headBob": 0.08,
    "tailPitch": 0,
    "tailLift": 0,
-   "toeOff": 0
+   "toeOff": 0.15
   },
   "oh_fly": {
    "crouch": -0.9,

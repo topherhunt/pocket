@@ -5,8 +5,9 @@
   "oh_flinch": "quadruped/flinch",
   "oh_knockdown": "quadruped/odd-knockdown-flop",
   "oh_idle": "quadruped/idle",
-  "oh_sleep": "quadruped/sleep",
-  "oh_alert": "quadruped/lookout"
+  "oh_sleep": "quadruped/side-sleep",
+  "oh_alert": "quadruped/lookout",
+  "oh_eat": "quadruped/eat"
  },
  "tweaks": {
   "oh_flinch": {
@@ -23,6 +24,11 @@
   "oh_knockdown": {
    "scale": {
     "legs": 0.6
+   }
+  },
+  "oh_sleep": {
+   "fit": {
+    "lies": "chin"
    }
   }
  }

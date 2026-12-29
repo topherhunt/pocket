@@ -4,7 +4,9 @@
   "oh_walk": "serpent/move",
   "oh_attack": "serpent/serpent-snail-attack",
   "oh_flinch": "serpent/serpent-snail-flinch",
-  "oh_knockdown": "serpent/serpent-snail-knockdown"
+  "oh_knockdown": "serpent/serpent-snail-knockdown",
+  "oh_eat": "serpent/eat",
+  "oh_sleep": "serpent/sleep-coil"
  },
  "tweaks": {
   "oh_walk": {

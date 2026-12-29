@@ -95,6 +95,33 @@ Never stocked (earned, not bought): `hearthwake-elixir`, `hush-incense`, `sleep-
 
 **Services**, priced in coin: inn room 8, meal 3; the handler's relearn-a-move fee by creature tier H 10, C 20, S 40, F 80, A 150; the enchanter's slot (`slotPrice`, 10 rising 2 a slot, and a builder relic) and retune (`retuneFee`, 5-10 for half of enchanters), both straight from `pocket.js`; the alchemist's crafts at 15 (flare gun), 10 (charge pack), 5 (glowstone, seeker needle). The alchemist's egg-keeping fee (15-30) is `eggs.js`'s.
 
+### The Leafkin shops
+
+Ruled in `../00-requirements.md` "Leafkin villages stand in the world, in giant stumps"; not built. Amounts and names are proposals.
+
+**Welcomed** means honour with the Leafkin of 55 or more, the Warm band where `trust.md`'s posture turns to welcome. They start you at 47.5. Walking in with your creatures out and letting them play is the way up.
+
+| Shop | Before you are welcomed | After |
+|---|---|---|
+| Guest nest (inn) | A bed, paid by leaving coins in the bowl by the door. Nobody talks | Mushroom tea, and rumours of the wild: nests, rare creatures, lost portals, and at high trust the Vault's buried road |
+| Swapper (trading post) | Hides and refuses you | A daily jumble of "found" human goods, bog iron and lodestone |
+| Brewhouse (alchemist), kept by the mushroom priest | Hides and refuses you | Moods and senses: sleep powder, hush incense, calming draught, night-sight drops, forest ingredients, the draughts below, and brewing at the priest's pot. No strong healing |
+
+- **Coins are small shinies.** They take coin because it glints, so the ordinary shop code serves. Later, real shinies buy the special deals, and jade outranks diamond.
+- **The swapper insists nothing is stolen.** Later, the shelf sometimes holds a thing a human villager is missing: buy it back, trade for it or tell on them.
+- **The brewhouse's contradiction.** Its brews make a wild creature easier to tame, yet the Leafkin think sealing one a drowning. They sell them so that you need not fight.
+- **The sick ring.** Later, the brewhouse's shelves are nearly bare until the mushroom ring is cured (`../quests/spine.md`).
+
+Sold only by Leafkin:
+
+| Draught | What it does | Standing |
+|---|---|---|
+| Seeing-cap draught | Shows every point of interest within about 500 m for a short while, as Aurora's fly agaric did (`src/v2/eating.js`) | ruled; name and amounts proposed |
+| Stinkhorn draught | Wild creatures keep their distance for a while. You reek, and your own creatures make a show of minding | ruled; name and amounts proposed |
+| Softfoot tea | Wild creatures notice you only from much closer | proposal |
+| Gigglecap | A wild foe loses a round to a laughing fit | proposal |
+| Honeydew lure | Draws one of the area's rarer creatures to where you pour it | proposal |
+
 ### In the towns
 
 Every town has an inn and a trading post; the alchemist, enchanter and handler are dealt per town (`layoutTown` shop rolls) with a forced pass in `layoutTowns` so every biome has each. Roles are on each building (`b.role`: innkeeper, alchemist, enchanter, handler, trader) and in `town.roles` (role to building index); `src/v2/shops/roles.js` holds the role, shop, keeper-body and sign tables. A shop's doorstep sign is a prop (`sign-inn`, `-alchemist`, `-enchanter`, `-handler`, `-trading-post`; the smithy has none), merged into the town's prop draw, and an inn also has a `mailbox`. Inn storage and wild treasure both draw the one `treasure-chest`. The keeper stands at the counter (a folk-class body, so never a guard).

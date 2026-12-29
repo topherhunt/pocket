@@ -1,0 +1,224 @@
+{
+ "kind": "pose",
+ "note": "A crab at its food: hunkered down over it, one pincer picking at the ground while the other passes a bite up to the mouth, turn about. For a body whose face is set in it, which cannot bend its head down.",
+ "samples": 44,
+ "duration": 3.2,
+ "limits": {
+  "hipLimit": 2.1,
+  "fold": 2.9,
+  "give": true
+ },
+ "keys": [
+  {
+   "t": 0,
+   "pose": {
+    "root": {
+     "lift": -0.09,
+     "pitch": 0.2
+    },
+    "arms": {
+     "left": {
+      "pitch": 0.25000000000000006,
+      "spread": -0.05
+     },
+     "right": {
+      "pitch": -0.35,
+      "spread": -0.35
+     }
+    },
+    "head": {
+     "pitch": 0.25,
+     "yaw": -0.08
+    }
+   }
+  },
+  {
+   "t": 0.35,
+   "pose": {
+    "root": {
+     "lift": -0.09,
+     "pitch": 0.2,
+     "roll": 0.02
+    },
+    "arms": {
+     "left": {
+      "pitch": 0.10000000000000003,
+      "spread": -0.05
+     },
+     "right": {
+      "pitch": -0.25,
+      "spread": -0.35
+     }
+    },
+    "head": {
+     "pitch": 0.3,
+     "yaw": -0.1
+    }
+   }
+  },
+  {
+   "t": 0.8,
+   "pose": {
+    "root": {
+     "lift": -0.09,
+     "pitch": 0.2
+    },
+    "arms": {
+     "left": {
+      "pitch": -0.35,
+      "spread": -0.35
+     },
+     "right": {
+      "pitch": 0.25000000000000006,
+      "spread": -0.05
+     }
+    },
+    "head": {
+     "pitch": 0.25,
+     "yaw": 0.08
+    }
+   }
+  },
+  {
+   "t": 1.15,
+   "pose": {
+    "root": {
+     "lift": -0.09,
+     "pitch": 0.2,
+     "roll": -0.02
+    },
+    "arms": {
+     "left": {
+      "pitch": -0.25,
+      "spread": -0.35
+     },
+     "right": {
+      "pitch": 0.10000000000000003,
+      "spread": -0.05
+     }
+    },
+    "head": {
+     "pitch": 0.3,
+     "yaw": 0.1
+    }
+   }
+  },
+  {
+   "t": 1.6,
+   "pose": {
+    "root": {
+     "lift": -0.09,
+     "pitch": 0.2
+    },
+    "arms": {
+     "left": {
+      "pitch": 0.25000000000000006,
+      "spread": -0.05
+     },
+     "right": {
+      "pitch": -0.35,
+      "spread": -0.35
+     }
+    },
+    "head": {
+     "pitch": 0.25,
+     "yaw": -0.08
+    }
+   }
+  },
+  {
+   "t": 1.95,
+   "pose": {
+    "root": {
+     "lift": -0.09,
+     "pitch": 0.2,
+     "roll": 0.02
+    },
+    "arms": {
+     "left": {
+      "pitch": 0.10000000000000003,
+      "spread": -0.05
+     },
+     "right": {
+      "pitch": -0.25,
+      "spread": -0.35
+     }
+    },
+    "head": {
+     "pitch": 0.3,
+     "yaw": -0.1
+    }
+   }
+  },
+  {
+   "t": 2.4,
+   "pose": {
+    "root": {
+     "lift": -0.09,
+     "pitch": 0.2
+    },
+    "arms": {
+     "left": {
+      "pitch": -0.35,
+      "spread": -0.35
+     },
+     "right": {
+      "pitch": 0.25000000000000006,
+      "spread": -0.05
+     }
+    },
+    "head": {
+     "pitch": 0.25,
+     "yaw": 0.08
+    }
+   }
+  },
+  {
+   "t": 2.75,
+   "pose": {
+    "root": {
+     "lift": -0.09,
+     "pitch": 0.2,
+     "roll": -0.02
+    },
+    "arms": {
+     "left": {
+      "pitch": -0.25,
+      "spread": -0.35
+     },
+     "right": {
+      "pitch": 0.10000000000000003,
+      "spread": -0.05
+     }
+    },
+    "head": {
+     "pitch": 0.3,
+     "yaw": 0.1
+    }
+   }
+  },
+  {
+   "t": 3.2,
+   "pose": {
+    "root": {
+     "lift": -0.09,
+     "pitch": 0.2
+    },
+    "arms": {
+     "left": {
+      "pitch": 0.25000000000000006,
+      "spread": -0.05
+     },
+     "right": {
+      "pitch": -0.35,
+      "spread": -0.35
+     }
+    },
+    "head": {
+     "pitch": 0.25,
+     "yaw": -0.08
+    }
+   }
+  }
+ ]
+}

@@ -6,11 +6,12 @@
   "oh_flinch": "quadruped/low-flinch-heavy",
   "oh_sleep": "quadruped/low-sleep",
   "oh_attack2": "quadruped/low-attack-snap",
-  "oh_knockdown2": "quadruped/low-knockdown-slam"
+  "oh_knockdown2": "quadruped/low-knockdown-slam",
+  "oh_eat": "quadruped/low-eat"
  },
  "tweaks": {
   "oh_walk": {
-   "stride": 0.1,
+   "stride": 0.137,
    "stepHeight": 0.06
   }
  },

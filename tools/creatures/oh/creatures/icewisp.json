@@ -6,7 +6,6 @@
   "oh_attack2": "floater/air-attack-engulf",
   "oh_flinch": "floater/air-flinch"
  },
- "tweaks": {},
  "own": {
   "oh_knockdown": {
    "kind": "pose",
@@ -107,7 +106,7 @@
        "pitch": -0.2
       },
       "tail": {
-       "pitch": 2.0,
+       "pitch": 2,
        "curl": 0
       },
       "wings": {
@@ -178,7 +177,7 @@
        "curl": 0
       },
       "wings": {
-       "spread": 2.0
+       "spread": 2
       }
      }
     },

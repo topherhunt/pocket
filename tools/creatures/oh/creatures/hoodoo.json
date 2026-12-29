@@ -6,7 +6,8 @@
   "oh_attack": "insect/insect-attack-pillar-slam",
   "oh_flinch": "insect/insect-flinch-stone",
   "oh_knockdown": "insect/insect-knockdown-pillar",
-  "oh_sleep": "insect/sleep"
+  "oh_sleep": "insect/sleep",
+  "oh_eat": "insect/eat"
  },
  "tweaks": {
   "oh_idle": {

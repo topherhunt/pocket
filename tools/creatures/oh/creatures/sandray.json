@@ -1,6 +1,5 @@
 {
  "clips": {},
- "tweaks": {},
  "own": {
   "oh_idle": {
    "airborne": true,
@@ -12,7 +11,7 @@
    "note": "Hovering: slow rolling beats of its fins hold it in the air as the long tail sways.",
    "duration": 2.4,
    "samples": 40,
-   "crouch": -4.0,
+   "crouch": -4,
    "bodyBob": 0.15,
    "bobFreq": 1,
    "bobPhase": 1.57,
@@ -33,7 +32,7 @@
    "note": "Flying fast: deep strokes of both fins with the tail streaming and whipping behind.",
    "duration": 0.9,
    "samples": 36,
-   "crouch": -4.0,
+   "crouch": -4,
    "bodyBob": 0.17500000000000002,
    "bobFreq": 1,
    "bobPhase": 1.57,
@@ -47,7 +46,7 @@
   "oh_attack": {
    "kind": "pose",
    "flow": true,
-   "crouch": -4.0,
+   "crouch": -4,
    "note": "Swooping bite: it beats up and back, then dives down onto the target with its fins swept, latches on with the mouth under it and shudders as it drains, then peels away.",
    "samples": 60,
    "keys": [
@@ -87,7 +86,7 @@
      "hit": true,
      "pose": {
       "root": {
-       "lift": 2.0,
+       "lift": 2,
        "fore": 0.75,
        "pitch": 0.5
       },
@@ -147,7 +146,7 @@
      "t": 1.22,
      "pose": {
       "root": {
-       "lift": 2.0,
+       "lift": 2,
        "fore": 0.25,
        "pitch": -0.25
       },
@@ -172,7 +171,7 @@
   "oh_attack2": {
    "kind": "pose",
    "flow": true,
-   "crouch": -4.0,
+   "crouch": -4,
    "note": "Tail lash: the ray rears and spins half round, and the barbed tail comes over and whips down across the target.",
    "samples": 56,
    "keys": [
@@ -201,7 +200,7 @@
      "hit": true,
      "pose": {
       "root": {
-       "lift": 4.0,
+       "lift": 4,
        "fore": 0.45,
        "pitch": 0.9
       },
@@ -260,7 +259,7 @@
   "oh_flinch": {
    "kind": "pose",
    "flow": true,
-   "crouch": -4.0,
+   "crouch": -4,
    "note": "Struck: it is knocked back and up with its fins thrown forward, rocks, and steadies.",
    "samples": 30,
    "keys": [
@@ -324,7 +323,7 @@
    "note": "Flying fast: deep strokes of both fins with the tail streaming and whipping behind.",
    "duration": 0.9,
    "samples": 36,
-   "crouch": -4.0,
+   "crouch": -4,
    "bodyBob": 0.17500000000000002,
    "bobFreq": 1,
    "bobPhase": 1.57,
@@ -338,7 +337,7 @@
   "oh_knockdown": {
    "kind": "pose",
    "flow": true,
-   "crouch": -4.0,
+   "crouch": -4,
    "note": "Swatted out of the air: it flips end over wing, slaps flat on the ground, lies stunned, then ripples its wings and peels back up to hover.",
    "samples": 64,
    "loops": false,
@@ -477,7 +476,7 @@
      "t": 1.82,
      "pose": {
       "root": {
-       "lift": -3.0,
+       "lift": -3,
        "pitch": -0.2
       },
       "wings": {
@@ -492,7 +491,7 @@
      "t": 2.05,
      "pose": {
       "root": {
-       "lift": 1.0,
+       "lift": 1,
        "fore": -0.25,
        "pitch": -0.3
       },

@@ -6,7 +6,8 @@
   "oh_flinch": "quadruped/heavy-flinch",
   "oh_sleep": "quadruped/heavy-curl",
   "oh_alert": "quadruped/heavy-alert",
-  "oh_run": "quadruped/heavy-bound"
+  "oh_run": "quadruped/heavy-bound",
+  "oh_eat": "quadruped/eat"
  },
  "tweaks": {
   "oh_walk": {

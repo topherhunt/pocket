@@ -4,7 +4,8 @@
   "oh_walk": "insect/insect-walk",
   "oh_run": "insect/insect-run",
   "oh_knockdown2": "insect/insect-knockdown-splat",
-  "oh_sleep": "insect/sleep"
+  "oh_sleep": "insect/sleep",
+  "oh_eat": "insect/eat"
  },
  "tweaks": {
   "oh_idle": {
@@ -12,7 +13,7 @@
    "bodyBob": 0.012
   },
   "oh_walk": {
-   "stride": 0.08,
+   "stride": 0.091,
    "crouch": 0.06,
    "bodySway": 0.025,
    "spineRoll": 0.06

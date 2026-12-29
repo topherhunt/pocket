@@ -9,7 +9,8 @@
   "oh_knockdown": "quadruped/knockdown-broadside",
   "oh_knockdown2": "quadruped/hoof-knockdown-splay",
   "oh_sleep": "quadruped/curl",
-  "oh_alert": "quadruped/lookout"
+  "oh_alert": "quadruped/lookout",
+  "oh_eat": "quadruped/eat"
  },
  "tweaks": {
   "oh_walk": {

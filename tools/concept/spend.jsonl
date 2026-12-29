@@ -1684,3 +1684,9 @@
 {"at":"2026-12-22T23:45:49.373Z","manifest":"grass-tiles","id":"forest-1","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
 {"at":"2026-12-22T23:45:49.665Z","manifest":"grass-tiles","id":"jungle-2","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
 {"at":"2026-12-22T23:45:49.981Z","manifest":"grass-tiles","id":"jungle-1","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-29T10:48:57.700Z","manifest":"villages-leafkin","id":"leafkin-elder-hall","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-29T10:48:58.053Z","manifest":"villages-leafkin","id":"leafkin-houses-b","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-29T10:48:59.526Z","manifest":"villages-leafkin","id":"leafkin-shops","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-29T10:48:59.781Z","manifest":"villages-leafkin","id":"leafkin-houses-a","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-29T10:49:03.581Z","manifest":"villages-leafkin","id":"leafkin-village","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-29T10:49:05.388Z","manifest":"villages-leafkin","id":"leafkin-props","model":"black-forest-labs/flux-3-1-image","cost":0.0225}

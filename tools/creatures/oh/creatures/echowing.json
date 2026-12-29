@@ -7,7 +7,8 @@
   "oh_attack": "wyvern/air-attack-slam",
   "oh_attack2": "wyvern/air-attack-cross",
   "oh_knockdown": "wyvern/air-knockdown-faceplant",
-  "oh_sleep": "wyvern/sleep"
+  "oh_sleep": "wyvern/sleep",
+  "oh_eat": "wyvern/eat"
  },
  "tweaks": {
   "oh_knockdown": {

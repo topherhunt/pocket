@@ -6,7 +6,8 @@
   "oh_attack2": "insect/insect-attack-lunge",
   "oh_knockdown": "insect/insect-knockdown-buckle",
   "oh_knockdown2": "insect/insect-knockdown-broadside",
-  "oh_sleep": "insect/sleep"
+  "oh_sleep": "insect/sleep",
+  "oh_eat": "insect/eat"
  },
  "tweaks": {
   "oh_walk": {
@@ -1023,5 +1024,6 @@
     }
    ]
   }
- }
+ },
+ "ships": {}
 }

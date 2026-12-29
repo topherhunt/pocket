@@ -9,7 +9,8 @@
   "oh_attack": "quadruped/low-attack-tail-club",
   "oh_alert": "quadruped/lookout",
   "oh_swim": "quadruped/swim",
-  "oh_swimidle": "quadruped/swim-idle"
+  "oh_swimidle": "quadruped/swim-idle",
+  "oh_eat": "quadruped/eat"
  },
  "tweaks": {
   "oh_idle": {

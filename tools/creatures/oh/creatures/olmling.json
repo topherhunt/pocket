@@ -6,17 +6,22 @@
   "oh_eat": "quadruped/eat",
   "oh_idle": "quadruped/idle",
   "oh_walk": "quadruped/walk",
-  "oh_sleep": "quadruped/sleep",
+  "oh_sleep": "quadruped/side-sleep",
   "oh_alert": "quadruped/lookout"
  },
  "tweaks": {
   "oh_walk": {
-   "stride": 0.2,
+   "stride": 0.228,
    "crouch": 0.06
   },
   "oh_run": {
    "stride": 0.16,
    "crouch": 0.06
+  },
+  "oh_sleep": {
+   "fit": {
+    "lies": "chin"
+   }
   }
  },
  "own": {

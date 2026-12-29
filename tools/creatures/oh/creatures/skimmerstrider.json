@@ -4,7 +4,8 @@
   "oh_walk": "insect/insect-walk",
   "oh_run": "insect/insect-run",
   "oh_knockdown": "insect/insect-knockdown-splat",
-  "oh_sleep": "insect/sleep"
+  "oh_sleep": "insect/sleep",
+  "oh_eat": "insect/eat"
  },
  "tweaks": {
   "oh_idle": {

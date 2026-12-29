@@ -1,0 +1,174 @@
+{
+ "kind": "pose",
+ "note": "Feeding off the ground: the front sunk between its legs and the mouth down, nibbling to one side and then the other, with a lift to swallow. Starts and ends on the same low hold.",
+ "samples": 44,
+ "duration": 3.4,
+ "fit": {
+  "eats": true
+ },
+ "limits": {
+  "hipLimit": 2.1,
+  "fold": 2.9,
+  "give": true
+ },
+ "keys": [
+  {
+   "t": 0,
+   "pose": {
+    "root": {
+     "lift": -0.05,
+     "pitch": 0.2
+    },
+    "head": {
+     "pitch": 0.25,
+     "yaw": 0
+    },
+    "tail": {
+     "pitch": 0.1
+    }
+   }
+  },
+  {
+   "t": 0.35,
+   "pose": {
+    "root": {
+     "lift": -0.05,
+     "pitch": 0.2
+    },
+    "head": {
+     "pitch": 0.35,
+     "yaw": 0.07
+    },
+    "tail": {
+     "pitch": 0.1
+    }
+   }
+  },
+  {
+   "t": 0.7,
+   "pose": {
+    "root": {
+     "lift": -0.05,
+     "pitch": 0.2
+    },
+    "head": {
+     "pitch": 0.19,
+     "yaw": -0.05
+    },
+    "tail": {
+     "pitch": 0.1
+    }
+   }
+  },
+  {
+   "t": 1.05,
+   "pose": {
+    "root": {
+     "lift": -0.05,
+     "pitch": 0.2
+    },
+    "head": {
+     "pitch": 0.35,
+     "yaw": 0.07
+    },
+    "tail": {
+     "pitch": 0.1
+    }
+   }
+  },
+  {
+   "t": 1.4,
+   "pose": {
+    "root": {
+     "lift": -0.05,
+     "pitch": 0.2
+    },
+    "head": {
+     "pitch": 0.19,
+     "yaw": -0.05
+    },
+    "tail": {
+     "pitch": 0.1
+    }
+   }
+  },
+  {
+   "t": 1.8,
+   "pose": {
+    "root": {
+     "pitch": 0.1
+    },
+    "head": {
+     "pitch": 0.0625
+    },
+    "tail": {
+     "pitch": 0.1
+    }
+   }
+  },
+  {
+   "t": 2.3,
+   "pose": {
+    "root": {
+     "lift": -0.05,
+     "pitch": 0.2
+    },
+    "head": {
+     "pitch": 0.25,
+     "yaw": 0
+    },
+    "tail": {
+     "pitch": 0.1
+    }
+   }
+  },
+  {
+   "t": 2.65,
+   "pose": {
+    "root": {
+     "lift": -0.05,
+     "pitch": 0.2
+    },
+    "head": {
+     "pitch": 0.35,
+     "yaw": -0.07
+    },
+    "tail": {
+     "pitch": 0.1
+    }
+   }
+  },
+  {
+   "t": 3,
+   "pose": {
+    "root": {
+     "lift": -0.05,
+     "pitch": 0.2
+    },
+    "head": {
+     "pitch": 0.19,
+     "yaw": 0.05
+    },
+    "tail": {
+     "pitch": 0.1
+    }
+   }
+  },
+  {
+   "t": 3.4,
+   "pose": {
+    "root": {
+     "lift": -0.05,
+     "pitch": 0.2
+    },
+    "head": {
+     "pitch": 0.25,
+     "yaw": 0
+    },
+    "tail": {
+     "pitch": 0.1
+    }
+   }
+  }
+ ]
+}

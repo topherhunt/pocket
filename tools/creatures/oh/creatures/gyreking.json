@@ -16,7 +16,7 @@
  },
  "tweaks": {
   "oh_walk": {
-   "stride": 0.12,
+   "stride": 0.3,
    "stepHeight": 0.04
   },
   "oh_knockdown": {

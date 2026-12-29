@@ -65,7 +65,7 @@ Village windows glow at night, cloth ripples in the wind, and lantern posts ligh
 
 The human villages' 84 buildings are finished. The other five peoples have an idea each ([peoples/villages.md](peoples/villages.md) "The ideas"), one early painting each (`art/architecture/`) and, on the 42-room island, huts built in code that these replace. Each takes the human villages' steps: concept art, Topher's picks, meshes, props of its own, then a place on the ground.
 
-- [ ] **Leafkin** (forest): pinecones, acorn caps and stolen human things, at half her scale
+- [ ] **Leafkin** (forest): giant tree stumps with leaf and forest-litter roofs and stolen human things, for people 1 m tall, hidden in the open world
 - [ ] **Windsworn** (canyon): teardrop nests on spires and ledges, joined by plank walkways. The art decides whether they happen at all, and they are the hardest to place and walk
 - [ ] **Mirefolk** (swamp, jungle): dugouts in the ground and in the shells of huge dead beasts, never on stilts
 - [ ] **Bonewardens** (snow): mounds with horns for chimneys and flowers on the roof
@@ -265,6 +265,7 @@ On the Quest 2. **None of the headset tests on this page happens until the full 
 
 - [ ] **The test wood's speed test** (ready to run): meshes, cards, three swap distances, and clump cards against single ones.
 - [ ] **A 100-triangle opaque LOD2 in place of the far card:** measure how much it saves, if anything. The card shades its empty corners and discards them; a solid stand-in would not, but costs triangles. Not built: draw the same wood both ways, first with the pines' own LOD2 facades (40 and 80 triangles), and build one for the other species only if that shows a clear saving.
+- [ ] **Does the snowy trees' snow shader cost anything?** Stand in one snowy wood and measure the same view twice, in turn and then in reverse: with the white pines (`pine-ragged-white`, `pine-scots-white`), and with the plain forest pines swapped in at the same spots. Compare frame time and missed frames, with the trees near enough to be meshes and again far enough to be cards.
 
 ### Instruments
 

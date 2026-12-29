@@ -6,7 +6,8 @@
   "oh_attack": "quadruped/hoof-attack-tusk-heave",
   "oh_attack2": "openheroes/hall-mammoth-attack",
   "oh_knockdown": "quadruped/odd-knockdown-side",
-  "oh_sleep": "quadruped/sleep"
+  "oh_sleep": "quadruped/sleep",
+  "oh_eat": "quadruped/eat"
  },
  "tweaks": {
   "oh_walk": {

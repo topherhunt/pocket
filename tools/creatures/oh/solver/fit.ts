@@ -349,15 +349,26 @@ function jawOf(head: number[], bind: Float32Array, forward: Vec3): number[] {
   return head.filter((v) => along(bind, v, forward) >= mid && bind[v * 3 + 1]! <= tall);
 }
 
-/** How near the ground a meal is eaten, in heights: the jaw comes down to the first, and one already under the second is let be. */
-const BITE = 0.01;
-const NEAR = 0.05;
+/** A head's skin, or that of the part it is set in when the face belongs to its body. */
+function headSkin(skel: Skeleton, skin: Skin, joint: number): number[] {
+  const mine = below(skel, joint);
+  const head = skin.owner.flatMap((j, v) => (mine.has(j) ? [v] : []));
+  for (let j = skel.parent.get(joint); !head.length; j = skel.parent.get(j)) {
+    if (j === undefined) throw new Error("no skin on the head or anything it is set in");
+    head.push(...skin.owner.flatMap((o, v) => (o === j ? [v] : [])));
+  }
+  return head;
+}
+
+/** How near the ground a meal is eaten, in head lengths: a jaw already this close is let be. */
+const NEAR = 0.02;
 /** How far a head may push into the ground for its jaw to reach it, in its own lengths: tusks and a beard do. */
 const ROOTS = 0.09;
 
 /**
  * Bring an eater's jaw to the ground where the clip has it lowest: the body dips over bending forelegs and
- * the neck nods, by as little as does it. Other frames take the share of that which their own head is down.
+ * sinks, the back slumps and the neck nods, by as little as does it. Other frames take the share of that
+ * which their own head is down, and more, so that a meal is mostly eaten low.
  */
 function reachDown(file: string, map: RigMap, spec: ClipSpec, skin: Skin, nudge: Nudge): Solved {
   const solved = poseClip(file, map, spec, nudge);
@@ -365,11 +376,11 @@ function reachDown(file: string, map: RigMap, spec: ClipSpec, skin: Skin, nudge:
   const { byName } = namesOf(skel);
   const joint = byName.get(map.head.at(-1)!);
   if (joint === undefined) throw new Error("an eater needs a head");
-  const mine = below(skel, joint);
-  const head = skin.owner.flatMap((j, v) => (mine.has(j) ? [v] : []));
+  const head = headSkin(skel, skin, joint);
   const { forward } = map.frame;
   const bind = skinned(skin, (j) => skel.world(j));
-  const jaw = jawOf(head, bind, forward);
+  const chin = jawOf(head, bind, forward);
+  const jaw = chin.length ? chin : head;
   const snout = [...head]
     .sort((a, b) => along(bind, b, forward) - along(bind, a, forward))
     .slice(0, Math.ceil(head.length / 8));
@@ -381,7 +392,6 @@ function reachDown(file: string, map: RigMap, spec: ClipSpec, skin: Skin, nudge:
   /** How far the muzzle is tucked back past straight down, 0 to 1. */
   const tucked = (at: Float32Array) =>
     Math.max(0, -dot(norm(sub(middle(at, snout), middle(at, head))), forward));
-  if (!jaw.length) throw new Error("an eater needs skin on its jaw");
   const long = Math.max(
     ...[0, 1, 2].map((a) => {
       const of = head.map((v) => bind[v * 3 + a]!);
@@ -392,39 +402,84 @@ function reachDown(file: string, map: RigMap, spec: ClipSpec, skin: Skin, nudge:
   const trunk = trunkOf(skel, map, skin);
   const rests = (at: Float32Array, verts: number[]) =>
     restHeight((v) => at[v * 3 + 1]!, verts, area) / map.height;
-  const clear = rests(bind, trunk);
-  const deepest = Math.min(...solved.times.map((_, i) => lowest(skinAt(solved, skin, i), head)));
-  const high = solved.times.map((_, i) => rests(skinAt(solved, skin, i), jaw));
-  const [least, most] = [Math.min(...high), Math.max(...high)];
-  if (least > -NEAR && least < NEAR && deepest > -ROOTS * long) return solved;
-  const share = high.map((y) => (most - least > 0.02 ? (most - y) / (most - least) : 1));
-  const when = solved.times[high.indexOf(least)]!;
-  const bent = (dip: number, nod: number, drop: number, share: number[]): Nudge => ({
+  const clear = Math.max(0, rests(bind, trunk));
+  // Any of a hydra's heads may be the one that eats, and none may go under.
+  const heads = [head, ...(map.extraHeads ?? []).map((h) => headSkin(skel, skin, byName.get(h.chain.at(-1)!)!))].flat();
+  const deep = solved.times.map((_, i) => lowest(skinAt(solved, skin, i), heads) / long);
+  const [least, most] = [Math.min(...deep), Math.max(...deep)];
+  if (least > -ROOTS && least < NEAR) return solved;
+  const share = deep.map((y) => (spec.fit!.eats && most - least > 0.05 ? 1 - ((y - least) / (most - least)) ** 2 : 1));
+  const when = solved.times[deep.indexOf(least)]!;
+  type Bend = [dip: number, nod: number, drop: number, slump: number, level: number];
+  const bent = ([dip, nod, drop, slump, level]: Bend, share: number[]): Nudge => ({
     ...nudge,
     lift: share.map((u) => -drop * map.height * u),
     tilt: share.map((u) => [0, dip * u]),
-    chin: { ...nudge.chin, nod },
+    chin: { ...nudge.chin, nod, slump, level },
     share,
   });
   const keys = spec.keys ?? [];
   const bite = keys.reduce((m, k) => (Math.abs(k.t - when) < Math.abs(m.t - when) ? k : m)).pose;
   const still: ClipSpec = { ...spec, samples: 1, keys: [{ t: 0, pose: bite }, { t: 1, pose: bite }] };
-  let best = { miss: Number.POSITIVE_INFINITY, nudge };
-  for (let dip = -0.2; dip < 0.46; dip += 0.05)
-    for (let nod = -0.9; nod < 0.95; nod += 0.15)
-      for (const drop of [0, 0.06, 0.12]) {
-        const skinNow = skinAt(poseClip(file, map, still, bent(dip, nod, drop, [1, 1])), skin, 0);
-        const miss =
-          4 * Math.abs(rests(skinNow, jaw) - BITE) +
-          20 * Math.max(0, (-ROOTS * long - lowest(skinNow, head)) / map.height) +
-          4 * Math.max(0, clear / 2 - rests(skinNow, trunk)) +
-          0.5 * tucked(skinNow) +
-          0.15 * Math.abs(dip) +
-          0.15 * Math.abs(nod) +
-          0.5 * drop;
-        if (miss < best.miss) best = { miss, nudge: bent(dip, nod, drop, share) };
+  // A body with no legs lies where it is, and only its front comes down.
+  const legless = !map.legs.length;
+  // A pillar bows from its waist: tipped whole it would drive its front leg into the ground.
+  const pillar = map.spine.length > 2 && map.legs.length > 4;
+  const bounds: Bend[] = legless
+    ? [[0, -1.2, 0, 0, 0], [1.4, 1.4, 0, 0, 1.6]]
+    : [[pillar ? 0 : -0.2, -1.2, 0, 0, 0], [pillar ? 0.1 : 0.9, 2.4, 0.45, 1.8, 1.6]];
+  const limbs = [...(map.arms ?? []).map((a) => a.chain), ...(legless ? [] : (map.ripple ?? []))];
+  const armed = new Set(limbs.flatMap((chain) => [...below(skel, byName.get(chain[0]!)!)]));
+  const reaching = skin.owner.flatMap((j, v) => (armed.has(j) ? [v] : []));
+  const face = new Set(heads);
+  const rest = skin.owner.flatMap((j, v) => (armed.has(j) || face.has(v) ? [] : [v]));
+  const [buried, sunk] = [reaching, rest].map((verts) => (verts.length ? Math.min(0, lowest(bind, verts)) : 0)) as [number, number];
+  const cost = (b: Bend) => {
+    const now = skinAt(poseClip(file, map, still, bent(b, [1, 1])), skin, 0);
+    const [low, gap] = [lowest(now, heads) / long, rests(now, jaw) * (map.height / long)];
+    const [dip, nod, drop, slump, level] = b;
+    return (
+      4 * Math.max(0, low) +
+      8 * Math.max(0, -0.6 * ROOTS - low) +
+      1.5 * Math.max(0, gap - 0.05) +
+      6 * Math.max(0, (sunk - lowest(now, rest)) / map.height - 0.03) +
+      4 * Math.max(0, clear / 3 - rests(now, trunk)) +
+      0.5 * tucked(now) +
+      0.15 * Math.abs(dip) +
+      0.1 * Math.abs(nod) +
+      0.5 * drop +
+      0.15 * slump +
+      0.05 * level
+    );
+  };
+  let best = { miss: Number.POSITIVE_INFINITY, bend: [0, 0, 0, 0, 0] as Bend };
+  const attempt = (bend: Bend) => {
+    const miss = cost(bend);
+    if (miss < best.miss - 1e-5) best = { miss, bend };
+  };
+  for (const dip of pillar ? [0] : [0, 0.2, 0.45, 0.7])
+    for (const nod of [-0.9, -0.45, 0, 0.45, 0.9, 1.6])
+      for (const drop of legless ? [0] : [0, 0.15]) for (const level of [0, 0.8]) for (const slump of map.spine.length > 2 ? [0, 1] : [0]) attempt([dip, nod, drop, slump, level]);
+  for (let step = 1; step > 0.05; ) {
+    const was = best.miss;
+    [0.2, 0.3, 0.1, 0.3, 0.4].forEach((size, i) => {
+      for (const turn of [-1, 1]) {
+        const bend: Bend = [...best.bend];
+        bend[i] = Math.max(bounds[0]![i]!, Math.min(bounds[1]![i]!, bend[i]! + turn * size * step));
+        attempt(bend);
       }
-  Object.assign(nudge, best.nudge);
+    });
+    if (best.miss > was - 1e-4) step /= 2;
+  }
+  const { bend } = best;
+  Object.assign(nudge, bent(bend, share));
+  if (reaching.length)
+    for (; nudge.raise < 1.5; nudge.raise += 0.1)
+      if (lowest(skinAt(poseClip(file, map, still, { ...nudge, ...bent(bend, [1, 1]) }), skin, 0), reaching) > buried - 0.02 * map.height) break;
+  // A bite taken to the side can go deeper than the one that was fitted.
+  const eaten = poseClip(file, map, spec, nudge);
+  const deeper = eaten.times.map((_, i) => Math.max(0, -0.9 * ROOTS * long - lowest(skinAt(eaten, skin, i), heads)));
+  nudge.lift = nudge.lift.map((y, i) => y + deeper[i]!);
   return poseClip(file, map, spec, nudge);
 }
 
@@ -434,7 +489,7 @@ const SINKS = 0.15;
 const PRESS = 0.015;
 const SLOPE = 0.3;
 /** How far off the ground a jaw may lie, in heights, before the spine slumps to bring it down. */
-const REACH = 0.05;
+const REACH = 0.02;
 const BOW = 1.3;
 /** How far a sleeper's muzzle may point up or down, radians, before it looks stuck in the ground. */
 const NOSES = 0.15;
@@ -445,7 +500,7 @@ const DRAGS = 0.04;
  * Lay a sleeper on the ground: the skin of its trunk's rear and front thirds, its feet and its tail all
  * down, and with "chin" the head bowed until the jaw rests there too, turned onto its `cheek` as far as its
  * horns let it. Leaves in `nudge` what that took. Measured on the first frame, which a sleep breathes out on, and the same for every frame, so
- * the breathing stays as written.
+ * the body breathes as written, over a head that stays down.
  */
 function lieDown(
   file: string,
@@ -493,7 +548,7 @@ function lieDown(
     id: l.id,
     verts: owned(below(skel, joint(l.chain.at(-2)!))),
   }));
-  let [lift, dip] = [0, 0];
+  let [lift, dip, rock] = [0, 0, 0];
   let chin = { nod: 0, slump: 0, bow: 0, level: 0, turned: 1, tail: 0 };
   const leg = Object.fromEntries(map.legs.map((l) => [l.id, 0]));
   const shut = spec.fit && spec.fit.shut;
@@ -525,6 +580,7 @@ function lieDown(
       // About the lateral axis, a positive turn takes the front down.
       const turn = 0.7 * Math.atan2(front - rear, span);
       dip = Math.max(-0.08 - 0.35 * chin.slump, Math.min(SLOPE, dip + turn));
+      if (rock) dip = rock;
       const down = look();
       const sunk = thighs.length ? rests(down, thighs) + SINKS * map.height : Number.POSITIVE_INFINITY;
       lift -= Math.min(rests(down, trunk) + PRESS * map.height, sunk);
@@ -567,7 +623,7 @@ function lieDown(
     }
     chin = laidBest;
     // Slumping to reach the ground must not leave the rump in the air either.
-    return best + Math.max(0, rests(look(), ends[0]!)) / map.height;
+    return best + (rock ? 0.4 : 1) * Math.max(0, rests(look(), ends[0]!)) / map.height;
   };
   /** Wings that hang lower than a lying body reaches are drawn up out of the ground, close against it. */
   const hitchUp = () => {
@@ -601,7 +657,8 @@ function lieDown(
   };
   settle();
   if (lies === "chin" && head.length) {
-    // A short neck reaches the ground only from a spine slumped over; a body it does not help keeps its own.
+    // A short neck reaches the ground only from a spine slumped over, and a neckless head from a round belly
+    // rocked forward; a body neither helps keeps its own.
     let least = layHead();
     if (rests(look(), jaw.length ? jaw : head) > REACH * map.height) {
       const was = { lift, dip, chin, leg: { ...leg } };
@@ -612,6 +669,15 @@ function lieDown(
         const at = layHead();
         if (at < least - 0.03) [least, kept] = [at, { lift, dip, chin, leg: { ...leg } }];
       }
+      const level = was.dip;
+      for (const turn of [0.12, 0.24, 0.36, 0.48]) {
+        rock = level + turn;
+        chin = { ...chin, slump: 0, bow: 0, level: 0, turned: 1 };
+        settle();
+        const at = layHead();
+        if (at < least - 0.03) [least, kept] = [at, { lift, dip, chin, leg: { ...leg } }];
+      }
+      rock = 0;
       ({ lift, dip, chin } = kept);
       Object.assign(leg, kept.leg);
     }
@@ -629,7 +695,33 @@ function lieDown(
   }
   hitchUp();
   Object.assign(nudge, laid(nudge.lift.length));
-  return poseClip(file, map, spec, nudge);
+  let solved = poseClip(file, map, spec, nudge);
+  if (lies === "chin" && head.length) {
+    const down = lowest(look(), head);
+    const rises = (steady: number[]) => {
+      solved = poseClip(file, map, spec, { ...nudge, steady });
+      return solved.times.map((_, i) => lowest(skinAt(solved, skin, i), head) - down);
+    };
+    // A head laid back along its flank may go down as its neck comes up, so each frame's own answer is measured.
+    let [was, rise] = [nudge.steady, rises(nudge.steady)];
+    const least = { steady: [...was], off: rise.map(Math.abs) };
+    let next = was.map((u) => u + 0.06);
+    for (let pass = 0; pass < 6; pass++) {
+      const now = rises(next);
+      now.forEach((y, i) => {
+        if (Math.abs(y) < least.off[i]!) [least.steady[i], least.off[i]] = [next[i]!, Math.abs(y)];
+      });
+      const after = next.map((u, i) => {
+        const slope = (now[i]! - rise[i]!) / (u - was[i]!);
+        return Math.abs(slope) > 0.02 * map.height ? Math.max(-0.5, Math.min(0.5, u - now[i]! / slope)) : u;
+      });
+      [was, rise, next] = [next, now, after.map((u, i) => (Math.abs(u - next[i]!) < 1e-4 ? u + 1e-3 : u))];
+    }
+    // The first and last frames are one pose.
+    nudge.steady = blur(least.steady, 1).map((u, i, all) => (i === 0 || i === all.length - 1 ? 0 : u));
+    solved = poseClip(file, map, spec, nudge);
+  }
+  return solved;
 }
 
 /** One arm against one body, frame by frame. */
@@ -917,13 +1009,16 @@ export function fitClip(file: string, map: RigMap, spec: ClipSpec): Solved {
     arms: {},
     wings: {},
     chin: { nod: 0, slump: 0, bow: 0, level: 0, turned: 1, tail: 0 },
+    raise: 0,
+    steady: zeros(),
     share: new Array<number>(count).fill(1),
   };
   const free: ClipSpec = {
     ...spec,
     keys: (spec.keys ?? []).map((k) => ({ ...k, pose: withoutWrists(k.pose ?? {}) })),
   };
-  if (spec.fit && spec.fit.eats) return reachDown(file, map, spec, skin, nudge);
+  // A legless sleeper's body lies already: only its reared front has to come down.
+  if (spec.fit && (spec.fit.eats || (spec.fit.lies === "chin" && !map.legs.length))) return reachDown(file, map, spec, skin, nudge);
   const lies = spec.fit ? spec.fit.lies : undefined;
   let solved = lies
     ? lieDown(file, map, free, skin, nudge, lies)

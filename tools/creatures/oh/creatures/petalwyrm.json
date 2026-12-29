@@ -33,6 +33,9 @@
    "scale": {
     "head": 0.45
    }
+  },
+  "oh_fly": {
+   "wingRoll": 1.15
   }
  }
 }

@@ -3,7 +3,8 @@
   "oh_idle": "bird/fly",
   "oh_walk": "bird/fly",
   "oh_fly": "bird/fly",
-  "oh_sleep": "bird/doze"
+  "oh_sleep": "bird/doze",
+  "oh_eat": "bird/eat"
  },
  "tweaks": {
   "oh_idle": {
@@ -90,7 +91,7 @@
      "pose": {
       "wings": {
        "spread": 0.765,
-       "sweep": 0.0,
+       "sweep": 0,
        "open": 1
       }
      }
@@ -180,7 +181,7 @@
        "lat": 0
       },
       "spine": {
-       "pitch": 0.0
+       "pitch": 0
       },
       "head": {
        "pitch": 0.5,
@@ -209,7 +210,7 @@
      "pose": {
       "wings": {
        "spread": 0.765,
-       "sweep": 0.0,
+       "sweep": 0,
        "open": 1
       }
      }
@@ -249,7 +250,7 @@
      "t": 0.892,
      "pose": {
       "wings": {
-       "spread": 0.0,
+       "spread": 0,
        "sweep": -0.25,
        "open": 1
       }
@@ -260,7 +261,7 @@
      "pose": {
       "wings": {
        "spread": -0.765,
-       "sweep": -0.0,
+       "sweep": 0,
        "open": 1
       }
      }
@@ -269,7 +270,7 @@
      "t": 1.164,
      "pose": {
       "wings": {
-       "spread": -0.0,
+       "spread": 0,
        "sweep": 0.25,
        "open": 1
       }
@@ -373,7 +374,7 @@
      "pose": {
       "wings": {
        "spread": 0.88,
-       "sweep": 0.0,
+       "sweep": 0,
        "open": 1
       }
      }
@@ -382,7 +383,7 @@
      "t": 0.246,
      "pose": {
       "wings": {
-       "spread": 0.0,
+       "spread": 0,
        "sweep": -0.25,
        "open": 1
       }
@@ -424,7 +425,7 @@
      "pose": {
       "wings": {
        "spread": -0.88,
-       "sweep": -0.0,
+       "sweep": 0,
        "open": 1
       }
      }
@@ -433,7 +434,7 @@
      "t": 0.492,
      "pose": {
       "wings": {
-       "spread": -0.0,
+       "spread": 0,
        "sweep": 0.25,
        "open": 1
       }
@@ -463,7 +464,7 @@
       },
       "legs": {
        "all": {
-        "fore": 1.0,
+        "fore": 1,
         "lift": 0.95,
         "pitch": -0.8
        }
@@ -476,7 +477,7 @@
      "pose": {
       "wings": {
        "spread": 0.88,
-       "sweep": 0.0,
+       "sweep": 0,
        "open": 1
       }
      }
@@ -485,7 +486,7 @@
      "t": 0.738,
      "pose": {
       "wings": {
-       "spread": 0.0,
+       "spread": 0,
        "sweep": -0.25,
        "open": 1
       }
@@ -527,7 +528,7 @@
      "pose": {
       "wings": {
        "spread": -0.88,
-       "sweep": -0.0,
+       "sweep": 0,
        "open": 1
       }
      }
@@ -536,7 +537,7 @@
      "t": 0.985,
      "pose": {
       "wings": {
-       "spread": -0.0,
+       "spread": 0,
        "sweep": 0.25,
        "open": 1
       }
@@ -578,7 +579,7 @@
      "pose": {
       "wings": {
        "spread": 0.88,
-       "sweep": 0.0,
+       "sweep": 0,
        "open": 1
       }
      }
@@ -587,7 +588,7 @@
      "t": 1.231,
      "pose": {
       "wings": {
-       "spread": 0.0,
+       "spread": 0,
        "sweep": -0.25,
        "open": 1
       }
@@ -598,7 +599,7 @@
      "pose": {
       "wings": {
        "spread": -0.88,
-       "sweep": -0.0,
+       "sweep": 0,
        "open": 1
       }
      }
@@ -607,7 +608,7 @@
      "t": 1.477,
      "pose": {
       "wings": {
-       "spread": -0.0,
+       "spread": 0,
        "sweep": 0.25,
        "open": 1
       }
@@ -784,7 +785,7 @@
      "pose": {
       "wings": {
        "spread": 0.765,
-       "sweep": 0.0,
+       "sweep": 0,
        "open": 1
       }
      }
@@ -824,7 +825,7 @@
      "t": 0.515,
      "pose": {
       "wings": {
-       "spread": 0.0,
+       "spread": 0,
        "sweep": -0.25,
        "open": 1
       }
@@ -835,7 +836,7 @@
      "pose": {
       "wings": {
        "spread": -0.765,
-       "sweep": -0.0,
+       "sweep": 0,
        "open": 1
       }
      }
@@ -984,7 +985,7 @@
       "root": {
        "lift": 0.176,
        "fore": -0.6,
-       "pitch": -1.0,
+       "pitch": -1,
        "roll": 0.8,
        "yaw": 0,
        "lat": 0
@@ -1020,13 +1021,13 @@
       "root": {
        "lift": -0.693,
        "fore": -0.8,
-       "pitch": -1.0,
+       "pitch": -1,
        "roll": 1.4,
        "yaw": 0,
        "lat": 0
       },
       "spine": {
-       "pitch": 0.0
+       "pitch": 0
       },
       "head": {
        "pitch": -0.2,
@@ -1063,7 +1064,7 @@
        "lat": 0
       },
       "spine": {
-       "pitch": 0.0
+       "pitch": 0
       },
       "head": {
        "pitch": 0.2,
@@ -1093,13 +1094,13 @@
       "root": {
        "lift": -0.693,
        "fore": -0.82,
-       "pitch": -1.0,
+       "pitch": -1,
        "roll": 1.4,
        "yaw": 0,
        "lat": 0
       },
       "spine": {
-       "pitch": 0.0
+       "pitch": 0
       },
       "head": {
        "pitch": -0.1,
@@ -1113,7 +1114,7 @@
        "all": {
         "fore": 0.55,
         "lift": -0.113,
-        "pitch": -1.0
+        "pitch": -1
        }
       },
       "wings": {
@@ -1129,16 +1130,16 @@
       "root": {
        "lift": -0.693,
        "fore": -0.82,
-       "pitch": -1.0,
+       "pitch": -1,
        "roll": 1.4,
        "yaw": 0,
        "lat": 0
       },
       "spine": {
-       "pitch": 0.0
+       "pitch": 0
       },
       "head": {
-       "pitch": 0.0,
+       "pitch": 0,
        "yaw": 0.5,
        "roll": 0.3
       },
@@ -1149,7 +1150,7 @@
        "all": {
         "fore": 0.55,
         "lift": -0.133,
-        "pitch": -1.0
+        "pitch": -1
        }
       },
       "wings": {
@@ -1207,7 +1208,7 @@
        "lat": 0
       },
       "spine": {
-       "pitch": 0.0
+       "pitch": 0
       },
       "head": {
        "pitch": 0.2,
@@ -1236,7 +1237,7 @@
      "pose": {
       "wings": {
        "spread": 0.88,
-       "sweep": 0.0,
+       "sweep": 0,
        "open": 1
       }
      }
@@ -1276,7 +1277,7 @@
      "t": 1.95,
      "pose": {
       "wings": {
-       "spread": 0.0,
+       "spread": 0,
        "sweep": -0.25,
        "open": 1
       }
@@ -1287,7 +1288,7 @@
      "pose": {
       "wings": {
        "spread": -0.88,
-       "sweep": -0.0,
+       "sweep": 0,
        "open": 1
       }
      }
@@ -1296,7 +1297,7 @@
      "t": 2.2,
      "pose": {
       "wings": {
-       "spread": -0.0,
+       "spread": 0,
        "sweep": 0.25,
        "open": 1
       }
@@ -1338,7 +1339,7 @@
      "pose": {
       "wings": {
        "spread": 0.88,
-       "sweep": 0.0,
+       "sweep": 0,
        "open": 1
       }
      }
@@ -1373,7 +1374,7 @@
        }
       },
       "wings": {
-       "spread": 0.0,
+       "spread": 0,
        "sweep": -0.25,
        "open": 1
       }
@@ -1384,7 +1385,7 @@
      "pose": {
       "wings": {
        "spread": -0.88,
-       "sweep": -0.0,
+       "sweep": 0,
        "open": 1
       }
      }

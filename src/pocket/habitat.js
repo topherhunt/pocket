@@ -9,7 +9,7 @@ export const REACTIONS = ['flee', 'stalk', 'ignore', 'display', 'defend'] // bib
 export const TIER_ORDER = ['H', 'C', 'S', 'F', 'A']
 
 // Each ground is a signal the spawn rule reads at a point (src/pocket/spawn.js GROUND_FIT). `stream` and `still`
-// are in the water; a family whose grounds are all water swims, and an `amphibious` one lives on the bank and swims for fun.
+// are in the water; a family whose grounds are all water swims, and an `amphibious` one lives on the bank and swims for fun, for that share of its waypoints.
 export const GROUNDS = {
   open: 'few or no trees on gentle ground: clearings, meadows, flats, dunes, snowfields',
   edge: 'where the wood thins into the open: glade and treeline edges, hedgerows, thickets',
@@ -42,7 +42,7 @@ export const HABITATS = {
   Greymane: { forms: { Greypup: 'H', Duskmane: 'S' }, biomes: ['forest'], ground: ['wood', 'edge', 'open'], group: [3, 6], led: 'Duskmane', hours: ['dusk', 'night'], diet: 'pred', active: 'night', reacts: 'stalk' },
   Bladewing: { forms: { Downling: 'H', Bladewing: 'S' }, biomes: ['forest'], ground: ['edge', 'open'], group: [1, 1], hours: ['dawn', 'day'], diet: 'pred', active: 'day', reacts: { Downling: 'flee', Bladewing: 'stalk' }, nest: ['edge', 'steep'] },
   Foxmoth: { forms: { Foxmoth: 'C', Nightvane: 'F' }, biomes: ['forest'], ground: ['open', 'edge', 'wood'], group: [1, 4], hours: ['dusk', 'night'], diet: 'pred', active: 'night', reacts: { Foxmoth: 'ignore', Nightvane: 'stalk' }, nest: ['wood'] },
-  Weirwright: { forms: { Brookrunner: 'C', Weirwright: 'S' }, biomes: ['forest'], amphibious: true, ground: ['bank', 'stream'], group: [1, 3], led: 'Weirwright', hours: ['dawn', 'dusk', 'night'], diet: 'herb', active: 'night', reacts: { Brookrunner: 'flee', Weirwright: 'defend' } },
+  Weirwright: { forms: { Brookrunner: 'C', Weirwright: 'S' }, biomes: ['forest'], amphibious: 0.5, ground: ['bank', 'stream'], group: [1, 3], led: 'Weirwright', hours: ['dawn', 'dusk', 'night'], diet: 'herb', active: 'night', reacts: { Brookrunner: 'flee', Weirwright: 'defend' } },
   Emberwick: { forms: { Emberwick: 'C' }, biomes: ['forest'], ground: ['open', 'edge'], group: [6, 20], hours: ['night'], diet: 'herb', active: 'night', reacts: 'ignore', nest: ['open', 'edge'] },
   Stumpowl: { forms: { Stumpowl: 'C' }, biomes: ['forest'], ground: ['wood'], group: [1, 1], hours: ['dusk', 'night'], diet: 'herb', active: 'night', reacts: 'ignore', nest: ['wood'] },
   Sapweaver: { forms: { Sapweaver: 'S' }, biomes: ['forest'], ground: ['wood', 'edge'], group: [1, 1], hours: ALL_DAY, diet: 'pred', active: 'night', reacts: 'stalk', nest: ['wood'] },
@@ -53,7 +53,7 @@ export const HABITATS = {
   Bogcrusher: { forms: { Mudnip: 'H', Mirebastion: 'F' }, biomes: ['swamp'], ground: ['bank'], group: [1, 3], led: 'Mirebastion', hours: ALL_DAY, diet: 'herb', active: 'day', reacts: { Mudnip: 'flee', Mirebastion: 'defend' }, nest: ['bank'] },
   Gulletbloom: { forms: { Pitcherjaw: 'C', Gulletbloom: 'S', Mawgarden: 'F' }, biomes: ['swamp'], ground: ['wood', 'edge', 'bank'], group: [1, 2], hours: ALL_DAY, diet: 'pred', active: 'night', reacts: { Pitcherjaw: 'ignore', Gulletbloom: 'display', Mawgarden: 'stalk' }, nest: ['bank'] },
   Lanternmaw: { forms: { Fenlure: 'H', Wispmother: 'S' }, biomes: ['swamp'], ground: ['bank', 'still'], group: [1, 1], hours: ['dusk', 'night'], diet: 'pred', active: 'night', reacts: { Fenlure: 'ignore', Wispmother: 'stalk' }, nest: ['still', 'bank'] },
-  Dirgetoad: { forms: { Bogpip: 'H', Dirgetoad: 'F' }, biomes: ['swamp'], ground: ['still', 'bank'], group: [2, 8], hours: ['dusk', 'night'], diet: 'pred', active: 'night', reacts: { Bogpip: 'flee', Dirgetoad: 'defend' }, nest: ['still'] },
+  Dirgetoad: { forms: { Bogpip: 'H', Dirgetoad: 'F' }, biomes: ['swamp'], amphibious: 0.6, ground: ['still', 'bank'], group: [2, 8], hours: ['dusk', 'night'], diet: 'pred', active: 'night', reacts: { Bogpip: 'flee', Dirgetoad: 'defend' }, nest: ['still'] },
   Fevercloud: { forms: { Mirenymph: 'H', Fevercloud: 'F' }, biomes: ['swamp'], ground: ['still', 'open'], group: [2, 6], hours: ['dusk', 'night'], diet: 'pred', active: 'night', reacts: { Mirenymph: 'flee', Fevercloud: 'stalk' }, nest: ['still'] },
   Murkeel: { forms: { Murkling: 'H', Gravemaw: 'F' }, biomes: ['swamp'], ground: ['stream', 'still'], group: [1, 2], hours: ['dawn', 'dusk', 'night'], diet: 'pred', active: 'night', reacts: { Murkling: 'flee', Gravemaw: 'stalk' }, nest: ['still', 'stream'] },
   Sedgeback: { forms: { Sedgecalf: 'C', Sedgeback: 'S' }, biomes: ['swamp'], ground: ['open', 'bank'], group: [3, 8], hours: ['dawn', 'day', 'dusk'], diet: 'herb', active: 'day', reacts: 'flee' },

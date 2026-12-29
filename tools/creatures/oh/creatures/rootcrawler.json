@@ -6,7 +6,9 @@
   "oh_attack": "serpent/attack-side-lash",
   "oh_attack2": "serpent/serpent-attack-rear-slam",
   "oh_knockdown": "serpent/serpent-knockdown-onside",
-  "oh_alert": "serpent/alert"
+  "oh_alert": "serpent/alert",
+  "oh_eat": "serpent/eat",
+  "oh_sleep": "serpent/sleep-coil"
  },
  "tweaks": {
   "oh_idle": {

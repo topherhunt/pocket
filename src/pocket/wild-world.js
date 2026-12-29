@@ -43,8 +43,7 @@ export const WILD = {
   herdReach: 6, // and a member roams this far round the centre
   drinkR: [8, 14, 20, 26], // shore searched at these ranges from the group's centre
   dipR: [3, 6, 10, 14, 18, 22, 26, 30], // and water to swim in, or a bank to come out on, at these from an amphibious creature's own
-  dipP: 0.5, // share of an amphibious creature's waypoints that are in the water
-  frolicP: 0.7, // and of those, the share spent swimming figures of eight rather than floating
+  frolicP: 0.7, // of an amphibious creature's waypoints in the water, the share spent swimming figures of eight rather than floating
   frolicR: [4, 3, 2, 1.2], // half-length of the eight, the first with water all round
   calmS: 25, // after release, no notice for this long
   rustleM: 40,
@@ -57,6 +56,7 @@ export const WILD = {
 // Perch height ranges (m); a flyer that can walk also lands (HOP_M of ground wander, in 4 s beats).
 const AIR = { flyer: [0.6, 3.9], floater: [0.6, 2.4] }
 const HOP_M = 2.5
+const DRAFT = 0.4 // the deepest water (m) any amphibious creature needs to float
 const BOLT_VEER = [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2]
 const BLOCKER_SCALE = 1.3 // with its gold breathing tint, what sets a path blocker apart from a high roll
 const REACTING = new Set(['alert', 'hold', 'stalk', 'hunt', 'back'])
@@ -330,8 +330,9 @@ export class WildWorld {
   }
 
   /** The first point `fits(x, z)` holds of on rings out to the last dipR round (cx, cz), searched from the angle `a0`: { x, z } or null. */
-  #ring(cx, cz, a0, fits) {
+  #ring(cx, cz, a0, fits, most = Infinity) {
     for (const r of WILD.dipR) {
+      if (r > most) break
       for (let n = 0; n < 8; n++) {
         const x = cx + r * Math.cos(a0 + (n * Math.PI) / 4), z = cz + r * Math.sin(a0 + (n * Math.PI) / 4)
         if (fits(x, z)) return { x, z }
@@ -347,7 +348,11 @@ export class WildWorld {
     const swims = SWIMS.has(g.family) || g.pool === true
     let hx = m.x, hz = m.z
     if (!this.#ok(swims, hx, hz)) { hx = g.x; hz = g.z }
-    const amphibious = HABITATS[g.family].amphibious === true
+    const amphibious = HABITATS[g.family].amphibious !== undefined
+    // An amphibious group lives together on the bank of its nearest water deep enough to swim in; a guard or blocker keeps its post.
+    const pool = amphibious && !m.guard && !m.blocks ? this.#ring(g.x, g.z, 0, (x, z) => this.#afloat(DRAFT, x, z)) : null
+    const den = (pool && this.#ring(pool.x, pool.z, 0, (x, z) => this.#ok(false, x, z))) ?? { x: g.x, z: g.z }
+    hx += den.x - g.x; hz += den.z - g.z
     if (amphibious && !this.#ok(false, hx, hz)) {
       const bank = this.#ring(hx, hz, 0, (x, z) => this.#ok(false, x, z))
       if (bank) { hx = bank.x; hz = bank.z }
@@ -371,10 +376,10 @@ export class WildWorld {
     else { beats[2] = beats[1] + (beats[2] - beats[1]) * clamp(1.6 - tempo, 0, 1.5) }
     const guard = !!m.guard
     return {
-      id, key, group, room: g.room, roll: g.roll, share: g.share, family: g.family, form: m.form, tier: m.tier, level, danger: g.danger, reaction, swims, amphibious, draft: Math.min(0.4, 0.25 * size), corrupt: zone === null ? null : zone.id, scale, size,
+      id, key, group, room: g.room, roll: g.roll, share: g.share, family: g.family, form: m.form, tier: m.tier, level, danger: g.danger, reaction, swims, amphibious, draft: Math.min(DRAFT, 0.25 * size), corrupt: zone === null ? null : zone.id, scale, size,
       roadM: this.roadM(g.x, g.z), rewardMul: 1 + WILD.hunger * g.danger,
       resting: guard && !g.active, rests: guard && !g.active, guard, marked: !!m.blocks, home: { x: hx, z: hz }, seedKey, hid: hash(...seedKey, 0x11)() * 4294967296 | 0,
-      herd: g.members.length > 1 && !guard, gseed: [this.seed, gi, gj, gday, night ? 1 : 0], anchor: { x: g.x, z: g.z }, beats, tempo,
+      herd: g.members.length > 1 && !guard, gseed: [this.seed, gi, gj, gday, night ? 1 : 0], anchor: den, beats, tempo,
       drinkP: H.diet === 'herb' ? 0.14 : 0.07, flies: 'fly' in body.clips, lands: 'fly' in body.clips && body.clips.walk.src !== 'fly', floats: body.plan === 'floater',
       leash: leashOf(size), restless: clamp((reaction === 'ignore' ? 0.35 : 0.7) * tempo, 0.1, 0.95),
       walkV: clamp((0.7 + 0.35 * Math.sqrt(size)) * (0.75 + 0.25 * tempo), 0.5, 1.7), runV: clamp(2.6 + 0.5 * tierIndex + 0.4 * Math.sqrt(size), 2.5, 6),
@@ -444,8 +449,9 @@ export class WildWorld {
       const shore = this.#shore(cx, cz, rand() * 2 * Math.PI)
       if (shore) { cx = shore.x; cz = shore.z; reach = Math.min(reach, 3); wp.kind = 'drink'; wp.face = shore.face }
     }
-    if (c.amphibious && wp.kind !== 'drink' && wp.kind !== 'rest' && hash(...(c.herd ? c.gseed : c.seedKey), k, 0xd3)() < WILD.dipP) {
-      const dip = this.#ring(cx, cz, rand() * 2 * Math.PI, (x, z) => this.#afloat(c.draft, x, z))
+    if (c.amphibious && wp.kind !== 'drink' && wp.kind !== 'rest' && hash(...(c.herd ? c.gseed : c.seedKey), k, 0xd3)() < HABITATS[c.family].amphibious) {
+      const a0 = rand() * 2 * Math.PI, near = (WILD.walkShare * WILD.epoch * c.walkV) / 2, afloat = (x, z) => this.#afloat(c.draft, x, z)
+      const dip = this.#ring(cx, cz, a0, afloat, near) ?? this.#ring(c.anchor.x, c.anchor.z, a0, afloat, near)
       if (dip) {
         wp.x = dip.x; wp.z = dip.z; wp.kind = 'stand'
         const all = [0, 1, 2, 3, 4, 5, 6, 7].map((n) => (n * Math.PI) / 4)
@@ -521,8 +527,10 @@ export class WildWorld {
     switch (b.kind) {
       case 'graze': s.anim = 'graze'; break
       case 'frolic': {
-        // Whole figures of eight, setting off the way it arrived and ending where it began.
-        const laps = Math.max(1, Math.round((len * c.walkV) / (6.1 * b.eight))), w = (2 * Math.PI * laps) / len, q = w * at
+        // Whole figures of eight, setting off the way it arrived and ending where it began; it floats if it has no time for one.
+        const laps = Math.floor((len * c.walkV) / (6.1 * b.eight))
+        if (laps === 0) break
+        const w = (2 * Math.PI * laps) / len, q = w * at
         const turn = heading - Math.PI / 4, ex = b.eight * Math.sin(q), ez = ex * Math.cos(q)
         s.x += ex * Math.cos(turn) - ez * Math.sin(turn)
         s.z += ex * Math.sin(turn) + ez * Math.cos(turn)

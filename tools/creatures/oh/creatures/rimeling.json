@@ -4,7 +4,8 @@
   "oh_idle": "quadruped/heavy-idle",
   "oh_run": "quadruped/heavy-bound",
   "oh_sleep": "quadruped/heavy-curl",
-  "oh_alert": "quadruped/heavy-alert"
+  "oh_alert": "quadruped/heavy-alert",
+  "oh_eat": "quadruped/eat"
  },
  "tweaks": {
   "oh_walk": {

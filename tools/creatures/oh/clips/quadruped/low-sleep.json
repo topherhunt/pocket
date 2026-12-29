@@ -65,7 +65,7 @@
    "t": 1.8,
    "pose": {
     "root": {
-     "lift": -0.37,
+     "lift": -0.395,
      "fore": 0,
      "lat": 0,
      "pitch": 0,
@@ -73,12 +73,12 @@
      "roll": 0
     },
     "spine": {
-     "pitch": -0.05,
+     "pitch": 0.0,
      "yaw": 0,
      "roll": 0
     },
     "head": {
-     "pitch": 0.26,
+     "pitch": 0.29,
      "yaw": 0.3,
      "roll": 0.14
     },
@@ -176,5 +176,7 @@
   "hindLeft",
   "hindRight"
  ],
- "fit": {"lies": "chin"}
+ "fit": {
+  "lies": "chin"
+ }
 }
