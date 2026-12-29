@@ -1,5 +1,5 @@
 // Which far trees are worth a card. Past CULL_M the haze has taken a tree to its ground's colour, so only one that stands against the sky is drawn; and past HIDE_M none is that a rise beside it hides from her. Both are told from how high the land climbs, as seen from the tree's own top, along DIRS ways round, worked out once as it is planted. Three-free. Design: design/pocket/flora/ragged-trees.md "What the game draws".
-import { isFar } from './tree-swap.js'
+import { isFar, untilSwap } from './tree-swap.js'
 
 export const CULL_M = 1000
 export const HIDE_M = 500
@@ -8,32 +8,7 @@ const RISE_M = 450 // how far off a rise may hide it, less than HIDE_M by a clum
 const SPARE_M = 5 // how much higher than its top a rise must be to hide it: the relief is coarse
 const SEA_M = 6000 // where the sea's horizon is taken to lie
 const SLACK = 0.003 // rise over run by which a tree must clear the land behind it to come, or fall short of it to go
-export const SWEEP_S = 1 // how often each far card is asked again
-export const SWEEP_MS = 0.1 // the most a frame may spend asking, past which the rest waits
-const BATCH = 16 // asked between looks at the clock
-
-/** Asks after `n` things in turn, each once in SWEEP_S, a few a frame and within SWEEP_MS; the first step asks after all. */
-export class Sweep {
-  constructor(n) {
-    this.n = n
-    this.next = 0
-    this.owed = n
-    this.last = null
-  }
-
-  /** Once a frame: calls `ask` with the index of each thing now due. */
-  step(ask, clock = () => performance.now()) {
-    const start = clock(), first = this.last === null
-    if (!first) this.owed = Math.min(this.n, this.owed + (this.n * (start - this.last)) / (1000 * SWEEP_S))
-    this.last = start
-    for (let done = 0; this.owed >= 1; done++) {
-      if (!first && done && done % BATCH === 0 && clock() - start >= SWEEP_MS) return
-      ask(this.next)
-      this.next = (this.next + 1) % this.n
-      this.owed--
-    }
-  }
-}
+const TURN = 0.02 // the share of its distance she goes before a far card is asked after again: about one degree round it
 
 /** The island's shape: `data`, a square of the highest ground in each cell, in tenths of a metre, over -half to half either way (public/world-v19/relief.bin). */
 export class Relief {
@@ -72,8 +47,11 @@ export function worth(o, head, d, gone) {
   const dx = head.x - o.x, dz = head.z - o.z, up = (o.top - head.y) / Math.hypot(dx, dz), slack = gone ? SLACK : -SLACK
   const way = (Math.atan2(dz, dx) / (2 * Math.PI) + 1) * DIRS, i = Math.floor(way), { sky, rise } = o.outlook
   // Hidden only if it is so along both of the ways that lie either side of her.
-  if (Math.min(rise[i % DIRS], rise[(i + 1) % DIRS]) > slack - up) return false
+  if (Math.min(rise[i % DIRS], rise[(i + 1) % DIRS]) > -up - slack) return false
   if (!isFar(d, CULL_M, gone)) return true
   const j = i + DIRS / 2, f = way - i
   return up > sky[j % DIRS] * (1 - f) + sky[(j + 1) % DIRS] * f + slack
 }
+
+/** Metres she may go before `worth` need be asked again of what is `d` metres off and `gone` or not. */
+export const untilWorth = (d, gone) => (isFar(d, HIDE_M, gone) ? d * TURN : untilSwap(d, HIDE_M, gone))

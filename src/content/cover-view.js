@@ -158,6 +158,9 @@ export class Cover {
     })
     this.world = null
     this.at = null
+    /** Where she was when the squares near her were last looked over, and how many of them are still to be worked out. */
+    this.looked = null
+    this.waiting = 0
     /** When things last changed, on the prop clock, until the gathering that finds them all done. */
     this.changed = null
     /** Things there was no room to draw at the last gathering. */
@@ -168,14 +171,16 @@ export class Cover {
     this.world = { ground, stands, scales: BUSH_SCALE['thorn-knot'], tones: TONES, tip }
     for (const k of this.kinds) k.squares.clear()
     this.at = null
+    this.looked = null
   }
 
   /** Once a frame: works out the squares she has come near, and gathers what is drawn when she has moved, turned or gained some. */
   update(camera) {
     for (const m of this.blades) m.userData.uniforms.uTime.value = performance.now() / 1000
     if (!this.world) return
-    const head = camera.position, ahead = camera.getWorldDirection(_ahead), wanted = []
-    for (const k of this.kinds) {
+    const head = camera.position, ahead = camera.getWorldDirection(_ahead), wanted = [], look = this.waiting > 0 || !this.looked || this.looked.distanceTo(head) > MOVE_M
+    if (look) this.looked = head.clone()
+    if (look) for (const k of this.kinds) {
       const { side, reach, squares } = k, to = (v) => Math.floor(v / side)
       for (let i = to(head.x - reach); i <= to(head.x + reach); i++) for (let j = to(head.z - reach); j <= to(head.z + reach); j++) {
         const d = away(head, i, j, side)

@@ -42,14 +42,14 @@ export const lightCard = (material) => lit(material, 'window-glow-card', (frag) 
   diffuseColor.a = min(1.0, diffuseColor.a / ${PLAIN});`)
   .replace('#include <emissivemap_fragment>', light('cardGlow')))
 
-/** An unlit material that draws a masked `map` white where it glows and black elsewhere, for photographing a card's mask. */
+/** An unlit material that draws a masked `map` white where it glows and black elsewhere, for photographing a card's mask: the picture's bytes, sRGB, are the mask's. */
 export function maskMaterial(map) {
   const own = map.clone()
   own.name = `${map.name}:window-mask` // the card cache keys a picture by its map's name
   const material = new THREE.MeshBasicMaterial({ map: own, toneMapped: false })
   material.addEventListener('dispose', () => own.dispose())
   material.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb = vec3(clamp(2.0 * (1.0 - diffuseColor.a), 0.0, 1.0));')
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb = sRGBTransferEOTF(vec4(vec3(clamp(2.0 * (1.0 - diffuseColor.a), 0.0, 1.0)), 1.0)).rgb;')
   }
   material.customProgramCacheKey = () => 'window-mask'
   return material

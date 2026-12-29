@@ -7,8 +7,9 @@ import { MOSS_STATES } from '../../props/ragged/moss.js'
 import { clumpStems, photoClump, photoViews } from '../../props/tree-photo.js'
 import { TEX_SIZE, buildTextureArray, loadImageLayers } from '../../textures.js'
 import { PropArena, PropMeshes } from '../../v2/render/prop-arena.js'
-import { Sweep, outlook, worth } from './far-cull.js'
-import { SHAPES, WOODS, groupTrees, isFar, layPicture, metres, swapDistance, woodOf } from './tree-swap.js'
+import { outlook, untilWorth, worth } from './far-cull.js'
+import { SHAPES, WOODS, groupTrees, isFar, layPicture, metres, swapDistance, untilSwap, woodOf } from './tree-swap.js'
+import { Wakes } from './wakes.js'
 
 export const TREE_IDS = [...new Set(Object.values(BIOME_TREES).flat())]
 /** The species that gather in each wood. */
@@ -117,15 +118,22 @@ export class Trees {
     this.group.add(...this.meshes.meshes)
     this.trees = []
     this.clumps = []
-    /** Multiplies every tree's swap distance: 0 draws only cards, Infinity only meshes. */
-    this.reach = 1
-    this.clumping = true
     this.relief = relief
-    /** Whether far cards are left out: only haze as thick as Aurora's covers for them. */
-    this.culling = true
-    this.outer = []
-    this.sweep = new Sweep(0)
+    this.how = { reach: 1, clumping: true, culling: true }
+    this.wakes = new Wakes(0)
+    this.turning = [] // the trees and clumps now dissolving, numbered as a clump's `members` are
+    this.ask = (m) => this.#ask(m)
   }
+
+  /** Multiplies every tree's swap distance: 0 draws only cards, Infinity only meshes. */
+  get reach() { return this.how.reach }
+  set reach(v) { this.#set('reach', v) }
+  get clumping() { return this.how.clumping }
+  set clumping(v) { this.#set('clumping', v) }
+  /** Whether far cards are left out: only haze as thick as Aurora's covers for them. */
+  get culling() { return this.how.culling }
+  set culling(v) { this.#set('culling', v) }
+  #set(what, v) { if (this.how[what] !== v) { this.how[what] = v; this.stale = true } }
 
   /** Replaces the wood: `trees` each `{ id, biome, x, y, z, yaw, scale, moss, giant }`, `moss` an index into MOSS_STATES and `giant` one too large to clump. */
   plant(trees) {
@@ -142,7 +150,7 @@ export class Trees {
       this.far.setLayerShiftAt(i, this.photos.picture(t.id, moss))
       place(this.near, i, t)
       place(this.far, i, t)
-      return { x: t.x, y: t.y, z: t.z, v, swap: swapDistance(this.list[v].crown * t.scale), top: t.y + this.list[v].tall * t.scale, far: true, since: REST, held: false, inner: false, gone: false }
+      return { x: t.x, y: t.y, z: t.z, v, swap: swapDistance(this.list[v].crown * t.scale), top: t.y + this.list[v].tall * t.scale, far: true, since: REST, held: false, holder: -1, gone: false }
     })
     const stems = trees.map((t) => { const { crown, tall } = this.art.species.get(t.id); return { x: t.x, y: t.y, z: t.z, r: (crown * t.scale) / 2, tall: tall * t.scale, wood: woodOf(t) } })
     this.clumps = groupTrees(stems).map((c, k) => {
@@ -150,15 +158,18 @@ export class Trees {
       const { picture, axes: { x, y, z, at } } = layPicture(this.photos.clumps(c.level, c.wood, lead), c.trees.map((m) => stems[m]), c)
       this.far.setLayerShiftAt(id, picture.layer)
       this.far.setMatrixAt(id, _m.set(x.x, 0, z.x, at.x, x.y, y, z.y, at.y, x.z, 0, z.z, at.z, 0, 0, 0, 1))
-      return { ...c, id, top: Math.max(...c.trees.map((m) => this.trees[m].top)), on: false, since: REST, held: false, inner: false, gone: false }
+      return { ...c, id, top: Math.max(...c.trees.map((m) => this.trees[m].top)), on: false, since: REST, held: false, holder: -1, gone: false }
     })
+    this.clumps.forEach((c, k) => { for (const m of c.members) this.#item(m).holder = trees.length + k })
     // Only what is in no clump, or no wider one, is ever left out: the rest is drawn too near to be.
-    for (const c of this.clumps) for (const m of c.members) (m < trees.length ? this.trees[m] : this.clumps[m - trees.length]).inner = true
-    this.outer = this.relief ? [...this.trees, ...this.clumps].map((o, k) => ({ o, id: k < trees.length ? k : o.id })).filter(({ o }) => !o.inner) : []
-    for (const { o } of this.outer) o.outlook = outlook(o, this.relief)
-    this.sweep = new Sweep(this.outer.length)
-    this.fresh = true
+    for (const o of [...this.trees, ...this.clumps]) o.outlook = this.relief && o.holder < 0 ? outlook(o, this.relief) : null
+    this.wakes = new Wakes(trees.length + this.clumps.length)
+    this.turning = []
+    this.fresh = this.stale = true
   }
+
+  #item(m) { const n = this.trees.length; return m < n ? this.trees[m] : this.clumps[m - n] }
+  #card(m) { const n = this.trees.length; return m < n ? m : this.max + m - n }
 
   #show(arena, i, on) { setPropSolidAt(arena, i); arena.setVisibleAt(i, on) }
 
@@ -171,66 +182,90 @@ export class Trees {
 
   #tier(i, dissolving) { const { v } = this.trees[i]; this.near.setGeometryIdAt(i, dissolving ? v + this.list.length : v) }
 
-  /** Leaves the card `id` of `o` out, or brings it back, if it stands as one and is not dissolving. */
-  #cull({ o, id }, head, now) {
-    if (o.held || o.since !== REST || !(id < this.max ? o.far : o.on)) return
-    const gone = this.culling && !worth(o, head, metres(o, head), o.gone)
-    if (gone === o.gone) return
-    o.gone = gone
-    this.#turn(this.far, id, !gone, now)
-    if (now !== null) o.since = now
+  /** Swaps `m` if it has crossed its distance, or leaves its far card out or brings it back, then lets it sleep. What is held, or dissolving, is asked once that is over. */
+  #ask(m) {
+    const o = this.#item(m), { head, start } = this
+    if (o.held || o.since !== REST) return
+    const d = metres(o, head), turned = m < this.trees.length ? this.#swap(o, m, d) : this.#gather(o, d)
+    if (turned && start !== null) return this.#begin(o, m)
+    let until = m < this.trees.length ? (this.reach === Infinity ? Infinity : untilSwap(d, o.swap * this.reach, o.far)) : this.clumping ? untilSwap(d - o.reach, o.at, o.on) : Infinity
+    if (o.outlook && (o.far ?? o.on)) {
+      const gone = this.culling && !worth(o, head, d, o.gone)
+      if (gone !== o.gone) {
+        o.gone = gone
+        this.#turn(this.far, this.#card(m), !gone, start)
+        if (start !== null) return this.#begin(o, m)
+      }
+      if (this.culling) until = Math.min(until, untilWorth(d, gone))
+    }
+    this.wakes.sleep(m, until)
   }
 
-  /** Once a frame, after setPropClock: swaps whatever crossed its distance from `head`. */
-  update(head) {
-    const now = getPropClock(), { fresh } = this, start = dissolvesOn() && !fresh ? now : null
-    this.fresh = false
-    const over = (since) => { const age = now - since; return age < 0 || age > PROP_FADE_SECONDS }
-    const n = this.trees.length, item = (m) => (m < n ? this.trees[m] : this.clumps[m - n]), card = (m) => (m < n ? m : this.max + m - n)
-    const settled = (m) => { const o = item(m); return o.since === REST && (m < n ? o.far : o.on) }
-    for (const c of this.clumps) {
-      if (c.held) continue
-      if (c.since !== REST) {
-        if (!over(c.since)) continue
-        c.since = REST
-        this.#show(this.far, c.id, c.on && !c.gone)
-        for (const m of c.members) {
-          this.#show(this.far, card(m), !c.on)
-          item(m).held = c.on
-        }
-      }
-      const on = this.clumping && isFar(metres(c, head) - c.reach, c.at, c.on)
-      // A clump gathers only once each member stands as its own card.
-      if (on === c.on || (on && !c.members.every(settled))) continue
-      this.#turn(this.far, c.id, on, c.gone ? null : start)
-      c.gone = false
-      for (const m of c.members) {
-        this.#turn(this.far, card(m), !on, start)
-        item(m).held = on || start !== null
-      }
-      c.on = on
-      if (start !== null) c.since = start
+  #begin(o, m) { o.since = this.start; this.turning.push(m) }
+
+  /** Makes tree `i` its mesh or its card, whichever it should be `d` metres off; whether it changed. */
+  #swap(t, i, d) {
+    const { start, fresh } = this, far = this.reach !== Infinity && isFar(d, t.swap * this.reach, t.far)
+    // A tree just planted shows as whichever it is.
+    if (far === t.far && !fresh) return false
+    if (far !== t.far) this.#tier(i, start !== null)
+    t.far = far
+    this.#turn(this.near, i, !far, start)
+    this.#turn(this.far, i, far, t.gone ? null : start)
+    t.gone = false
+    return true
+  }
+
+  /** Makes clump `c` one card, or its members' again; whether it changed. It gathers only once each member stands as its own card. */
+  #gather(c, d) {
+    const { start } = this, on = this.clumping && isFar(d - c.reach, c.at, c.on)
+    if (on === c.on || (on && !c.members.every((m) => { const o = this.#item(m); return o.since === REST && (o.far ?? o.on) }))) return false
+    c.on = on
+    this.#turn(this.far, c.id, on, c.gone ? null : start)
+    c.gone = false
+    for (const m of c.members) {
+      this.#turn(this.far, this.#card(m), !on, start)
+      this.#item(m).held = on || start !== null
+      if (!on) this.#ask(m)
     }
-    this.trees.forEach((t, i) => {
-      if (t.held) return
-      if (t.since !== REST) {
-        if (!over(t.since)) return
-        t.since = REST
-        this.#tier(i, false)
-        this.#show(this.near, i, !t.far)
-        this.#show(this.far, i, t.far && !t.gone)
-      }
-      const far = this.reach !== Infinity && isFar(metres(t, head), t.swap * this.reach, t.far)
-      // A tree just planted shows as whichever it is.
-      if (far === t.far && !fresh) return
-      if (far !== t.far) this.#tier(i, start !== null)
-      t.far = far
-      this.#turn(this.near, i, !far, start)
-      this.#turn(this.far, i, far, t.gone ? null : start)
-      t.gone = false
-      if (start !== null) t.since = start
-    })
-    this.sweep.step((k) => this.#cull(this.outer[k], head, start))
+    return true
+  }
+
+  /** Ends the dissolve of `m`, and asks after it and whatever waited on it. */
+  #settle(m) {
+    const o = this.#item(m)
+    o.since = REST
+    if (m < this.trees.length) {
+      this.#tier(m, false)
+      this.#show(this.near, m, !o.far)
+      this.#show(this.far, m, o.far && !o.gone)
+    } else {
+      this.#show(this.far, o.id, o.on && !o.gone)
+      for (const k of o.members) { this.#show(this.far, this.#card(k), !o.on); this.#item(k).held = o.on }
+    }
+    this.#ask(m)
+    if (o.members && !o.on) o.members.forEach(this.ask)
+    if (o.holder >= 0) this.#ask(o.holder)
+  }
+
+  /** Once a frame, after setPropClock: swaps whatever crossed its distance from `head`. Only what is dissolving, or has slept out the metres it could (wakes.js), is looked at. */
+  update(head) {
+    const now = getPropClock()
+    this.head = head
+    this.start = dissolvesOn() && !this.fresh ? now : null
+    for (let k = this.turning.length - 1; k >= 0; k--) {
+      const m = this.turning[k], age = now - this.#item(m).since
+      if (age >= 0 && age <= PROP_FADE_SECONDS) continue
+      this.turning[k] = this.turning.at(-1)
+      this.turning.pop()
+      this.#settle(m)
+    }
+    this.wakes.wake(head, this.ask)
+    if (!this.stale) return
+    // Small clumps come before the large, which wait on them, and both before the trees.
+    for (let m = this.trees.length; m < this.trees.length + this.clumps.length; m++) this.#ask(m)
+    for (let m = 0; m < this.trees.length; m++) this.#ask(m)
+    this.fresh = this.stale = false
   }
 
   /** What is drawn now, before her or behind, by kind; `trees` is how many stand and `culled` how many far cards are left out. */

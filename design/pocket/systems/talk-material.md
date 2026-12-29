@@ -272,6 +272,20 @@ Each honours an element and hates or fears another ([../03-elements.md](../03-el
 | **Bonewardens** | *(Frost)* "It walks quietly. Both of you may sit." | *(Fire)* "That is a small sun, and this roof is ice. Think about it." | Ward is the only one they praise. "Anyone can end a thing." |
 | **Rememberers** | *(Gloom)* "Ah. Something that knows how to be in a room." | *(Fire)* "Put it out. Put it out. Put it out." | Asked about the old doors they have an answer at once, and it isn't an answer (below). |
 
+### What you never ask the Windsworn
+
+Ruled (00 "Windsworn villages are woven nests on the cliff's edge"): they have no enchanter and no creature handler, and a human who asks where theirs is, or brings up either at all, gets a very strong adverse reaction. An enchanter makes the Pockets they call slavery, and a handler pens what should fly. The lines and the numbers are proposal.
+
+| You say | They say |
+|---|---|
+| "Where is your enchanter?" | *(crest up, a hiss)* "Say that word again and you will leave by the short way down." |
+| "Who handles your creatures?" | "*Handles.*" *(to the others)* "It asked who handles them." *(every Windsworn in earshot turns away)* |
+| "At home, our enchanter..." | "At home. Yes. Go there." |
+
+- **It is felt at once:** the `windsworn/mantle` clip, the talk ends, honour drops hard, and those in earshot won't talk to you for the day. A second time costs more.
+- **It is your own doing:** the reply is always there to pick, never forced, and an earlier line warns you ("There are two trades we do not name").
+- **Nobody attacks you for a question.** It is contempt, not a fight.
+
 ### Why two marks?
 
 Nobody knows. The Rememberers pride themselves on remembering, and this they don't remember: not why the Old Ones did it that way, and less about where they themselves come from than they let on. They are too proud to say so. Each will give you a confident theory, then skirt the question of how they know, and only slowly and unwillingly come near admitting it.

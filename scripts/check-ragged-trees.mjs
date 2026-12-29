@@ -4,8 +4,9 @@ import THREE from '../src/three-instance.js'
 import { RAGGED_TREES } from '../src/props/ragged/index.js'
 import { MOSS_STATES, shownIndex } from '../src/props/ragged/moss.js'
 import { BIOME_BUSHES, BIOME_TREES, BUSH_SCALE, CARD_GAIN, TREE_SCALE } from '../src/props/nature.js'
-import { CULL_M, HIDE_M, Relief, SWEEP_MS, Sweep, outlook, worth } from '../src/game/world/far-cull.js'
-import { CLUMPS, CLUMP_WIDTHS, SWAP_M, groupTrees, isFar, layOf, layPicture, swapDistance } from '../src/game/world/tree-swap.js'
+import { CULL_M, HIDE_M, Relief, outlook, worth } from '../src/game/world/far-cull.js'
+import { CLUMPS, CLUMP_WIDTHS, SWAP_M, groupTrees, isFar, layOf, layPicture, swapDistance, BACK, metres, untilSwap } from '../src/game/world/tree-swap.js'
+import { STEP_M, Wakes } from '../src/game/world/wakes.js'
 
 const TRIANGLES = 1020, GIANT = 1500, PIECES = 60, SLIVER = 0.06, LEAF_FLOOR = 2, SKIRT = 0.75
 const LEAF = 2, RIBBON = 1, WOOD = 0
@@ -193,18 +194,30 @@ for (const [id, bare] of [['pine-ragged-white', 'pine-ragged'], ['pine-scots-whi
     assert.ok(!far(0, 150, high), 'and so is one on the ridge when she looks down on it')
     assert.ok(far(-900, 20, low) && far(-600, 20, low), 'a tree in plain view is drawn within that')
     assert.ok(!far(200, 20, { ...low, x: -700 }) && far(200, 20, { ...high, x: -200 }), `a tree behind a rise is left out past ${HIDE_M} m, and never nearer`)
-  }
-  { // 3,600 cards on a clock of its own: 72 frames a second, each card taking `cost` ms to ask
-    const run = (cost, frames) => {
-      const s = new Sweep(3600), asked = new Array(3600).fill(0), per = []
-      let t = 0
-      for (let f = 0; f <= frames; f++) { t = (f * 1000) / 72; let n = 0; s.step((k) => { asked[k]++; n++; t += cost }, () => t); per.push(n) }
-      return { asked, per }
+    let between = 0
+    for (const [x, top, off] of [[200, 32, 700], [0, 162, 1200]]) for (let y = 2; y < 1500; y++) {
+      const o = { x, y: top, z: 0, top }, head = { x: x - off, y, z: 0 }, d = metres(o, head)
+      o.outlook = outlook(o, relief)
+      const drawn = worth(o, head, d, false), back = worth(o, head, d, true)
+      assert.ok(drawn || !back, 'a card just left out is not at once wanted back')
+      if (drawn && !back) between++
     }
-    const quick = run(0.0001, 73), slow = run(0.01, 73)
-    assert.ok(quick.per[0] === 3600 && quick.asked.every((n) => n === 2 || n === 3) && quick.per.reduce((a, b) => a + b) < 3600 * 2.02, 'every far card is asked after at planting and once a second from then')
-    assert.ok(Math.max(...quick.per.slice(1)) <= 51, 'a few of them a frame')
-    assert.ok(Math.max(...slow.per.slice(1)) * 0.01 < SWEEP_MS + 0.16 && Math.min(...slow.per.slice(1)) > 0, 'and on a slow machine the rest wait, so no frame goes past its budget by more than a batch')
+    assert.ok(between > 3, `some views lie between coming and going: ${between}`)
+  }
+  { // 4,000 swaps over 3 km: only those she nears are looked at, yet each is always as a look at all of them every frame would have it
+    const roll = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v) }
+    const things = Array.from({ length: 4000 }, (_, i) => ({ x: roll(i, 1) * 3000, y: roll(i, 2) * 60, z: roll(i, 3) * 3000, at: 20 + roll(i, 4) * 600, far: true })), wakes = new Wakes(things.length), head = { x: 100, y: 2, z: 100 }
+    let asked = 0
+    const ask = (i) => { const t = things[i], d = metres(t, head); asked++; t.far = isFar(d, t.at, t.far); wakes.sleep(i, untilSwap(d, t.at, t.far)) }
+    const wrong = () => things.filter((t) => { const d = metres(t, head); return t.far ? d < t.at * BACK - 2 * STEP_M : d > t.at + 2 * STEP_M }).length
+    const go = (frames, x, z, y = 0) => { asked = 0; let bad = 0; for (let f = 0; f < frames; f++) { head.x += x; head.z += z; head.y += y; wakes.wake(head, ask); bad += wrong() } assert.equal(bad, 0, 'nothing is late by more than a metre'); return asked / frames }
+    wakes.wake(head, ask)
+    things.forEach((_, i) => ask(i))
+    assert.equal(wrong(), 0)
+    const walk = go(3000, 0.05, 0.05), ride = go(1500, 0.15, 0.15, 0.02), back = go(1500, -0.1, 0.12), still = go(100, 0, 0), leap = go(1, 900, -400)
+    assert.ok(walk < 8 && ride < 20 && back < 16, `few are looked at a frame: ${[walk, ride, back].map((n) => n.toFixed(1))} of 4000`)
+    assert.ok(still === 0 && leap > 0, 'none while she stands still, and a leap wakes what it passes')
+    console.log(`  ok   sleeping swaps       ${walk.toFixed(1)} of 4000 looked at a frame walking, ${ride.toFixed(1)} riding, none standing`)
   }
   assert.ok(isFar(SWAP_M * 0.95, SWAP_M, true) && !isFar(SWAP_M * 0.95, SWAP_M, false), 'a swap comes back nearer than it goes')
   console.log(`  ok   sizes and swaps      mean heights ${Object.keys(size).map((id) => `${id} ${mean(id).toFixed(1)}`).join(', ')}`)

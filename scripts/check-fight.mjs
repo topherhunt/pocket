@@ -350,6 +350,7 @@ check(threw, 'a second creature cannot be sealed without a free slot')
   const strays = Object.keys(body).filter((f) => ('fly' in body[f].clips || HOVER.includes(f)) && hovers(body[f]) !== HOVER.includes(f) || ('fly' in body[f].clips && !HOVER.includes(f) && !STAND.includes(f)))
   check(strays.length === 0 && HOVER.every((f) => hovers(body[f])) && STAND.every((f) => 'fly' in body[f].clips && !hovers(body[f])), 'every creature that flies has the one fighting stance Topher gave it, hovering or standing', strays.join(', '))
   check(!hovers(body.stridekit) && Object.values(body).every((b) => 'hover' in b.clips === (hovers(b) && 'fly' in b.clips)), 'a form with no fly clip (stridekit) stands, and those that hover, and only they, have a hover clip to fight in')
+  check(Object.values(body).every((b) => ('hover' in b.clips) === ('rise' in b) && (b.rise ?? 0) < b.sizeM), 'each form with a hover clip says how far that clip lifts it, less than its own length')
   const spells = (form, stillS) => Array.from({ length: 400 }, (_, k) => followSpell(body[form], `f:${form}`, k, stillS))
   const aloft = (a) => a.filter((x) => x.aloft).length / a.length
   const lens = [...spells('solarch', 0), ...spells('stumpowl', 0)].map((x) => x.holdS)

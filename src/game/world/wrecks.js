@@ -112,7 +112,7 @@ export class Wrecks {
       const atlas = sides.get(k.side)
       const seen = atlas.get(map)
       if (seen && seen.opaque === foliage) throw new Error(`Wrecks: ${k.id} shares a map with a kind cut differently`)
-      if (!seen) atlas.set(map, { map, opaque: !foliage, layer: atlas.size })
+      if (!seen) atlas.set(map, { map, opaque: !foliage, glow: spec(k.id).glow?.map === true, layer: atlas.size })
       k.layer = atlas.get(map).layer
       k.tint = new THREE.Color(tint)
       k.color = [k.tint.r, k.tint.g, k.tint.b]
@@ -248,9 +248,9 @@ export class Wrecks {
           nrm[w + 2] = (-N[j] * sn + N[j + 2] * c) / p.scale
           color.set(kind.color, w)
           if (glow !== null && kind.glow !== null) {
-            glow[w] = glowMask(P[j], P[j + 1], P[j + 2], kind.glow, kind.piece.foot.h)
+            glow[w] = kind.glow.map ? 1 : glowMask(P[j], P[j + 1], P[j + 2], kind.glow, kind.piece.foot.h)
             glow[w + 1] = p.phase
-            glow[w + 2] = kind.glow.leaves ? 0 : 1
+            glow[w + 2] = kind.glow.map ? 2 : kind.glow.leaves ? 0 : 1
             glowColor.set(kind.glow.color, w)
           }
         }

@@ -4,7 +4,8 @@ import { PROP_FADE_SECONDS, createPropMaterial, dissolvesOn, getPropClock, setPr
 import { ROCK_IMPOSTOR_LAYERS, STONE_GAIN, bakeRockImpostor, buildRockBank } from '../../props/rock-bank.js'
 import { PropArena, PropMeshes } from '../../v2/render/prop-arena.js'
 import { addRockPicture } from '../../v2/render/rocks.js'
-import { isFar, metres } from './tree-swap.js'
+import { isFar, metres, untilSwap } from './tree-swap.js'
+import { Wakes } from './wakes.js'
 
 /** How many of its own widths off a boulder is its card, and how many off it is no longer drawn, about 10 pixels wide in the headset. */
 export const BOULDER_SWAP = 5, BOULDER_CULL = 120
@@ -34,6 +35,9 @@ export class Boulders {
     this.group = new THREE.Group()
     this.group.add(...this.meshes.meshes)
     this.list = []
+    this.wakes = new Wakes(0)
+    this.turning = [] // those now dissolving
+    this.ask = (i) => this.#ask(i)
   }
 
   /** Replaces them all: `list` each `{ biome, x, y, z, yaw, size }`, `y` the ground and `size` metres across. */
@@ -51,34 +55,53 @@ export class Boulders {
       this.far.setLayerShiftAt(i, this.picture)
       return { x: b.x, y: b.y, z: b.z, swap: b.size * BOULDER_SWAP, cull: b.size * BOULDER_CULL, far: true, gone: true, since: REST }
     })
+    this.wakes = new Wakes(list.length)
+    this.turning = []
     this.fresh = true
   }
 
   #show(arena, i, on) { setPropSolidAt(arena, i); arena.setVisibleAt(i, on) }
 
-  /** Once a frame, after setPropClock: swaps whatever crossed its distance from `head`. */
-  update(head) {
-    const now = getPropClock(), dissolve = dissolvesOn() && !this.fresh
-    this.fresh = false
-    this.list.forEach((b, i) => {
-      if (b.since !== REST) {
-        const age = now - b.since
-        if (age >= 0 && age <= PROP_FADE_SECONDS) return
-        b.since = REST
-        this.near.setGeometryIdAt(i, 0)
-        this.#show(this.near, i, !b.far)
-        this.#show(this.far, i, b.far && !b.gone)
-      }
-      const d = metres(b, head), far = isFar(d, b.swap, b.far), gone = isFar(d, b.cull, b.gone)
-      if (far === b.far && gone === b.gone) return
+  /** Swaps boulder `i` if it has crossed a distance, then lets it sleep until it could cross another; one dissolving is asked once that is over. */
+  #ask(i) {
+    const b = this.list[i], { start } = this
+    if (b.since !== REST) return
+    const d = metres(b, this.head), far = isFar(d, b.swap, b.far), gone = isFar(d, b.cull, b.gone)
+    if (far !== b.far || gone !== b.gone) {
       const turns = [[this.near, !b.far, !far], [this.far, b.far && !b.gone, far && !gone]].filter(([, was, on]) => was !== on)
       b.far = far
       b.gone = gone
-      if (!dissolve) { for (const [arena, , on] of turns) this.#show(arena, i, on); return }
-      if (turns.some(([arena]) => arena === this.near)) this.near.setGeometryIdAt(i, 1)
-      for (const [arena, , on] of turns) { arena.setVisibleAt(i, true); setPropFadeTimerAt(arena, i, now, on) }
-      b.since = now
-    })
+      if (start !== null) {
+        if (turns.some(([arena]) => arena === this.near)) this.near.setGeometryIdAt(i, 1)
+        for (const [arena, , on] of turns) { arena.setVisibleAt(i, true); setPropFadeTimerAt(arena, i, start, on) }
+        b.since = start
+        this.turning.push(i)
+        return
+      }
+      for (const [arena, , on] of turns) this.#show(arena, i, on)
+    }
+    this.wakes.sleep(i, Math.min(untilSwap(d, b.swap, far), untilSwap(d, b.cull, gone)))
+  }
+
+  /** Once a frame, after setPropClock: swaps whatever crossed its distance from `head`, looking only at what is dissolving or has slept out the metres it could (wakes.js). */
+  update(head) {
+    const now = getPropClock(), { fresh } = this
+    this.head = head
+    this.start = dissolvesOn() && !fresh ? now : null
+    this.fresh = false
+    for (let k = this.turning.length - 1; k >= 0; k--) {
+      const i = this.turning[k], b = this.list[i], age = now - b.since
+      if (age >= 0 && age <= PROP_FADE_SECONDS) continue
+      this.turning[k] = this.turning.at(-1)
+      this.turning.pop()
+      b.since = REST
+      this.near.setGeometryIdAt(i, 0)
+      this.#show(this.near, i, !b.far)
+      this.#show(this.far, i, b.far && !b.gone)
+      this.#ask(i)
+    }
+    this.wakes.wake(head, this.ask)
+    if (fresh) for (let i = 0; i < this.list.length; i++) this.#ask(i)
   }
 
   get stats() { const count = (f) => this.list.filter(f).length; return { boulders: this.list.length, meshes: count((b) => !b.far), cards: count((b) => b.far && !b.gone) } }

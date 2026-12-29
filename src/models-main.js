@@ -13,7 +13,7 @@ import { SPUN_VIEWS, bakeCritterCard, critterCardExtents, loadCritterGlb, spunBo
 import { ladderGeometries } from './v2/render/gen-props.js'
 import { SharedCards, cardPicture } from './v2/render/shared-cards.js'
 import { buildingCard } from './v2/render/building-card.js'
-import { lightCard, lightWindows, maskCard, maskMaterial } from './v2/render/window-glow.js'
+import { lightCard, lightWindows, maskCard, maskMaterial, windowNight } from './v2/render/window-glow.js'
 import { TEX_SIZE } from './textures.js'
 import { applyGlow, glowTime } from './creature-glow.js'
 import { SPOTS } from './pocket/eggs.js'
@@ -59,13 +59,23 @@ function floorOf(a, { center, radius, reach, floor }) {
   return ground
 }
 
+// The sky's and the sun's strength, and how far on the lit windows and lanterns are, at the hours the detail page offers.
+const HOURS = { day: [1.8, 2.2, 0], dusk: [0.7, 0.7, 0.5], night: [0.35, 0.15, 1] }
+function setHour(scene, hour) {
+  const [sky, sun, night] = HOURS[hour]
+  scene.getObjectByName('sky').intensity = sky
+  scene.getObjectByName('sun').intensity = sun
+  windowNight.value = night
+}
+
 /** `body` lit, on its floor; `disposeFloor` frees what this added. */
 function makeScene(a, body) {
   const scene = new THREE.Scene()
-  scene.add(new THREE.HemisphereLight(0xe4ecff, 0x5b4c3c, 1.8))
-  const sun = new THREE.DirectionalLight(0xfff1dc, 2.2)
+  const sky = new THREE.HemisphereLight(0xe4ecff, 0x5b4c3c), sun = new THREE.DirectionalLight(0xfff1dc)
+  sky.name = 'sky'
+  sun.name = 'sun'
   sun.position.set(3, 5, 2)
-  scene.add(sun, body.root, floorOf(a, body.frame))
+  scene.add(sky, sun, body.root, floorOf(a, body.frame))
   return scene
 }
 const disposeFloor = (scene) => { const { geometry, material } = scene.getObjectByName('sheet') ?? scene.getObjectByName('grid'); geometry.dispose(); material.dispose() }
@@ -427,6 +437,7 @@ async function drawThumb(a) {
   aim(camera, body.frame, START_ORBIT, faceOf(a), 1)
   renderer.setRenderTarget(thumbTarget)
   renderer.clear()
+  setHour(scene, 'day')
   renderer.render(scene, camera)
   const px = new Uint8Array(THUMB_PX * THUMB_PX * 4)
   renderer.readRenderTargetPixels(thumbTarget, 0, 0, THUMB_PX, THUMB_PX, px)
@@ -781,6 +792,7 @@ function draw(nowMs) {
     const clipTop = Math.max(r.top, top)
     renderer.setViewport(r.left, H - r.bottom, r.width, r.height)
     renderer.setScissor(r.left, H - r.bottom, r.width, r.bottom - clipTop)
+    setHour(v.scene, $('.qa-hour').value)
     renderer.render(v.scene, v.camera)
   }
 }

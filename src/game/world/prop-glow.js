@@ -1,11 +1,13 @@
-// Self-lit props: a TOWN_PROPS kind with `glow: { from, to, within, at, color, leaves }` glows between `from` and `to` of its height and within `within` of its height from an upright axis set `at` [x, z] (fractions of its height) off its own (the crystal torch's heap over its basket's rim), in `color`, linear, added to the texel's own, which also lights the ground; with `leaves` false its green texels stay unlit. The nearest light the ground through the lighting's torch slots. Glow and light swell and fade together on one slow sine, each piece at its own phase, never a flame's flicker (00-requirements.md "Town props are all remade").
+// Self-lit props, dark by day and coming on over dusk (00-requirements.md "Village windows glow at night"); the nearest light the ground through the lighting's torch slots. A TOWN_PROPS kind's `glow` is one of two:
+//   { from, to, within, at, color, leaves }  a swelling glow (the crystal torch, the glowcaps), between `from` and `to` of its height and within `within` of its height from an upright axis set `at` [x, z] (fractions of its height, in the piece's own frame as wrecks.js lays it) off its own, in `color`, linear, added to the texel's own; with `leaves` false its green texels stay unlit. Glow and light swell and fade together on one slow sine, each piece at its own phase, never a flame's flicker (00 "Town props are all remade");
+//   { map: true, from, to, at, color }       a lantern's steady light, where its map's alpha says (tools/props/gen/window-mask.mjs), looking as a window does (v2/render/window-glow.js); `from`, `to` and `at` place only the light on the ground.
 import { TORCHES } from '../../lighting.js'
+import { MASK_KEEP } from '../../v2/render/town-props.js'
 
 export const PROP_GLOW = {
   period: 6, // seconds from one swell to the next
   low: 0.45, // the trough, a fraction of the crest
   self: 1.1, // emission at the crest by night: the texel's own colour plus the kind's, which lights its texture's dark spots evenly
-  day: 0.4, // fraction of the night's glow kept at full day
   light: { strength: 1.4, reach: 10, on: 45, fade: 8 }, // torch slot at the glow's middle: crest strength, reach (m), taken within `on` metres, faded in over the last `fade`
 }
 const W = (2 * Math.PI) / PROP_GLOW.period
@@ -30,26 +32,30 @@ export function glowMask(x, y, z, { from, to, within, at }, h) {
 /** The glow's light, the middle of its mask, in the piece's frame: [x, y, z] metres. */
 export const glowCentre = ({ from, to, at }, h) => [at[0] * h, ((from + to) / 2) * h, at[1] * h]
 
-/** Chains the glow onto a prop material whose geometry carries `propGlow` (mask, phase, leaves unlit 0 or 1) and `propGlowColor` per vertex; returns its uniforms { time, gain }. */
+/** Chains the glow onto a prop material whose geometry carries `propGlow` (mask, phase, and 0, 1 for leaves unlit or 2 for the map's mask) and `propGlowColor` per vertex; returns its uniforms { time, night }. */
 export function propGlow(material) {
-  const u = { time: { value: 0 }, gain: { value: 0 } }
+  const u = { time: { value: 0 }, night: { value: 0 } }
   const prev = material.onBeforeCompile
   material.onBeforeCompile = (shader, renderer) => {
     prev.call(material, shader, renderer)
     shader.uniforms.uPropGlowTime = u.time
-    shader.uniforms.uPropGlowGain = u.gain
+    shader.uniforms.uPropGlowNight = u.night
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 propGlow;\nattribute vec3 propGlowColor;\nuniform float uPropGlowTime;\nvarying vec3 vPropGlow;\nvarying vec3 vPropGlowColor;')
+      .replace('#include <common>', '#include <common>\nattribute vec3 propGlow;\nattribute vec3 propGlowColor;\nuniform float uPropGlowTime;\nvarying vec2 vPropGlow;\nvarying vec3 vPropGlowColor;')
       .replace('#include <project_vertex>', `#include <project_vertex>
-        vPropGlow = vec3( propGlow.x * ( ${f4(PROP_GLOW.low)} + ${f4(1 - PROP_GLOW.low)} * ( 0.5 - 0.5 * cos( uPropGlowTime * ${f4(W)} + propGlow.y ) ) ), propGlow.z, 0.0 );
+        vPropGlow = vec2( propGlow.x * ( propGlow.z > 1.5 ? 1.0 : ${f4(PROP_GLOW.low)} + ${f4(1 - PROP_GLOW.low)} * ( 0.5 - 0.5 * cos( uPropGlowTime * ${f4(W)} + propGlow.y ) ) ), propGlow.z );
         vPropGlowColor = propGlowColor;`)
     // A leaf's green, the green well over the red, stays unlit where the kind asks.
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uPropGlowGain;\nvarying vec3 vPropGlow;\nvarying vec3 vPropGlowColor;')
+      .replace('#include <common>', '#include <common>\nuniform float uPropGlowNight;\nvarying vec2 vPropGlow;\nvarying vec3 vPropGlowColor;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        if ( vPropGlow.x > 0.001 ) {
+        if ( vPropGlow.y > 1.5 ) {
+          float pgLit = uPropGlowNight * clamp( ( 1.0 - diffuseColor.a ) * ${f4(2 / MASK_KEEP)}, 0.0, 1.0 );
+          totalEmissiveRadiance += vPropGlowColor * ( pgLit * ( 0.7 + 0.4 * max( diffuseColor.r, diffuseColor.g ) ) );
+          diffuseColor.rgb *= 1.0 - pgLit;
+        } else if ( vPropGlow.x > 0.001 ) {
           float pgLeaf = vPropGlow.y * smoothstep( 1.15, 1.5, diffuseColor.g / max( diffuseColor.r, 1e-3 ) );
-          totalEmissiveRadiance += ( diffuseColor.rgb + vPropGlowColor ) * ( uPropGlowGain * vPropGlow.x * ( 1.0 - pgLeaf ) );
+          totalEmissiveRadiance += ( diffuseColor.rgb + vPropGlowColor ) * ( ${f4(PROP_GLOW.self)} * uPropGlowNight * vPropGlow.x * ( 1.0 - pgLeaf ) );
         }`)
   }
   const prevKey = material.customProgramCacheKey
@@ -59,10 +65,9 @@ export function propGlow(material) {
 
 /** This frame's glow: sets every material's uniforms from `t` seconds and `dayness` (clock.js daynessOfElev), and returns the torch slots for the glowing pieces nearest (x, z), for lighting.setTorches. */
 export function glowFrame(uniforms, pieces, t, dayness, x, z) {
-  const lit = PROP_GLOW.day + (1 - PROP_GLOW.day) * (1 - dayness)
   for (const u of uniforms) {
     u.time.value = t
-    u.gain.value = PROP_GLOW.self * lit
+    u.night.value = 1 - dayness
   }
   const { strength, reach, on, fade } = PROP_GLOW.light
   const near = []
@@ -75,6 +80,6 @@ export function glowFrame(uniforms, pieces, t, dayness, x, z) {
   const cut = near.length > TORCHES ? near[TORCHES].d : on
   return near.slice(0, TORCHES).map(({ p, d }) => ({
     x: p.x + p.light[0], y: p.y + p.light[1], z: p.z + p.light[2], reach, color: p.glow.color,
-    strength: strength * (1 - dayness) * swell(t, p.phase) * Math.min(1, (cut - d) / fade),
+    strength: strength * (1 - dayness) * (p.glow.map ? 1 : swell(t, p.phase)) * Math.min(1, (cut - d) / fade),
   }))
 }

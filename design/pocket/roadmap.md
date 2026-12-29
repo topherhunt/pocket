@@ -13,7 +13,7 @@ What is still to be done before Pocket is whole, and the checklist that proves t
 
 In this order. The facts, lines, situations and branching talks to build from are in [systems/talk-material.md](systems/talk-material.md).
 
-- [ ] **Port Aurora's new dialogue system** (`~/Sites/personal/aurora-game/design/51-dialogue.md`), once it has settled there: its engine, its UI and the sound of its overheard gossip. No dialogue tree is built before it. **What goes with the old engine:** the made-up versions of tips and lore (`tall` in `src/v2/talk/tips.js`, `lies` and `tales` in `lore.js`), since nobody lies to you in ordinary talk. Myths about what caused the Corruption stay, as beliefs.
+- [ ] **Port Aurora's new dialogue system** (`~/Sites/personal/aurora-game/design/51-dialogue.md`), once it has settled there: its engine, its UI and the sound of its overheard gossip. No dialogue tree is built before it. **What goes with the old engine:** the made-up versions of tips and lore (`tall` in `src/v2/talk/tips.js`, `lies` and `tales` in `lore.js`), since nobody lies to you in ordinary talk. Myths about what caused the Corruption stay, as beliefs. **The engine must know when you raise a people's forbidden topic:** the Windsworn react very strongly to a human who asks for their enchanter or creature handler, or brings either up at all ([systems/talk-material.md](systems/talk-material.md) "What you never ask the Windsworn").
 - [ ] **Creature handlers can be asked** what each type is for, what a creature of yours is missing, and what the marks on the old doors mean.
 - [ ] **People bring it up unasked** now and then, with experiences, opinions and questions, set off by what is true of you: a fight lost to the wrong element, no Ward in the party, a door seen and not opened.
 
@@ -66,7 +66,7 @@ Village windows glow at night, cloth ripples in the wind, and lantern posts ligh
 The human villages' 84 buildings are finished. The other five peoples have an idea each ([peoples/villages.md](peoples/villages.md) "The ideas"), one early painting each (`art/architecture/`) and, on the 42-room island, huts built in code that these replace. Each takes the human villages' steps: concept art, Topher's picks, meshes, props of its own, then a place on the ground.
 
 - [ ] **Leafkin** (forest): giant tree stumps with leaf and forest-litter roofs and stolen human things, for people 1 m tall, hidden in the open world
-- [ ] **Windsworn** (canyon): teardrop nests on spires and ledges, joined by plank walkways. The art decides whether they happen at all, and they are the hardest to place and walk
+- [ ] **Windsworn** (canyon): woven teardrop nests with round bottoms on the cliff's edge, doors flush with walkable ground, cradled by rugged wood buttresses. The look is picked; the buildings are next
 - [ ] **Mirefolk** (swamp, jungle): dugouts in the ground and in the shells of huge dead beasts, never on stilts
 - [ ] **Bonewardens** (snow): mounds with horns for chimneys and flowers on the roof
 - [ ] **Rememberers** (caves): melted black stone full of holes, no lit window; the cavern city, besides the listening posts above it
@@ -225,6 +225,7 @@ Nothing is ticked yet. The game at `/` runs on the older 42-room island and plac
 ### The other peoples
 
 - [ ] Leafkin, Windsworn, Mirefolk, Bonewardens and Rememberers: 2 or 3 settlements each, their dwellings and insides ("The nonhuman villages" above; [peoples/dwellings.md](peoples/dwellings.md))
+- [ ] **Lore: the Windsworn taboo.** They have no enchanter and no creature handler, and a human who mentions either meets fury, from every Windsworn and in every quest line written for them ([systems/talk-material.md](systems/talk-material.md) "What you never ask the Windsworn")
 - [ ] Their people on their own meshes, and beds to rest in
 
 ### The Old Ones

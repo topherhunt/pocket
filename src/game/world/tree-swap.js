@@ -24,6 +24,8 @@ export const metres = (a, b) => { const x = a.x - b.x, y = a.y - b.y, z = a.z - 
 
 /** Whether something `d` metres off that is `far` now should be, for a swap at `at`. */
 export const isFar = (d, at, far) => d > (far ? at * BACK : at)
+/** Metres she must go before isFar could change its answer; under 0 if it has. */
+export const untilSwap = (d, at, far) => (far ? d - at * BACK : at - d)
 
 /** The woods whose trees gather. */
 export const WOODS = ['forest', 'snow', 'canyon', 'desert', 'swamp', 'coast', 'jungle']

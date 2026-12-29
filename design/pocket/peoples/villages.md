@@ -16,10 +16,11 @@ One small step at a time, each waiting for Topher: ideas in text, then concept a
 | Human, canyon | picked from its own concept art; the inn, the four shops and the nine houses are meshed and approved (2026-12-20) |
 | Leafkin | all eleven buildings picked, each with its own picture to mesh from ("The Leafkin picks" below); all eleven are meshed, built and shipped, windows lit |
 | Bonewardens | three looks drawn from its own concept art, awaiting Topher's pick ("The Bonewardens" below) |
-| Windsworn | seven looks drawn from its own concept art, awaiting Topher's pick ("The Windsworn" below) |
+| Windsworn | the look is picked, woven teardrop nests; the building lineups are drawn, awaiting Topher's picks ("The Windsworn" below) |
+| Rememberers | five looks drawn from its own concept art, awaiting Topher's pick ("The Rememberers" below) |
 | Everything else | ideas in text |
 
-Art: `tools/concept/villages-desert.json`, `villages-canyon.json`, `villages-jungle.json` and `villages-swamp.json` (FLUX 3.1), `villages-leafkin.json` (FLUX 3.1 and Nano Banana 3), `villages-bonewardens.json` and `villages-windsworn.json` (FLUX 3.1), `villages-v2.json` (forest and snow, gritty 3D look, made to be meshed) and `villages-v1.json` (hand-drawn look, kept), each output in `../art/` under its own name; browse them all from `../art/index.html`, which links a page for each. Each building to be meshed first gets a picture of its own, redrawn from its crop of the lineup with any fix asked for (`tools/concept/villages-mesh.json`), because the mesher reads one building per image. View the meshes in `/models.html` on the dev server.
+Art: `tools/concept/villages-desert.json`, `villages-canyon.json`, `villages-jungle.json` and `villages-swamp.json` (FLUX 3.1), `villages-leafkin.json` (FLUX 3.1 and Nano Banana 3), `villages-bonewardens.json`, `villages-windsworn.json` and `villages-rememberers.json` (FLUX 3.1), `villages-v2.json` (forest and snow, gritty 3D look, made to be meshed) and `villages-v1.json` (hand-drawn look, kept), each output in `../art/` under its own name; browse them all from `../art/index.html`, which links a page for each. Each building to be meshed first gets a picture of its own, redrawn from its crop of the lineup with any fix asked for (`tools/concept/villages-mesh.json`), because the mesher reads one building per image. View the meshes in `/models.html` on the dev server.
 
 ## The picks
 
@@ -79,7 +80,7 @@ Where a nonhuman people has the same trade, it keeps the signature and the emble
 | Human, jungle | Roofs made of a few gigantic plantain leaves ("The jungle" below) | swooping leaves with curling tips | coral-red zigzag bands on pale matting | an inn under leaves the size of boats, with a bamboo-cornered tower |
 | Human, canyon | Striped stone drums, each under one gigantic balanced slab ("The canyon" below) | fat drums under tilted, craggy slabs | bone-white door and window frames | an inn of several drums under overlapping slabs, with a lantern tower |
 | Human, desert | Traders' great tents, pitched for good ("The desert" below) | sagging, sweeping peaks, each with a brass ball | indigo and cream stripes | an inn like a grand pavilion with a lantern tower |
-| Windsworn | Nests clinging to spires and cliff ledges, leaning over the drop | teardrops on spikes | rust red | a spire with wooden vanes fanned like a wing |
+| Windsworn | Round-bottomed woven nests on the cliff's edge, cradled by rough timber buttresses ("The Windsworn" below) | knotted teardrops over the drop | rust-red hide bands | the great roost, with wooden vanes fanned like a wing |
 | Mirefolk | Dugouts in the swamp's ground, many of them in the carcasses and shells of huge dead beasts | low, spiny, half sunk | egg-glow teal | a hatchery in the largest shell |
 | Bonewardens | Snowy mounds with horns for chimneys and flowers on the roof | mounds and horns | wildflowers | a hall entered through a giant ribcage |
 | Leafkin | Crooked giant tree stumps under leaf and forest-litter roofs, with stolen human things built in (00 "Leafkin villages stand in the world, in giant stumps") | lumpy hats | stolen brass | the elder's hall under a stolen village bell (proposal) |
@@ -90,7 +91,6 @@ Notes from Topher (2026-12-16):
 - **Forest:** he loves the v1 houses' look but wants more variety of height and width. Favourite inn: v1's first, the many-gabled coaching inn.
 - **Snow:** v1's `snow-houses-b` is "much more distinctive and interesting" than `-a`; the hat roof is out. Favourite inn: v1's third, the long hall with the beacon tower.
 - **Creature handler:** the v1 ears are out.
-- **Windsworn:** teardrop houses clinging to ledges, joined by wooden plank walkways over thin air, would be "fantastic if we could pull it off". He needs convincing: the concept art decides.
 
 ## The swamp
 
@@ -156,48 +156,78 @@ Nothing here is ruled. Three looks are drawn, each as five houses and a whole vi
 
 ## The Windsworn
 
-Nothing here is ruled except Topher's note above: he needs convincing, and the art decides. Seven looks are drawn, each as four houses and a whole village on a mesa rim (`../art/villages-windsworn/`); Topher picks one, or none, before the shops and the landmark are drawn.
+Ruled (00 "Windsworn villages are woven nests on the cliff's edge"): woven teardrop nests with round bottoms, on the sides of cliffs, each door a full oval with no flat sill, flush with walkable ground, the inside round-bottomed too, the belly cradled by rugged wood buttresses. No planks and nothing hanging for now. No enchanter and no creature handler. The rest is proposal. Topher picks the buildings from the `windsworn-oval-*` lineups in `../art/villages-windsworn/`; the `windsworn-nest-*` lineups they were redrawn from, with flat sills, and the other looks there are kept as art only.
+
+**The look:** pale straw basket weave painted on a smooth, solid shell; fat bands of rust-red hide; thick slate-blue rims on doors and windows; a bent neck ending in a knot. Doors are 2.6 m, homes 4 to 8 m tall.
+
+- **Nothing is shut.** Freedom is their highest value, so doorways are hung with a tied-back hide curtain. No latched doors, fences, pens or cages. An open doorway needs the dark inside that the "no seeing through a building" rule asks for.
+- **Nothing is heavy.** Stone is the weight that keeps a wing on the ground, so they build in straw, hide and wood, and own only what can be carried up a crag. That sets them against their neighbours, the human canyon's stone drums under slabs.
+
+**Where the houses stand.** Each house sits just outside a cliff's edge, its back over the drop and its door toward the land, the lowest point of the oval level with the rock. So the placer needs a stretch of rim with level ground behind it and a sheer face below, and the rim of the door must sink into the rock enough that no gap shows. Inside, the floor is a shallow bowl you walk down into, gentle enough for the walker's step, and furniture needs a level spot or a shape that sits in the curve (proposal). From the canyon you see only backs, so each back needs a lit window or two. `windsworn-nest-village` has the cradles right but its doors have flat sills and face the drop, and half its houses stand on the flat top: ignore all three.
+
+**The rugged wood buttress:** a thick, rough-hewn beam, a prop of its own. Three or four per house jut diagonally up out of the rock and meet under the belly. One shape, turned and scaled, merged into the village's mesh, its foot buried in the rock.
+
+**The buildings:**
+
+| Building | Lineup | What it is |
+|---|---|---|
+| Homes (nine to pick) | `windsworn-oval-houses-a` to `-d` | 16 drawn, 10 different: `-a` all four; `-c` the patched one and the tall gourd; `-d` twin pods (its second door becomes a window when drawn for the mesh), pinched waist, two horns, windblown |
+| Guest roost (inn) | `-inns` | a cluster of drops with the lantern standing on the tip of its highest neck |
+| Barter ledge (trading post) | `-trading` | the red-and-white awning over a hatch. They trade with no other people, so it opens to you only with trust |
+| Alchemist | `-alchemist` | the copper still, its pipe running into the neck |
+| Great roost (landmark) | `-roost` | the elder's, on the highest point, with painted wooden vanes fanned like a wing. The seep map is on its inner wall |
+| Open perch tower | `-perch` | below |
+
+**The open perch tower** stands where a human town has its creature handler: a tall nest full of open round holes, a thick perch beam under each. Wild birds come and go by their own will, with no door, cage or keeper. The falconer who keeps no birds lives at its foot. The birds are props or creatures of their own, never part of the mesh.
+
+**Never ask for the enchanter or the handler.** One makes Pockets and the other pens creatures: `../systems/talk-material.md` "What you never ask the Windsworn".
+
+**Props:** the buttress (`windsworn-nest-buttress`), perch posts, a wind vane, bound-feather streamers, a rack of long spears, rope coils, a clay water jar, a sentinel's lookout perch.
+
+## The Rememberers
+
+Ruled: their villages stand deep in caverns (00 "The Rememberers' villages are deep in caverns"). The rest is proposal. Five looks are drawn, each as four houses and a whole village (`../art/villages-rememberers/`); Topher picks one, or none, before the shops and the landmark are drawn.
 
 | Look | The odd idea | For | Against |
 |---|---|---|---|
-| `flutes` (Claude's pick) | Every house is a clay flute, and the wind plays the village | the teardrop, made proud; chalk white and slate blue stand out from red rock; smooth pottery is the cheapest shape to mesh | red bands on pale walls are near the human canyon's; the thin necks need checking in a mesh |
-| `drops` | Woven teardrop nests bound in rust hide | closest to Topher's teardrops, and the most nest-like | the weave must stay paint; squat, so less proud |
-| `pipes` | Tall white clay birds with sound-holes up their necks | the most striking outline of all | they look like geese, and seven heads staring one way is comic |
-| `horns` | Great curved horns with open blue mouths | bold and readable from far off | the village view reads as cannons |
-| `cloaks` | Steep houses wrapped in folded wings of giant shingles | stately, and the wood is light, not stone | at village distance, plain A-frames: too near the human snow village |
-| `eggs` | Giant cracked eggshells in straw nests | the best colour against the rock, and instantly a bird people | a joke at the expense of a proud people; the straw will not mesh |
-| `roost` | Each house is a hawk with folded wings | nobody could mistake whose it is | hundreds of feathers to mesh; the village view lost the hawk and kept a beak on a cottage |
+| `hanging` (Claude's pick) | The village hangs from the roof like stone fruit, each house narrowing to a small foot at the floor | could stand nowhere but in a cave; tall, top-heavy outlines nobody else has; smooth and solid | each stalk has to rise into the dark (below); the village view lifts some feet off the floor, and a built one must touch it |
+| `shells` | Coiled stone shells, one groove winding from the door to the heart, the family's story read by hand as you walk in | the best tie to memory; the clearest shapes; easy to mesh | says seaside before it says cavern; the Mirefolk live in shells too |
+| `knots` | Each house is a giant knot of stone rope, like the knotted cords they keep records in | nobody else has it; fat smooth tubes mesh well | low and alike from afar, near to balls of yarn; the densest grooves, so the most paint to keep sharp |
+| `mourners` | Bowed stone figures with the people's own domed head, a curtain of tentacles parted round the door | nobody could mistake whose it is | came out as octopuses, with holes that read as eyes: comic for a people in grief; same idea as the Bonewardens' `sleepers` |
+| `wax` | Burned-down candles, for a people who hate flame | the irony; the idea in the table above | why would they build candles; the least strange outlines, near to ruined towers |
 
 **What any of them keeps:**
 
-- **Nothing is shut.** Freedom is their highest value, so doorways are hung with a tied-back hide curtain. No latched doors, fences, pens or cages. An open doorway needs the dark inside that the "no seeing through a building" rule asks for.
-- **Nothing is heavy.** Stone is the weight that keeps a wing on the ground, so they build in clay, hide and wood, and own only what can be carried up a crag. That sets them against their neighbours, the human canyon's stone drums under slabs.
-- **Colour:** chalk white first, slate blue as the accent, rust red only as trim, since rust alone vanishes against red rock.
-- **Doors** are 2.6 m, and homes 4 to 8 m tall.
+- **Not the Old Ones.** Theirs is cut in planes with a few huge angular runes; this is rounded, with fine concentric grooves like a fingerprint. The echo is a dark, faceted Old Ones' piece set into a wall here and there, its runes dead.
+- **Blue-charcoal stone, never black.** The people are the only true black, so they show as holes in the picture with two violet eyes.
+- **No windows, no lamps, no flame.** Round black holes in the walls are for listening. Cords with dull red tassels hang by each door and say, to the hand, who lives there.
+- **Doors** are 2.2 m, and homes 5 to 12 m tall.
+- **A still black pool** in the middle, houses in a ring round it, and grooves in the floor leading from door to door for feet to follow.
 
-**Where the houses stand.** Three kinds of ground, cheapest first:
+**Seeing without light.** The grooves glow the violet of their eyes, so the village is drawn in lines on the dark. The idea to try: the stone answers sound. At rest the grooves are faint; a footstep, a voice or a knock sends a ring of brightness out through them. You see by making noise, and here being heard counts as being seen (`rememberers.md`), so every look round costs you something. It should cost no draw call: the grooves are a mask in the map's alpha, as the windows are, brightened by distance from the last sound.
 
-1. Most houses stand on the flat mesa top along its rim, facing the drop.
-2. Two or three stand alone on a flat-topped rock pillar just off the rim, each reached by one short, wide plank bridge. The pillar and bridge are shared pieces merged into the village's mesh, like the swamp's frame, so any house fits on one.
-3. No house hangs from a cliff face: every door can be entered, and a hanging one would need its own ground, path and mesh.
+**Arriving.** Glowing mushrooms light the caverns on the way down, and the Rememberers weed them out. Where the mushrooms stop, you are at the edge of the village. Torches and Fire creatures are put away there, since light is an act of war.
 
-**The flutes, if picked:**
+**The hanging houses, if picked:**
 
-- **The story:** a family tunes its house when it is built, and no two have the same note. The village plays a chord that changes with the wind, so they hear weather coming. A house whose family has died is stopped with clay and stays silent.
-- **In the game:** each house hums softly, louder in wind and near its neck, so the village can be heard before it is seen.
-- **Homes (nine):** the four drawn, plus five with new outlines: two necks leaning apart, one neck bent right over, a squat double belly, a drop with a hide awning as a porch, an old one mended with a patch of darker clay.
-- **The great roost (landmark):** the elder's, the tallest flute on the highest point, with a fan of wooden vanes behind it like a spread wing. The seep map is on its inner wall.
-- **Guest roost (inn):** a cluster of drops round one tall neck with the lit lamp at its peak.
-- **Barter ledge (trading post):** the red-and-white awning over a wide mouth. They trade with no other people, so it opens to you only with trust.
-- **Alchemist:** the copper still, its pipe running up into the neck.
-- **No enchanter and no creature handler.** One makes Pockets and the other pens creatures. In their place is an open perch tower that wild birds visit of their own will, home of the falconer who keeps none.
-- **Props:** perch posts, a wind vane, bound-feather streamers, a rack of long spears, rope coils, a clay water jar, a small tuning flute on a stand, a sentinel's lookout perch.
+- **The story:** they build downward because the roof is the part of the world that has not fallen. A house starts as a knob of stone overhead and each generation adds a ring below, so the oldest memories are highest and the door is the newest thing in it. One that never reached the floor belongs to a family that ended.
+- **The stalk** is a plain tapering tube built in code and merged into the village's mesh, so the generated house keeps its texels. The roofs of great caverns are 40 to 70 m up (`design/39-caves.md`), so it either runs all the way or the village takes a side chamber with a lower roof.
+- **Homes (nine):** the four drawn, plus five with new outlines: twins sharing one stalk, one bent like a gourd, a broken one mended with cord, a wide squat bell, a slim one joined to a pillar rising from the floor.
+- **The listening horn (landmark):** a giant stone horn hanging with its mouth over the pool, where the elder hears the whole cavern and tells the truth about the keystone.
+- **The hall of cords:** the largest drop, its inside hung with the people's records. The heretic scholar works here.
+- **Shops:** the Rememberers trade with no one (`../systems/trust.md`), so none until they trust you. Then a guest house and a trading post, their signatures carved in relief, with no lamp and no lit window.
+- **Props:** a cord rack, a tablet stand, a row of stone chimes, a stone bench, a rope rail at the pool, a covered jar where visitors leave their torches, a dead Old Ones' relic on a plinth.
+
+**Open:**
+
+- **Does their writing glow?** `rememberers.md` "Script" and the `cell` in [dwellings.md](dwellings.md) say it does, `../architecture/old-ones.md` "The Rememberers, later" says they keep nothing that glows. All are proposals. The art takes the glowing side, since otherwise the player sees nothing.
+- **Triangles.** Aurora's cave gate is 120k drawn, and its systems already peak at 102k to 116k. A village of 12 houses at 4k is 48k before props, so its cavern needs plainer rock or a bigger budget.
 
 ## What an idea must survive
 
-- **Triangles.** 2-4k for LOD0. Solid, chunky forms with detail in the texture. Woven sticks, protruding twigs, open lattice and nets all spend the budget on holes. Nets never hang off a generated building; as decoration flat against a wall they are fine, and a free-hanging net is a procedural sheet with a tiling masked texture. So a Windsworn nest has to be a smooth plastered or wrapped form with the weave painted on.
-- **Placement and walking.** The planner has to find the ground and the player has to reach the door. Riskiest first: Windsworn (steep ledges plus walkways over a drop, all pathable), Mirefolk and human swamp (water's edge). A house that stands on ordinary ground is cheap; one that needs special ground has to earn it.
-- **Night.** Every window glows after dark (00 "Village windows glow at night"). Windows are painted one flat colour in the art; the mesher dulls them, so each building needs a mask of its panes: boxes round them in its manifest entry's `lights`, and inside them whatever is painted bright (`tools/props/gen/window-mask.mjs`). Carried in the alpha of the building's own map, and of its far card's picture (`src/v2/render/window-glow.js`), it costs no draw call and no texture fetch: the shader adds the mask times one shared night colour. `windowGlow` in `src/v2/render/towns.js` already lights the procedural towns' panes this way, and `render/lamps.js` bakes the windows' light on the ground into the lamp map, so no window is ever a real light.
+- **Triangles.** 2-4k for LOD0. Solid, chunky forms with detail in the texture. Woven sticks, protruding twigs, open lattice and nets all spend the budget on holes. Nets never hang off a generated building; as decoration flat against a wall they are fine, and a free-hanging net is a procedural sheet with a tiling masked texture. So a Windsworn nest is a smooth, solid form with the weave painted on.
+- **Placement and walking.** The planner has to find the ground and the player has to reach the door. Riskiest first: Windsworn (a cliff's edge, the door flush with level ground), Mirefolk and human swamp (water's edge). A house that stands on ordinary ground is cheap; one that needs special ground has to earn it.
+- **Night.** Every window glows after dark (00 "Village windows glow at night"). Windows are painted one flat colour in the art; the mesher dulls them, so each building needs a mask of its panes: boxes round them in `tools/concept/night-lights.json`, and inside them the panes told from their frames by tone (`tools/props/gen/window-mask.mjs`). The lantern props have the same mask, and `src/game/world/prop-glow.js` lights them and the ground round them in the game. Carried in the alpha of the building's own map, and of its far card's picture (`src/v2/render/window-glow.js`), it costs no draw call and no texture fetch: the shader adds the mask times one shared colour and one shared number, 0 by day to 1 at night, which rises over dusk. `windowGlow` in `src/v2/render/towns.js` already lights the procedural towns' panes this way, and `render/lamps.js` bakes the windows' light on the ground into the lamp map, so no window is ever a real light.
 - **Wind.** Cloth ripples slightly (00 "Fabric ripples in the wind"). Each building needs a per-vertex mask of its cloth, 0 where it is fastened and 1 at the loose edge, drawn the way the window mask is. The vertex shader moves masked vertices by a wave read from world position and time, so it costs no draw call and no texture fetch, seams stay closed, and neighbouring awnings do not move in step. `uWindDir` and `uWindStrength` in `src/material.js` already drive the plants, so cloth and trees can share one wind. An awning is only some tens of triangles after the collapse: enough for a gentle wave, and a finer one needs the build to keep more there. Far cards stay still.
 - **Fine parts.** The reduction seals the mesh in cells of 1/192 of its longest side, so anything thinner than about two cells goes: on the 12.7 m longhouse that is the dragons' finer horns and teeth. A small carving that carries a building's character is best meshed on its own and merged on.
 - **Turning.** A far card shows one picture from every side, the house turned 45 degrees to the right with its front and left walls showing (00 "Village buildings"), so a building seen from behind swaps to that picture at 60 m. If the swap shows too plainly once a village stands in the world: four views per building, picked by the side she stands on.

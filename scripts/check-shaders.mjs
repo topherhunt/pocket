@@ -18,6 +18,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as THREE from 'three'
 import { createPropMaterial, createImpostorBakeMaterial } from '../src/material.js'
+import { propGlow } from '../src/game/world/prop-glow.js'
 import { farTownMaterial, windowGlow, windowUniforms } from '../src/v2/render/towns.js'
 import { Water } from '../src/water.js'
 import { Sky } from '../src/sky.js'
@@ -370,6 +371,13 @@ const PROP_VARIANTS = [
     (() => { const m = createPropMaterial(atlas, { vertexColors: true }); windowGlow(m); return m })(),
     { vertexColors: true },
     { vert: [...PROP_MARKS.vert, 'vWinFlicker = 1.0 +'], frag: [...PROP_MARKS.frag, 'uniform vec3 uWindowGlow;', 'totalEmissiveRadiance += uWindowGlow * vWinFlicker'] },
+  ],
+  // A town's props where one glows (prop-glow.js): a swelling glow by vertex, a lantern's steady one by its map's mask.
+  [
+    'prop glow',
+    (() => { const m = createPropMaterial(atlas, { vertexColors: true }); propGlow(m); return m })(),
+    { vertexColors: true, batched: false },
+    { vert: [...PROP_MARKS.vert, 'attribute vec3 propGlow;', 'propGlow.z > 1.5 ? 1.0'], frag: [...PROP_MARKS.frag, 'uniform float uPropGlowNight;', 'float pgLit = uPropGlowNight *'] },
   ],
   // The far box (towns.js farTownMaterial): instanced, and the painted windows read the instance scale, aRoof and aFarWin.
   [

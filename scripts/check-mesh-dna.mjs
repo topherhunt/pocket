@@ -63,6 +63,9 @@ function checkFile(id, file, px) {
   checkFill(id, covered(readAccessor(json, bin, prim.attributes.TEXCOORD_0), hinge ? idx.filter((_, i) => !inside(i)) : idx), stamp)
 }
 
+/** A building or lantern ships its windows' or light's glow mask exactly when tools/concept/night-lights.json has boxes for it. */
+const checkGlow = (id, file, spec) => check(Boolean(glbJson(file).materials[0].extras?.windowGlow) === Boolean(spec?.lights), `${id}: ships a glow mask exactly when tools/concept/night-lights.json lists it`)
+
 // --- every .glb in public/ ---------------------------------------------------
 const PUBLIC = path.join(ROOT, 'public')
 const glbs = fs.readdirSync(PUBLIC, { recursive: true }).filter((f) => f.endsWith('.glb')).sort()
@@ -74,11 +77,11 @@ for (const f of glbs) {
     counts.props++
     const spec = SPECS.get(id)
     check(spec, `${id}: in the prop roster or a concept manifest`)
-    if (spec) checkFile(id, file, shipTexPx(spec))
+    if (spec) { checkFile(id, file, shipTexPx(spec)); checkGlow(id, file, spec) }
   } else if (f === `gen-buildings/${id}.glb`) {
     counts.buildings++
     checkFile(id, file, BUILDING_TEX_PX)
-    check(Boolean(glbJson(file).materials[0].extras?.windowGlow) === Boolean(BUILDINGS.get(id)?.lights), `${id}: ships with its windows' glow exactly when its manifest entry lists \`lights\``)
+    checkGlow(id, file, BUILDINGS.get(id))
   } else if (f === `creatures/${id}.glb`) {
     if (!OLD_FAUNA.includes(id)) { counts.people++; checkFile(id, file, PEOPLE_PX) }
   } else check(false, `${f}: no rule here says how this mesh was made -- build it with tools/mesh/adaptive/build.mjs and ship it with the tool for its kind`)

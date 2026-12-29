@@ -30,7 +30,7 @@ Every prop is a single object resting flat on the ground (§29). Clusters such a
 | Handcart, two-wheeled | 2.4 | market, yard | shared | |
 | Water trough | 1.8 | yard, beside the hitching rails | shared | |
 | Bench | 1.6 | market, doorstep | shared | |
-| Forest lantern post | 2.6 | market, dock, along the ways | own (forest, snow) | Wooden post with an iron lantern. Lit at night once village lights follow the clock (TASKS). The other biomes keep their own lamp. |
+| Forest lantern post | 2.6 | market, dock, along the ways | own (forest, snow) | Wooden post with an iron lantern. Lit at night (`src/game/world/prop-glow.js`), as the other biomes' lanterns are. The other biomes keep their own lamp. |
 | Trade signs: `sign-inn`, `sign-trading-post`, `sign-alchemist`, `sign-enchanter`, `sign-handler`, one mesh per shop | 2.6 | doorstep corner (§32 Signs) | shared | The smithy has no sign. |
 | Treasure chest (teal wood, gold fittings) | 0.9 | inn storage, wreck cargo | shared | The one chest, also wild treasure, where its lid opens on what it holds (`../systems/economy.md` "Treasure chests"). |
 | Pile of coins | 0.35 | in treasure chests | shared | All the coin a chest holds, as one mesh. |

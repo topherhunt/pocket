@@ -13,7 +13,8 @@ import { CRAFTED } from './craft-props.js'
 
 // Each prop's longest side in metres (list.md Size).
 // A `from` prop is another's mesh under a `tint` multiplied over its map.
-// A `glow` prop is self-lit and lights the ground (src/game/world/prop-glow.js glowMask).
+// A `glow` prop is self-lit at night and lights the ground (src/game/world/prop-glow.js).
+const CANDLE = [1, 0.571, 0.133] // linear, the windows' (window-glow.js)
 // A `cluster` prop is laid as a group of `n` [fewest, most] pieces of the kinds in `mix`, each `scale`d [least, most], the largest in the
 // middle, and each other one with chance `stack` set on top of a larger one instead (src/game/world/town-props.js layCluster).
 const FORAGE = { n: [3, 4], scale: [0.85, 1.2], stack: 0, mix: ['swamp-berry-basket', 'swamp-mushroom-basket', 'swamp-egg-basket'] }
@@ -38,7 +39,7 @@ export const TOWN_PROPS = {
   'crop-cabbage': { size: 0.35 },
   'crop-carrot': { size: 0.3 },
   bench: { size: 1.6 },
-  'forest-lantern-post': { size: 2.6 },
+  'forest-lantern-post': { size: 2.6, glow: { map: true, from: 0.64, to: 0.72, at: [-0.17, 0], color: CANDLE } },
   'forest-well': { size: 2.5 },
   'forest-stall': { size: 3.0 },
   'forest-bear-statue': { size: 2.2 },
@@ -69,7 +70,7 @@ export const TOWN_PROPS = {
   'jungle-spring': { size: 2.4 },
   'jungle-rain-frog': { size: 2.6 },
   'jungle-leaf-stall': { size: 2.8 },
-  'jungle-torch': { size: 2.0 },
+  'jungle-torch': { size: 2.0, glow: { map: true, from: 0.78, to: 1, at: [0.04, 0.06], color: CANDLE } },
   'jungle-crystal-torch': { size: 2.2, glow: { from: 0.82, to: 1.05, within: 0.18, at: [0, 0], color: [0.9, 0.42, 0.06], leaves: false } },
   'jungle-coconut-heap': { size: 1.1 },
   'jungle-fruit-baskets': { size: 1.4 },
@@ -82,8 +83,8 @@ export const TOWN_PROPS = {
   'desert-tortoise': { size: 3.0 },
   'desert-bazaar-stall': { size: 2.8 },
   'desert-shade-canopy': { size: 3.6 },
-  'desert-lantern': { size: 2.4 },
-  'desert-brass-lantern': { size: 2.6 },
+  'desert-lantern': { size: 2.4, glow: { map: true, from: 0.525, to: 0.625, at: [0.146, 0.013], color: CANDLE } },
+  'desert-brass-lantern': { size: 2.6, glow: { map: true, from: 0.68, to: 0.84, at: [0, 0], color: CANDLE } },
   'desert-rug-stack': { size: 1.5 },
   'desert-caravan-cart': { size: 3.4 },
   'desert-water-jars': { size: 1.3 },
@@ -96,7 +97,7 @@ export const TOWN_PROPS = {
   'canyon-balanced-stones': { size: 3.4 },
   'canyon-stall': { size: 2.6 },
   'canyon-bread-oven': { size: 2.0 },
-  'canyon-lantern-pillar': { size: 2.4 },
+  'canyon-lantern-pillar': { size: 2.4, glow: { map: true, from: 0.81, to: 0.91, at: [0, 0], color: CANDLE } },
   'canyon-singing-stone': { size: 2.6 },
   'canyon-loom': { size: 2.2 },
   'canyon-pots': { size: 1.4 },
@@ -104,7 +105,7 @@ export const TOWN_PROPS = {
   'snow-well': { size: 2.8 },
   'snow-ice-dragon': { size: 2.8 },
   'snow-stall': { size: 2.6 },
-  'snow-lantern-post': { size: 2.6 },
+  'snow-lantern-post': { size: 2.6, glow: { map: true, from: 0.55, to: 0.63, at: [0, 0.165], color: CANDLE } },
   'snow-stew-pot': { size: 1.7 },
   'snow-dragon-sled': { size: 2.4 },
   'snow-ski-stand': { size: 2.0 },
@@ -390,17 +391,20 @@ export async function loadProp(id, { size, from = id, tint = 0xffffff } = TOWN_P
   }
 }
 
-// A map array: one layer per distinct map, stretched to `px` square (a crafted atlas is 2:1). A solid prop's map is made opaque, since the material cuts at alpha 0.5.
+/** The share of a glow mask's depth in the alpha that `mapArray` keeps. */
+export const MASK_KEEP = 0.75
+
+// A map array: one layer per distinct map, stretched to `px` square (a crafted atlas is 2:1). A solid prop's map is made opaque, since the material cuts at alpha 0.5; one whose alpha is a glow mask (`glow`, tools/props/gen/window-mask.mjs) keeps it at MASK_KEEP of its depth, clear of the cut.
 export function mapArray(maps, px) {
   const ctx = new OffscreenCanvas(px, px).getContext('2d', { willReadFrequently: true })
   const data = new Uint8Array(px * px * 4 * maps.length)
-  maps.forEach(({ map, opaque }, k) => {
+  maps.forEach(({ map, opaque, glow = false }, k) => {
     // The array samples rows top down, as a map that is not flipped does.
     if (map.flipY) throw new Error('TownProps: a flipped map would draw upside down from the array')
     ctx.clearRect(0, 0, px, px)
     ctx.drawImage(map.image, 0, 0, px, px)
     const rgba = ctx.getImageData(0, 0, px, px).data
-    if (opaque) for (let i = 3; i < rgba.length; i += 4) rgba[i] = 255
+    if (opaque) for (let i = 3; i < rgba.length; i += 4) rgba[i] = glow ? 255 - Math.round((255 - rgba[i]) * MASK_KEEP) : 255
     data.set(rgba, k * px * px * 4)
   })
   const tex = new THREE.DataArrayTexture(data, px, px, maps.length)

@@ -43,8 +43,8 @@
       import { commentButton } from '/src/models-comments.js'
       const { images } = await (await fetch('/tools/concept/town-props-mesh.json')).json()
       const el = (tag, cls, text) => Object.assign(document.createElement(tag), cls ? { className: cls } : {}, text ? { textContent: text } : {})
-      // The page's #hash is one biome, or empty for them all.
-      const biomes = ['forest', 'jungle', 'desert', 'swamp', 'canyon', 'snow']
+      // The page's #hash is one biome or people, or empty for them all.
+      const biomes = ['forest', 'jungle', 'desert', 'swamp', 'canyon', 'snow', 'leafkin']
       const nav = document.querySelector('nav')
       nav.append(...['', ...biomes].map((b) => Object.assign(el('a', '', b || 'all'), { href: `#${b}` })))
       const draw = () => {
