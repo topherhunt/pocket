@@ -18,7 +18,7 @@ const BIRD = 'tucks its head on its back'
 // Clips whose head is meant to stay up, by slot and then by creature or plan.
 const HANDS = 'its hands bring the food up to its mouth'
 const UP = {
-  oh_eat: { glassclaw: 'its pincers feed its mouth off the ground', mirebastion: 'its face is in its shell; the pincers pick', mudnip: 'its face is in its shell; the pincers pick', sandhydra: 'one head eats while two keep watch', dunemaw: 'it eats with its head under the ground', gravelfist: HANDS, gulletbloom: HANDS, mawgarden: HANDS, chitter: HANDS, strangler: HANDS, bloomsloth: HANDS },
+  oh_eat: { lumenbell: 'its tendrils gather its food off the ground', glassclaw: 'its pincers feed its mouth off the ground', mirebastion: 'its face is in its shell; the pincers pick', mudnip: 'its face is in its shell; the pincers pick', sandhydra: 'one head eats while two keep watch', dunemaw: 'it eats with its head under the ground', gravelfist: HANDS, gulletbloom: HANDS, mawgarden: HANDS, chitter: HANDS, strangler: HANDS, bloomsloth: HANDS },
   oh_sleep: { bird: BIRD, sandhydra: 'one head sleeps while two keep watch', hoodoo: 'a stone pillar', gravelfist: 'its chin is on its folded arms', gulletbloom: 'it lies on its back', pitcherjaw: 'a rooted pitcher', greatcoil: 'its chin is on its own coil', pebblekin: 'its head is drawn into its shell', mirebastion: 'its face is in its shell', mudnip: 'its face is in its shell', glassclaw: 'its head is a stub on top of a body that lies flat' },
 }
 

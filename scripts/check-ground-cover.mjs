@@ -115,6 +115,10 @@ for (const kind of ['grass', 'pebble']) {
   const sunny = lit([0, 1, 0], 1, 1, 1), shady = lit([0, 1, 0], 1, 0.7, 0), facing = lit([-0.6, 0.4, 0.7], 0, 1, 1), turned = lit([0.6, 0.4, -0.7], 0, 1, 1)
   check(shady < 0.45 * sunny && turned < 0.5 * facing && lit([0, 1, 0], 1, 0.7, 0, true) < 0.4 * lit([0, 1, 0], 1, 1, 1, true), 'grass is as dark as the shaded or turned ground it stands on', [sunny, shady, facing, turned].map((v) => v.toFixed(2)).join(', '))
 }
+{ // the share of it a fern, bush or pebble takes, whose own material the scene's sun lights
+  const on = (n, open, sun, snowy) => CoverGround.prototype.shade({ light: () => [open, sun] }, 0, 0, [0, 0, 1, 0, 0, 0, 0, 0, ...n, open, sun, 1], snowy), most = (v) => Math.max(...v)
+  check([false, true].every((snowy) => on([0, 1, 0], 1, 1, snowy).every((v) => Math.abs(v - 1) < 1e-6) && most(on([0, 1, 0], 0.7, 0, snowy)) < 0.6), 'ferns, bushes and pebbles are their own colour in full sun and darken with the ground in shade', on([0, 1, 0], 0.7, 0, false).map((v) => v.toFixed(2)).join(' '))
+}
 { // a ledge whose lip, x over 0, the floor map gives half the sand's colour below it
   const GREEN = [0.4, 0.55, 0.2], SAND = [0.9, 0.85, 0.65], floor = (x) => GREEN.map((c, k) => c + (SAND[k] - c) * Math.min(1, Math.max(0, x / 2 + 0.25))), got = CoverGround.prototype.turf({ floor }, 0.5, 0)
   check(got.every((c, k) => Math.abs(c - GREEN[k] ** 2.2) < 0.01), "grass on a ledge's lip is the ledge's green, not the sand's below", got.map((c) => c.toFixed(2)).join(' '))

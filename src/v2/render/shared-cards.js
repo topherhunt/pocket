@@ -29,6 +29,8 @@ const VIEWS = 6
 /** How far above the horizon a VIEWS card's crown pictures are taken from, and how high she must stand over its middle for them to show, in radians. Two pictures miss a tree's true place by about as much where they change over (design/pocket/flora/ragged-trees.md). */
 export const CROWN_VIEW = (30 * Math.PI) / 180
 const CROWN_FROM = (17 * Math.PI) / 180
+/** How much of the way a VIEWS card leans back to face an eye above it, as Aurora's tree cards do (flora.js CARD_TILT). */
+const VIEW_TILT = 0.5
 
 const VERTEX_COMMON = /* glsl */ `
   #define PROP_FADE_ATTRIBUTE
@@ -90,12 +92,14 @@ const VERTEX_BODY = /* glsl */ `
       // As wide as it looks from between its two sides.
       float cwide = min( length( cp.xz ), length( vec2( dot( cp.xz, cr ), dot( cq.xz, cr ) * cdeep / cb.z ) ) );
       float cX = cb.x + 2.0 * position.x * cb.z, cY = ( cb.y + 2.0 * position.y * cb.w ) * ck1 + cX * cpu;
-      vec3 cg;
+      // It turns about its foot and leans only part of the way back, longer by what that lean then hides from her.
+      float cp1 = ${VIEW_TILT.toFixed(2)} * max( ce, 0.0 ), clong = 1.0 / cos( ce - cp1 );
+      vec3 cg = vec3( cr.x, 0.0, cr.y ) * cX * cwide + vec3( -cf.x * sin( cp1 ), cos( cp1 ), -cf.y * sin( cp1 ) ) * cY * clong;
       if ( cOver ) {
-        // From above it faces her squarely, and stands toward her until its lowest corner clears the ground and it is as high as the thing's middle, smaller by as much as it is nearer.
-        float cnear = max( max( 0.0, ( cb.w - cb.y ) * ck1 + cb.z * abs( cpu ) ) / tan( ce ), cs * cyl * ch ), cfar = 1.0 - cnear / length( cd );
-        cg = ( vec3( cr.x, 0.0, cr.y ) * cX * cwide + vec3( -cf.x * cs, cc, -cf.y * cs ) * cY ) * cfar + cnear * normalize( cd );
-      } else cg = vec3( cr.x * cX * cwide, cY / cc, cr.y * cX * cwide );
+        // From above it stands toward her until its lowest corner clears the ground and it is as high as the thing's middle, smaller by as much as it is nearer.
+        float cnear = max( max( 0.0, ( cb.w - cb.y ) * ck1 + cb.z * abs( cpu ) ) * clong * cos( cp1 ) / cs, cs * cyl * ch ), cfar = 1.0 - cnear / length( cd );
+        cg = cg * cfar + cnear * normalize( cd );
+      }
       transformed = inverse( mat3( cim ) ) * cg;
     } else if ( abs( ck - 5.0 ) < 0.5 ) {
       // Assumes the group's modelMatrix carries no rotation: the card is built in world space and carried back.

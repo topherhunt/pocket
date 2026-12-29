@@ -25,7 +25,8 @@ import { BUILDING_TEX_PX, shipTexPx } from './prop-roster.mjs'
 import { BUILDINGS, SPECS } from './specs.mjs'
 import { workDir } from './workspace.mjs'
 import { readGlbChunks, viewOf } from '../../tripo-pack.mjs'
-import { builtMap, shipMap } from '../../mesh/adaptive/stamp.mjs'
+import { builtMap, glowMask, shipMap } from '../../mesh/adaptive/stamp.mjs'
+import { windowMask } from './window-mask.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 const outDir = (id) => path.join(ROOT, BUILDINGS.has(id) ? 'public/gen-buildings' : 'public/gen-props')
@@ -47,15 +48,17 @@ function ship(id) {
   const src = path.join(workDir(id), 'meshes', '0-adaptive.glb')
   const built = builtMap(id, src), { px } = built, texPx = BUILDINGS.has(id) ? BUILDING_TEX_PX : shipTexPx(SPECS.get(id))
   if (px !== texPx) throw new Error(`${id}: the built map is ${px}px, and it ships at ${texPx}px`)
-  const { map: image, stamp } = shipMap(built.map, built.stamp, SPECS.get(id)?.glows)
+  const lights = BUILDINGS.get(id)?.lights
+  const mask = lights ? (bytes) => windowMask(id, src, bytes, BUILDINGS.get(id)).pam : SPECS.get(id)?.glows ? glowMask : null
+  const { map: image, stamp } = shipMap(built.map, built.stamp, mask)
   const texture = `${id}.webp`
   fs.mkdirSync(outDir(id), { recursive: true })
   fs.writeFileSync(path.join(outDir(id), texture), image)
-  pack(id, src, readGlbChunks(src), `${id}.glb`, texture, stamp, `texture ${texPx}px ${(image.length / 1024).toFixed(0)} KB, colour error ${stamp.rms}`)
+  pack(id, src, readGlbChunks(src), `${id}.glb`, texture, stamp, Boolean(lights), `texture ${texPx}px ${(image.length / 1024).toFixed(0)} KB, colour error ${stamp.rms}`)
 }
 
-/** One GLB (`src`'s chunks, `{ json, bin }`) with only the bufferViews its accessors read, its images replaced by `texture` as an external EXT_texture_webp image, its mesh node under the identity, its stamp `stamp`. */
-function pack(id, src, { json, bin }, outName, texture, stamp, note) {
+/** One GLB (`src`'s chunks, `{ json, bin }`) with only the bufferViews its accessors read, its images replaced by `texture` as an external EXT_texture_webp image, its mesh node under the identity, its stamp `stamp`, its material flagged `windowGlow` where the map's alpha holds its windows (src/v2/render/window-glow.js). */
+function pack(id, src, { json, bin }, outName, texture, stamp, windowGlow, note) {
   const required = (json.extensionsRequired ?? []).filter((e) => e !== 'EXT_texture_webp')
   if (required.length) throw new Error(`${id}: ${src} requires ${required.join(', ')}, which this shipper does not carry`)
   if (json.materials.length !== 1 || json.meshes.length !== 1) throw new Error(`${id}: ${json.materials.length} materials and ${json.meshes.length} meshes in ${src}, expected one of each`)
@@ -84,7 +87,7 @@ function pack(id, src, { json, bin }, outName, texture, stamp, note) {
     buffers: [{ byteLength: off }],
     images: [{ uri: texture, mimeType: 'image/webp' }],
     textures: [{ extensions: { EXT_texture_webp: { source: 0 } } }],
-    materials: [{ name, doubleSided, pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0, roughnessFactor: 1 } }],
+    materials: [{ name, doubleSided, ...(windowGlow && { extras: { windowGlow } }), pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0, roughnessFactor: 1 } }],
   }
   delete packed.samplers
   // glTF pads the JSON chunk with spaces and the BIN chunk with zeros, each to four bytes.

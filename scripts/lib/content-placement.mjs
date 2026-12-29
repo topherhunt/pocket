@@ -10,8 +10,26 @@ import { BIOME_TREES, TREE_SCALE, buildNature } from '../../src/props/nature.js'
 import { HALF } from '../../src/v19/world.js'
 
 const bytes = (p) => readFileSync(new URL(`../../public/${p}`, import.meta.url)), json = (p) => JSON.parse(bytes(`world-v19/${p}`)), inflated = (p) => new Uint8Array(inflateRawSync(bytes(`world-v19/${p}`)))
+const RELIEF = 16 // metres
 /** A file of the bake as an ArrayBuffer. */
 export const file = (p) => { const b = bytes(`world-v19/${p}`); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) }
+
+/** The highest ground of each RELIEF m square of the island, for far-cull.js's Relief: tenths of a metre as Int16, the sea 0. */
+export function reliefOf() {
+  const n = Math.ceil((2 * HALF) / RELIEF), out = new Int16Array(n * n), at = (v) => Math.floor(((v + HALF) / (2 * HALF)) * n)
+  for (let s = 0; s < 10; s++) {
+    const land = file(`s${s}/land.bin`)
+    for (const t of json(`s${s}/index.json`).tiles) {
+      if (t.l !== 1) continue
+      const raw = new Uint16Array(land, t.at, t.nv * 4), m = (t.s * 1.25) / 65535
+      for (let i = 0; i < t.nv; i++) {
+        const x = t.x - t.s / 8 + raw[i * 4] * m, z = t.z - t.s / 8 + raw[i * 4 + 2] * m, a = at(x), b = at(z)
+        if (a >= 0 && b >= 0 && a < n && b < n && sectorAt(x, z) === s) out[b * n + a] = Math.max(out[b * n + a], Math.round((t.y0 + (raw[i * 4 + 1] / 65535) * (t.y1 - t.y0)) * 10))
+      }
+    }
+  }
+  return out
+}
 
 const owner = new Uint8Array(file('sectors.bin')), side = Math.sqrt(owner.length), cell = (v) => Math.min(side - 1, Math.max(0, Math.floor(((v + HALF) / (2 * HALF)) * side)))
 /** The sector that draws (x, z). */

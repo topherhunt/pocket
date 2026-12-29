@@ -12,7 +12,7 @@ import { file, treeShapes } from './lib/content-placement.mjs'
 const EYE = 0.2, AMBIENT = 0.36, DIRECT = 0.99, // of water.js's light on the land, by brightness
    CELL = 2, POOL = 8, OFF = -100
 // Metres between probes, over an inland sheet and over the sea, and half the square the sea's fill.
-const LAYERS = { near: { az: 128, inland: 12, sea: 50, from: 3, to: NEAR, step: 2 }, far: { az: 512, inland: 30, sea: 100, from: NEAR, to: FAR, step: 8 } }
+const LAYERS = { near: { az: 128, inland: 12, sea: 35, from: 3, to: NEAR, step: 2 }, far: { az: 512, inland: 30, sea: 100, from: NEAR, to: FAR, step: 8 } }
 const SEA = 2350, TREES = 1400 // no tree further off than this is baked
 const STEEP = 1.2 // rise over run past which a face shows its rock, not the ground on top
 const LEAF = [[0.34, 0.48, 0.18], [0.49, 0.48, 0.27], [0.22, 0.41, 0.18], [0.56, 0.53, 0.28], [0.25, 0.38, 0.2], [0.43, 0.54, 0.55], [0.37, 0.51, 0.19]]
@@ -134,9 +134,12 @@ for (const [layer, L] of Object.entries(LAYERS)) {
     }
     // Water that slips between the probes gets one, in the middle of its widest square.
     if (!wet.length) { const q = g.sheet.quads.reduce((a, b) => ((b.x1 - b.x0) * (b.z1 - b.z0) > (a.x1 - a.x0) * (a.z1 - a.z0) ? b : a)); wet.push([0, 0, (q.x0 + q.x1) / 2, q.y1, (q.z0 + q.z1) / 2]) }
+    // A probe on dry land moves to the nearest of its water, so the shore never blends toward a view from inside the bank, or from far out under the other shore.
+    const afar = new Set(wet.map((p) => p[1] * g.nx + p[0]))
+    for (let j = 0; j < g.nz; j++) for (let i = 0; i < g.nx; i++) if (!afar.has(j * g.nx + i)) { const p = shore(g, g.x0 + ((g.x1 - g.x0) * i) / (g.nx - 1), g.z0 + ((g.z1 - g.z0) * j) / (g.nz - 1), 1.5 * (g.sheet.sea ? L.sea : L.inland)); if (p) wet.push([i, j, ...p]) }
     for (const p of wet) probe(L, layer === 'far', data, vw, vh, g.u0 + p[0], g.v0 + p[1], p[2], p[3], p[4])
     afloat += wet.length
-    // A probe on dry land takes its nearest floating neighbour, so the shore never blends toward a view from inside the bank.
+    // One with no water that near is no corner of any, and takes its nearest neighbour's view.
     const is = new Set(wet.map((p) => p[1] * g.nx + p[0]))
     for (let j = 0; j < g.nz; j++) for (let i = 0; i < g.nx; i++) if (!is.has(j * g.nx + i)) {
       let best = null, off = Infinity
@@ -159,6 +162,20 @@ console.log(`${name}.bin: ${(bytes.length / 2 ** 20).toFixed(1)} MB, ${((perform
 function heightAt(x, z) {
   const i = Math.floor((x + HALF) / CELL), j = Math.floor((z + HALF) / CELL)
   return i < 0 || j < 0 || i >= n || j >= n ? OFF : H[j * n + i]
+}
+
+/** The nearest of grid `g`'s water to (x, z) within `far` metres, as [x, y, z], or null. */
+function shore(g, x, z, far) {
+  const quads = g.sheet.quads?.filter((q) => q.x1 >= x - far && q.x0 <= x + far && q.z1 >= z - far && q.z0 <= z + far)
+  if (quads && !quads.length) return null
+  let best = null, off = far
+  for (let b = Math.floor((z - far) / CELL); b <= (z + far) / CELL; b++) for (let a = Math.floor((x - far) / CELL); a <= (x + far) / CELL; a++) {
+    const u = (a + 0.5) * CELL, v = (b + 0.5) * CELL, d = Math.hypot(u - x, v - z)
+    if (d >= off) continue
+    const y = quads ? quads.find((q) => u >= q.x0 && u <= q.x1 && v >= q.z0 && v <= q.z1 && heightAt(u, v) < q.y1)?.y1 : heightAt(u, v) < 0 ? 0 : undefined
+    if (y !== undefined) { best = [u, y, v]; off = d }
+  }
+  return best
 }
 
 function probe(L, distant, data, vw, vh, u, v, x, y, z) {

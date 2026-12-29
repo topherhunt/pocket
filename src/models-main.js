@@ -13,6 +13,7 @@ import { SPUN_VIEWS, bakeCritterCard, critterCardExtents, loadCritterGlb, spunBo
 import { ladderGeometries } from './v2/render/gen-props.js'
 import { SharedCards, cardPicture } from './v2/render/shared-cards.js'
 import { buildingCard } from './v2/render/building-card.js'
+import { lightCard, lightWindows, maskCard, maskMaterial } from './v2/render/window-glow.js'
 import { TEX_SIZE } from './textures.js'
 import { applyGlow, glowTime } from './creature-glow.js'
 import { SPOTS } from './pocket/eggs.js'
@@ -145,6 +146,7 @@ const loadGlb = (url) => {
       if (/-lod\d+-mesh$|^lod[1-9]$/.test(o.name)) { tiers.push(o); return }
       const m = o.material
       o.material = new THREE.MeshLambertMaterial({ map: m.map, color: m.map ? 0xffffff : m.color, side: BOTH_SIDES.test(url) ? THREE.DoubleSide : m.side, transparent: m.transparent, alphaTest: m.alphaTest })
+      if (m.userData.windowGlow) { lightWindows(o.material); gltf.windowGlow = true }
     })
     for (const o of tiers) o.removeFromParent()
     applyGlow(gltf.scene)
@@ -313,8 +315,8 @@ const marionetteOf = (a) => {
 
 // --- far cards: photographed by the game's own bake, as the game photographs each kind ------------------------------------------------------
 
-/** A card body: `data` a TEX_SIZE square picture bottom row first, on a quad of `ext` (cardPicture's) that turns to the camera as `facer` does. */
-function cardBody(data, ext, frame, heading, label) {
+/** A card body: `data` a TEX_SIZE square picture bottom row first, on a quad of `ext` (cardPicture's) that turns to the camera as `facer` does; `light` patches its material. */
+function cardBody(data, ext, frame, heading, label, light = null) {
   const map = new THREE.DataTexture(data, TEX_SIZE, TEX_SIZE, THREE.RGBAFormat, THREE.UnsignedByteType)
   map.colorSpace = THREE.SRGBColorSpace
   map.minFilter = THREE.LinearMipmapLinearFilter
@@ -322,6 +324,7 @@ function cardBody(data, ext, frame, heading, label) {
   map.generateMipmaps = true
   map.needsUpdate = true
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2 * ext.hw, 2 * ext.hh), new THREE.MeshLambertMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide }))
+  light?.(quad.material)
   quad.position.y = ext.cy
   const pivot = new THREE.Group().add(quad)
   const root = new THREE.Group().add(pivot)
@@ -348,7 +351,13 @@ async function propCard(a, frame) {
     bounds = { halfX: Math.max(-box.min.x, box.max.x), halfZ: Math.max(-box.min.z, box.max.z), height: box.max.y }
   }
   const texture = bakeCritterCard(renderer, geometry, pick.map, spunBounds(bounds), SPUN_VIEWS)
-  const body = cardBody(texture.image.data, cardPicture('spun', bounds), frame, false, a.front ? `far card, spun, front ${a.front} and left walls` : 'far card, spun')
+  const { windowGlow } = await loadGlb(a.view.glb)
+  if (windowGlow) {
+    const mask = new THREE.Mesh(geometry, maskMaterial(pick.map))
+    maskCard(texture.image.data, bakeCritterCard(renderer, mask, null, spunBounds(bounds), SPUN_VIEWS).image.data)
+    mask.material.dispose()
+  }
+  const body = cardBody(texture.image.data, cardPicture('spun', bounds), frame, false, a.front ? `far card, spun, front ${a.front} and left walls` : 'far card, spun', windowGlow && lightCard)
   body.root.position.set(...pick.origin.map((v) => -v))
   geometry.dispose()
   pick.map.dispose()
@@ -434,6 +443,9 @@ async function drawThumb(a) {
 
 // --- the grid -------------------------------------------------------------------
 
+/** What of an asset waits for a choice: a creature's clips, or a mesh built but not shipped; null when nothing does. */
+const undecided = (a) => (a.oh ? 'candidate animations' : a.kind !== 'discarded' && ['mesh', 'rigged', 'candidate'].includes(a.stage) ? 'candidate mesh' : null)
+
 const tiles = new Map() // id -> tile element
 for (const a of ASSETS) {
   const tile = h('div', `tile qa-tile qa-${a.kind}`)
@@ -445,8 +457,9 @@ for (const a of ASSETS) {
   else if (!a.thumb) view.append(h('div', 'note qa-drawing', 'drawing its still'))
   view.append(commentButton({ asset: a.id }, a.name))
   const cap = h('div', 'cap')
-  cap.append(h('b', '', a.name), h('span', `stage stage-${a.stage}`, a.stage))
-  tile.append(view, cap, h('div', 'dim', [[kindName(a.kind), a.biome, a.plan].filter(Boolean).join(' / '), a.batch && `batch ${a.batch}`, a.tris && `${a.tris} tris`, a.texPx && `${a.texPx}px`].filter(Boolean).join(' · ')))
+  const waiting = undecided(a)
+  cap.append(h('b', '', a.name), waiting ? h('span', 'stage undecided qa-undecided', waiting) : h('span', `stage stage-${a.stage}`, a.stage))
+  tile.append(view, cap, h('div', 'dim one-line qa-subline', [[kindName(a.kind), a.biome, a.plan].filter(Boolean).join(' / '), a.tris && `${a.tris} tris`, a.texPx && `${a.texPx}px`].filter(Boolean).join(' · ')))
   tile.addEventListener('click', () => { location.hash = a.id })
   tiles.set(a.id, tile)
   $('#grid').append(tile)
@@ -762,7 +775,7 @@ function draw(nowMs) {
 }
 requestAnimationFrame(draw)
 
-// Every detail view shares one orbit: a drag turns and a shift-drag pans them all. The wheel zooms them only over the cell clicked last; anywhere else it scrolls the page.
+// Every detail view shares one orbit: a drag turns and a shift-drag pans them all. The wheel zooms them over a page's only cell, or among several over the one clicked last; anywhere else it scrolls the page.
 let drag = null, dragged = false // whether the press last begun has moved far enough to be a turn and not a click
 document.addEventListener('pointerdown', (e) => {
   focused?.classList.remove('focused')
@@ -791,7 +804,7 @@ addEventListener('pointerup', () => { drag = null })
 // The wheel moves the camera along the ray under the cursor (a zoom plus the matching pan), so whatever is under it stays under it.
 $('#clips').addEventListener('wheel', (e) => {
   const view = e.target.closest('.view')
-  if (!view || view.parentElement !== focused) return
+  if (!view || (view.parentElement !== focused && $('#clips .cell:not(:only-child)'))) return
   e.preventDefault()
   const r = view.getBoundingClientRect()
   const u = (e.clientX - r.left - r.width / 2) / r.height, v = (e.clientY - r.top - r.height / 2) / r.height

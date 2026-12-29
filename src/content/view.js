@@ -2,10 +2,12 @@
 import THREE from '../three-instance.js'
 import { sharedCardsFor } from '../game/world/card-pool.js'
 import { Boulders } from '../game/world/boulders.js'
+import { Relief } from '../game/world/far-cull.js'
 import { Trees, loadTreeArt, photographTrees } from '../game/world/trees.js'
 import { setHeadEye } from '../head-eye.js'
 import { setPropClock } from '../material.js'
 import { guests } from '../v19/guests.js'
+import { HALF } from '../v19/world.js'
 import { setAurora } from './aurora-air.js'
 import { CoverGround, decodeCover } from './cover-ground.js'
 import { Cover } from './cover-view.js'
@@ -47,6 +49,7 @@ const airBar = document.createElement('div'), airButton = document.createElement
 let aurora = q.get('air') !== 'plain', air = null // air: the viewer's uniforms, once it draws
 function setAir() {
   if (air) setAurora(air, aurora)
+  if (trees) trees.culling = aurora
   const now = new URLSearchParams(location.search)
   if (aurora) now.delete('air'); else now.set('air', 'plain')
   history.replaceState(null, '', `?${now}`)
@@ -56,9 +59,9 @@ airBar.className = 'qa-air'; airBar.textContent = 'haze: '; airButton.type = 'bu
 airButton.addEventListener('click', () => { aurora = !aurora; setAir() })
 airBar.append(airButton)
 line.after(airBar)
-setAir()
 
 let trees = null, boulders = null, cover = null, told = 0, planted = 0 // planted: how many packs' trees stand
+setAir()
 
 if (q.get('trees') !== '0') {
   guests.trees = true
@@ -66,7 +69,7 @@ if (q.get('trees') !== '0') {
   line.textContent = 'trees: loading'
   const art = await loadTreeArt()
   const baked = async (name) => { const r = await fetch(`/world-v19/${name}`); if (!r.ok) fail(`no ${name} is baked (${r.status})`); return r.arrayBuffer() }
-  const [placed, masks] = await Promise.all([baked('content.bin').then(decodePlaced), baked('cover.bin').then(decodeCover)]), sizes = treeSizes(art.species)
+  const [placed, masks, relief] = await Promise.all([baked('content.bin').then(decodePlaced), baked('cover.bin').then(decodeCover), baked('relief.bin').then((b) => new Relief(new Int16Array(b), HALF))]), sizes = treeSizes(art.species)
   /** One of a pack's maps, its `image` as CoverGround reads it, between its texels as the ground shader does. Its squares are read back as they are asked for, BLOCK pixels a side, and HELD of them kept: a whole one is 25 MB. */
   const BLOCK = 64, HELD = 48, side = BLOCK + 1, desk = new OffscreenCanvas(side, side).getContext('2d', { willReadFrequently: true })
   const readerOf = (image, map) => {
@@ -108,7 +111,8 @@ if (q.get('trees') !== '0') {
       scene.add(sun, hemi)
       const cards = sharedCardsFor(scene, CARDS)
       toned(cards.material, view)
-      trees = new Trees(art, photographTrees(renderer, art, cards), MAX, { near: NEAR })
+      trees = new Trees(art, photographTrees(renderer, art, cards), MAX, { near: NEAR, relief })
+      trees.culling = aurora
       boulders = new Boulders(renderer, art.atlas, cards, STONES)
       if (q.get('cover') !== '0') { cover = new Cover(renderer, art, cards); scene.add(cover.group) }
       for (const m of new Set([...trees.meshes.meshes, ...boulders.meshes.meshes, ...(cover?.group.children ?? [])].map((mesh) => mesh.material))) toned(m, view)
@@ -122,7 +126,7 @@ if (q.get('trees') !== '0') {
     if (now - told < 500) return
     told = now
     const n = trees.stats, b = boulders.stats
-    line.textContent = `trees: ${n.trees} planted, ${n.meshes + n.cards + n.clumps} drawn: ${n.meshes} meshes, ${n.cards} cards, ${n.clumps} clump cards; boulders: ${b.boulders} placed, ${b.meshes} meshes, ${b.cards} cards${cover ? `; ${Object.entries(cover.stats).map(([k, s]) => `${k}: ${s.meshes}${s.cards ? ` and ${s.cards} cards` : ''}`).join(', ')}` : ''}`
+    line.textContent = `trees: ${n.trees} planted, ${n.meshes + n.cards + n.clumps} drawn: ${n.meshes} meshes, ${n.cards} cards, ${n.clumps} clump cards, ${n.culled} far cards left out; boulders: ${b.boulders} placed, ${b.meshes} meshes, ${b.cards} cards${cover ? `; ${Object.entries(cover.stats).map(([k, s]) => `${k}: ${s.meshes}${s.cards ? ` and ${s.cards} cards` : ''}`).join(', ')}` : ''}`
   }
 }
 

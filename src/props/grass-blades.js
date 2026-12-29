@@ -126,6 +126,10 @@ export const BLADE_DEFAULTS = {
   // blade starts partway up its own gradient and the base colour it was given
   // never reaches the eye.
   sink: 0,
+  // Metres each blade runs on below its foot along its own two edges, for a bed
+  // that may stand on a cliff's lip: above ground it is the same blade. It needs
+  // a material built `rooted`.
+  root: 0,
   // HOW FAR THE NORMAL IS BENT TOWARD STRAIGHT UP, 0 = the true face normal.
   // A blade lit by its own normal goes black whenever it turns edge-on to the
   // sun, and a field of them turns into salt-and-pepper noise that no amount of
@@ -276,9 +280,11 @@ export function buildBladeClump(params = {}, seed = 1) {
     const az = bz + (rr > 1e-6 ? (bz / rr) * splay : 0) + jz
 
     const o = b * 9
-    // base left, base right, apex
-    pos[o + 0] = bx - wx; pos[o + 1] = -p.sink; pos[o + 2] = bz - wz
-    pos[o + 3] = bx + wx; pos[o + 4] = -p.sink; pos[o + 5] = bz + wz
+    // base left, base right, apex. `on` is how far past the foot the edges run,
+    // as a share of the blade.
+    const on = p.root / h, past = (foot, tip) => foot + (foot - tip) * on
+    pos[o + 0] = past(bx - wx, ax); pos[o + 1] = past(-p.sink, h - p.sink); pos[o + 2] = past(bz - wz, az)
+    pos[o + 3] = past(bx + wx, ax); pos[o + 4] = past(-p.sink, h - p.sink); pos[o + 5] = past(bz + wz, az)
     pos[o + 6] = ax; pos[o + 7] = h - p.sink; pos[o + 8] = az
 
     e1.set(pos[o + 3] - pos[o + 0], pos[o + 4] - pos[o + 1], pos[o + 5] - pos[o + 2])
@@ -296,11 +302,10 @@ export function buildBladeClump(params = {}, seed = 1) {
     // The feet straddle (1,1,1) rather than sitting on it: the pair still
     // averages to the instance colour, which is the terrain-match trick, and the
     // gap across the base edge is the blade's roundness. See baseRound.
-    col[o + 0] = footHi; col[o + 1] = footHi; col[o + 2] = footHi
-    col[o + 3] = footLo; col[o + 4] = footLo; col[o + 5] = footLo
+    ;[tipR, tipG, tipB].forEach((tip, c) => { col[o + c] = past(footHi, tip); col[o + 3 + c] = past(footLo, tip) })
     col[o + 6] = tipR; col[o + 7] = tipG; col[o + 8] = tipB
 
-    ramp[b * 3] = 0; ramp[b * 3 + 1] = 0; ramp[b * 3 + 2] = 1
+    ramp[b * 3] = past(0, 1); ramp[b * 3 + 1] = past(0, 1); ramp[b * 3 + 2] = 1
 
     // The blade's own number in 0..1, so the wind can tell one blade of a
     // bundle from another. It has to be constant across the triangle -- a value
@@ -318,9 +323,8 @@ export function buildBladeClump(params = {}, seed = 1) {
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
   geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3))
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3))
-  // 0 at the feet, 1 at the apex. The tip brightness ramp interpolates on it,
-  // and the wind squares it so a blade pivots about its foot instead of
-  // shearing.
+  // 0 at the feet, 1 at the apex and below 0 at a root. The tip brightness ramp
+  // and the wind both interpolate on it, so a blade pivots about its foot.
   geo.setAttribute('aBladeT', new THREE.BufferAttribute(ramp, 1))
   geo.setAttribute('aBladeSeed', new THREE.BufferAttribute(jitter, 1))
   geo.computeBoundingSphere()
@@ -346,10 +350,13 @@ export function buildBladeClump(params = {}, seed = 1) {
  * `unlit` draws the instance colour as it is, for a caller that has already put
  * the ground's light in it.
  *
- * @param {{wind?: boolean, instancedFade?: boolean, unlit?: boolean}} opts
+ * `rooted` is for a clump with a `root`: below ground the blade keeps its foot's
+ * brightness, which takes the ramp to the fragment stage.
+ *
+ * @param {{wind?: boolean, instancedFade?: boolean, unlit?: boolean, rooted?: boolean}} opts
  * @returns {THREE.MeshLambertMaterial} with `.userData.uniforms` for the wind
  */
-export function createBladeMaterial({ wind = true, instancedFade = false, unlit = false } = {}) {
+export function createBladeMaterial({ wind = true, instancedFade = false, unlit = false, rooted = false } = {}) {
   const material = new THREE.MeshLambertMaterial({
     vertexColors: true,
     side: THREE.DoubleSide,
@@ -388,6 +395,7 @@ export function createBladeMaterial({ wind = true, instancedFade = false, unlit 
       .replace('#include <common>', /* glsl */ `
         #include <common>
         attribute float aBladeT;
+        ${rooted ? 'varying vec2 vBlade;' : ''}
         #ifdef USE_INSTANCING
         attribute float aTipMul;
         #endif
@@ -429,7 +437,7 @@ export function createBladeMaterial({ wind = true, instancedFade = false, unlit 
       .replace('#include <color_vertex>', /* glsl */ `
         #include <color_vertex>
         #ifdef USE_INSTANCING
-        vColor.rgb *= mix( 1.0, aTipMul, aBladeT );
+        ${rooted ? 'vBlade = vec2( aBladeT, aTipMul );' : 'vColor.rgb *= mix( 1.0, aTipMul, aBladeT );'}
         #endif
       `)
 
@@ -449,6 +457,9 @@ export function createBladeMaterial({ wind = true, instancedFade = false, unlit 
         normal *= faceDirection;
       `)
     if (unlit) shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = diffuseColor.rgb;\n#include <opaque_fragment>')
+    if (rooted) shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vBlade;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix( 1.0, vBlade.y, max( vBlade.x, 0.0 ) );')
     if (instancedFade) {
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', /* glsl */ `
@@ -508,10 +519,9 @@ ${FADE_FRAGMENT}
           // normalised on purpose -- the varying length is per-blade reach,
           // which is the fourth thing that separates two blades of one plant.
           vec2 bladeDir = vec2( 1.0, 0.6 ) + vec2( -0.6, 1.0 ) * ( bladeB * 2.0 - 1.0 ) * 0.7;
-          // SQUARED, so the feet do not move at all and the displacement grows
-          // toward the tip. A linear ramp slides the whole blade sideways and
-          // the bed looks like it is being dragged rather than blown.
-          float bend = sin( bladePhase ) * uWindAmp * ( 0.65 + 0.7 * bladeB ) * aBladeT * aBladeT;
+          // Nothing at the foot and all of it at the tip; a root swings the
+          // other way, which is what holds the blade still at the ground.
+          float bend = sin( bladePhase ) * uWindAmp * ( 0.65 + 0.7 * bladeB ) * aBladeT;
           transformed.xz += bladeDir * bend;
         }
         #endif
@@ -551,7 +561,7 @@ ${FADE_FRAGMENT}
   // three keys its program cache on this alone, so the wind and no-wind builds
   // must not share it.
   material.customProgramCacheKey = () =>
-    `grass-blade-v3${wind && getWindEnabled() ? '-wind' : '-nowind'}${instancedFade ? '-ifade' : ''}${unlit ? '-unlit' : ''}`
+    `grass-blade-v3${wind && getWindEnabled() ? '-wind' : '-nowind'}${instancedFade ? '-ifade' : ''}${unlit ? '-unlit' : ''}${rooted ? '-rooted' : ''}`
   // On the panel's wind switch, so pressing it recompiles the blades along with
   // the props. Without this the row would measure the world minus its meadow.
   if (wind) registerWindMaterial(material)

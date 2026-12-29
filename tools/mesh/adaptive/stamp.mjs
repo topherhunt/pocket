@@ -27,11 +27,20 @@ export function encodeMap(bytes) {
   return r.stdout
 }
 
-/** A built map ready to ship: `{ map, stamp }`, encoded, with the stamp naming the encoded bytes. `glows` puts its glow in the alpha (glowMask). */
-export function shipMap(bytes, stamp, glows = false) {
+/** A built map ready to ship: `{ map, stamp }`, encoded, with the stamp naming the encoded bytes. `mask` turns the built bytes into a PAM with the glow in its alpha: glowMask, or a building's window mask (tools/props/gen/window-mask.mjs). */
+export function shipMap(bytes, stamp, mask = null) {
   if (!isLossless(bytes)) throw new Error('the built map is already lossy -- rebuild it with tools/mesh/adaptive/build.mjs')
-  const map = encodeMap(glows ? glowMask(bytes) : bytes)
+  const map = encodeMap(mask ? mask(bytes) : bytes)
   return { map, stamp: { ...stamp, map: mapHash(map) } }
+}
+
+/** An image's WebP bytes as an RGBA PAM: `{ pam, start }`, its texels from byte `start`. */
+export function decodeMap(bytes) {
+  const r = spawnSync('dwebp', ['-quiet', '-pam', '-o', '-', '--', '-'], { input: bytes, maxBuffer: 1 << 28 })
+  if (r.status !== 0) throw new Error(`dwebp failed (brew install webp): ${r.error?.message ?? r.stderr}`)
+  const pam = r.stdout, start = pam.indexOf('ENDHDR\n') + 7
+  if (start < 7 || !pam.toString('latin1', 0, start).includes('DEPTH 4')) throw new Error('dwebp wrote no RGBA PAM')
+  return { pam, start }
 }
 
 /**
@@ -39,10 +48,7 @@ export function shipMap(bytes, stamp, glows = false) {
  * at 128 because the encoder and a 2D canvas both spoil the colour under an alpha near 0.
  */
 export function glowMask(bytes) {
-  const r = spawnSync('dwebp', ['-quiet', '-pam', '-o', '-', '--', '-'], { input: bytes, maxBuffer: 1 << 28 })
-  if (r.status !== 0) throw new Error(`dwebp failed (brew install webp): ${r.error?.message ?? r.stderr}`)
-  const pam = r.stdout, start = pam.indexOf('ENDHDR\n') + 7
-  if (start < 7 || !pam.toString('latin1', 0, start).includes('DEPTH 4')) throw new Error('dwebp wrote no RGBA PAM')
+  const { pam, start } = decodeMap(bytes)
   for (let i = start; i < pam.length; i += 4) {
     const violet = Math.min(pam[i], pam[i + 2]) - pam[i + 1]
     pam[i + 3] = 255 - Math.round(127 * Math.min(1, Math.max(0, (violet - 8) / 24)))

@@ -36,7 +36,7 @@ export function share(kind, x, z, g, shade) {
   return off(0.7, 1.6) * Math.max(0.85 * wall * patch(x, z, 7, 507, -0.25, 0.1), 0.8 * smoothstep(0.25, 0.6, shade) * patch(x, z, 4, 508, -0.5, 0), 0.8 * patch(x, z, biome === 'snow' ? 7 : 5, 509, 0.34, 0.5))
 }
 
-/** The square (i, j) of `kind`: a Float32Array of STRIDE numbers for each thing on it. `ground` is a CoverGround, `stands` a Stands, `scales` a bush's [least, most] size and `tones` `{ grass, pebble }`, biome name to the colours one may be; grass with none there takes the ground's, and all grass the ground's light with it; `tip(rand)` gives a tuft's tips. */
+/** The square (i, j) of `kind`: a Float32Array of STRIDE numbers for each thing on it. `ground` is a CoverGround, `stands` a Stands, `scales` a bush's [least, most] size and `tones` `{ grass, pebble }`, biome name to the colours one may be; grass with none there takes the ground's, and everything the ground's light with it; `tip(rand)` gives a tuft's tips. */
 export function coverSquare(kind, i, j, { ground, stands, scales, tones, tip }) {
   const { step, side, full, reach } = COVER[kind], salt = 600 + 20 * Object.keys(COVER).indexOf(kind), out = [], s = []
   const first = (v) => Math.ceil((v * side) / step - 1), last = (v) => Math.floor(((v + 1) * side) / step)
@@ -61,6 +61,7 @@ export function coverSquare(kind, i, j, { ground, stands, scales, tones, tip }) 
       const m = between(PEBBLE_M, roll(3) ** 2), long = 0.75 + 0.5 * roll(4), light = 0.8 + 0.4 * roll(6)
       size = [m * long, m * (0.55 + 0.55 * roll(5)), m / long]; sunk = 0.06 * size[1]; colour = cued(tone(tones.pebble[name], 7), roll(8) < 0.5 ? 0.6 + 0.4 * roll(8) : 0, ground.colour(g.pack, x, z, s)).map((c) => c * light); seen = Math.min(seen, m * PEBBLE_SEEN)
     }
+    if (kind !== 'grass') { const shade = ground.shade(g.pack, x, z, s, name === 'snow'); colour = colour.map((c, k) => c * shade[k]) }
     // Its up leans from upright toward the ground's normal by `lean`; then it is turned about that.
     let [ux, uy, uz] = [s[1] * lean, 1 + (s[2] - 1) * lean, s[3] * lean]
     const l = Math.hypot(ux, uy, uz); ux /= l; uy /= l; uz /= l

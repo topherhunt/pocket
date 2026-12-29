@@ -25,15 +25,18 @@
       .comment-panel { position: absolute; right: 8px; bottom: 48px; z-index: 3; width: min(420px, calc(100% - 16px)); display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--card); border: 1px solid var(--edge); border-radius: 6px; cursor: default; }
       .comment-panel textarea { font: inherit; color: var(--ink); background: #0d131b; border: 1px solid var(--edge); border-radius: 4px; padding: 6px 8px; min-height: 90px; resize: vertical; }
       .comment-panel button { align-self: flex-end; }
-      #grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; padding: 12px 16px 40px; }
+      #grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 12px 16px 40px; }
       .tile { background: var(--card); border: 1px solid var(--edge); border-radius: 6px; padding: 8px; cursor: pointer; }
       .tile:hover { border-color: #5b8cc4; }
       .cap { display: flex; gap: 6px; align-items: baseline; margin-top: 6px; }
       .cap b { font-size: 14px; }
-      .stage { font-size: 11px; padding: 0 6px; border-radius: 8px; background: var(--stage); color: #fff; }
+      .one-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .tile .dim { font-size: 12px; }
+      .stage { font-size: 11px; white-space: nowrap; padding: 0 6px; border-radius: 8px; background: var(--stage); color: #fff; }
       .stage-shipped { display: none; }
       .stage-rigged { background: #3f7a52; }
-      .stage-candidate { background: #35708c; }
+      .stage-candidate { display: none; }
+      .undecided { background: #2f6fd0; }
       .stage-picked { background: #2f7d4a; }
       .stage-mesh { background: #8a6d2f; }
       .stage-image, .stage-slot { background: #7a3f5c; }

@@ -12,6 +12,14 @@ const PAINT = 11 // numbers a corner's paint takes
 // The lights of src/v19/view.js's ground shader, and of its snow: in shade on a wall and on the level, in sun, and the snow colour they are for.
 const SUNLIGHT = [1, 0.9, 0.72], LOW = [0.34, 0.4, 0.62], HIGH = [0.5, 0.64, 0.9], BOUNCE = [0.5, 0.42, 0.26], SHADED = [0.11, 0.17, 0.33], OPEN = [0.2, 0.28, 0.46], SNOWLIT = [2.3, 2.15, 1.95], SNOW = [0.89, 0.93, 1]
 
+/** The light on ground as open as `ao` and as sunlit as `lit`, `ny` up its normal and `ndl` toward the sun, to multiply a linear colour by. */
+function lightOn(ao, lit, ny, ndl, snowy) {
+  if (snowy) { const k = Math.min(1, Math.max(0, (0.5 * ndl) / SUN[1])) * lit; return SHADED.map((dark, c) => { const shade = dark + (OPEN[c] - dark) * ny * ny; return ((shade + (SNOWLIT[c] - shade) * k * k) / SNOW[c]) * (0.5 + 0.5 * ao) }) }
+  const direct = 1.5 * smoothstep(-0.05, 0.4, ndl) * (0.55 + 0.45 * Math.max(ndl, 0)) * lit * (0.6 + 0.4 * ao), up = ny * 0.5 + 0.5, sky = 0.6 * (0.35 + 0.65 * ao), bounce = 0.5 * (1 - up) * ao
+  return SUNLIGHT.map((c, k) => c * direct + (LOW[k] + (HIGH[k] - LOW[k]) * up) * sky + BOUNCE[k] * bounce)
+}
+const FULL = [false, true].map((snowy) => lightOn(1, 1, 1, SUN[1], snowy)) // on open, level, sunlit ground
+
 /** `packs` each `{ name, stamp, x0, z0, w, h, bytes }`, `bytes` its planes deflated, to the file's bytes: a Uint32 header length, the header as JSON, then each pack's bytes. */
 export function encodeCover(packs) {
   const head = new TextEncoder().encode(JSON.stringify(packs.map(({ bytes, ...p }) => ({ ...p, size: bytes.length })))), out = new Uint8Array(4 + head.length + packs.reduce((s, p) => s + p.bytes.length, 0))
@@ -71,11 +79,12 @@ export class CoverGround {
 
   /** The light on the ground at the (x, z) that `surface` gave `s` for, to multiply a linear colour by: as the viewer's ground shader lights it, or, `snowy`, its snow (snowLight). */
   light({ light }, x, z, s, snowy) {
-    const [ao, lit] = s[13] >= 0.5 ? light(x, z) : [s[11], s[12]], l = Math.hypot(s[8], s[9], s[10]), ny = s[9] / l, ndl = (s[8] * SUN[0] + s[9] * SUN[1] + s[10] * SUN[2]) / l
-    if (snowy) { const k = Math.min(1, Math.max(0, (0.5 * ndl) / SUN[1])) * lit; return SHADED.map((dark, c) => { const shade = dark + (OPEN[c] - dark) * ny * ny; return ((shade + (SNOWLIT[c] - shade) * k * k) / SNOW[c]) * (0.5 + 0.5 * ao) }) }
-    const direct = 1.5 * smoothstep(-0.05, 0.4, ndl) * (0.55 + 0.45 * Math.max(ndl, 0)) * lit * (0.6 + 0.4 * ao), up = ny * 0.5 + 0.5, sky = 0.6 * (0.35 + 0.65 * ao), bounce = 0.5 * (1 - up) * ao
-    return SUNLIGHT.map((c, k) => c * direct + (LOW[k] + (HIGH[k] - LOW[k]) * up) * sky + BOUNCE[k] * bounce)
+    const [ao, lit] = s[13] >= 0.5 ? light(x, z) : [s[11], s[12]], l = Math.hypot(s[8], s[9], s[10])
+    return lightOn(ao, lit, s[9] / l, (s[8] * SUN[0] + s[9] * SUN[1] + s[10] * SUN[2]) / l, snowy)
   }
+
+  /** That light as a share of what open, level, sunlit ground gets: for a thing the scene's own sun and sky light. */
+  shade(pack, x, z, s, snowy) { return this.light(pack, x, z, s, snowy).map((c, k) => c / FULL[+snowy][k]) }
 
   /** The highest surface over (x, z) as `out` = [y, nx, ny, nz, bare, r, g, b, sx, sy, sz, open, sunlit, floor]: its normal upward, how far it is bare rock, 0 to 1, that rock's sRGB, the normal it is shaded by (not unit), the light on it if it is no floor, and whether it is one (0.5 up); false where there is none. */
   surface(pack, x, z, out) {

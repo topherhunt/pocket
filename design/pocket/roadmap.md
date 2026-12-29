@@ -155,6 +155,12 @@ Wish list (00-requirements.md, Wish list): sky seen under a bridge, an overhang 
 
 - [ ] **One gap a direction, the biggest,** as two more heights beside the skyline's: 2 bytes more a texel, so half as much again (about 20 to 30 MB before compression, 4 to 6 MB on disk, by estimate), and more texture reads a water pixel. The bake must first learn of things with air under them: it marches a height map, which holds no bridges or overhangs.
 
+## Two tiers of grass
+
+Wish list (00-requirements.md, Wish list): body for distant ground without more tufts. Today's one tier is in [27-placing-content.md](27-placing-content.md).
+
+- [ ] **Try it on the content planning page:** clumps twice as large farther out, with normal grass dissolving in nearer. It is one more draw call; compare its triangles and fill with today's.
+
 ## If needed: a marionette for far trees
 
 After the wish list, and only if the far cards' four views still look stale or break from a high cliff (00-requirements.md, If needed).

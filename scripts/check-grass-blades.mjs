@@ -180,9 +180,9 @@ console.log('\n-- wind --')
   check(guard >= 0 && v.indexOf('#endif', guard) > im,
     'and instanceMatrix is only read inside the USE_INSTANCING guard')
 
-  // SQUARED. A linear ramp slides the whole blade sideways -- feet included --
-  // and the bed reads as dragged rather than blown.
-  check(v.includes('aBladeT * aBladeT'), 'the sway is quadratic in the ramp, so the feet do not move')
+  // Nothing at the foot, or the whole blade slides sideways and the bed reads as
+  // dragged rather than blown.
+  check(/float bend = [^;]*\* aBladeT;/.test(v), 'the sway grows from nothing at the foot, so the feet do not move')
   // Phase off the clump's world origin, or the whole field nods in unison.
   check(v.includes('bladeRoot.x') && v.includes('bladeRoot.z'),
     'and the phase comes from the clump\'s world position, so the gust travels')
@@ -300,6 +300,16 @@ console.log('\n-- heights --')
   const sunk = blades(buildBladeClump({ sink: 0.05 }, 3), 0.05)
   check(sunk.every((x) => near(x.foot.y, -0.05, 1e-6)),
     'and the sink still buries them when it is turned up')
+  { // a root carries each blade's edges on under the ground, and changes nothing above it
+    const root = 0.5, plain = buildBladeClump({}, 3).attributes, deep = buildBladeClump({ root }, 3).attributes, at = (a, i) => [a.getX(i), a.getY(i), a.getZ(i)]
+    let off = 0, low = -Infinity
+    for (let i = 0; i < plain.position.count; i += 3) for (const e of [0, 1]) {
+      const foot = at(plain.position, i + e), tip = at(plain.position, i + 2), end = at(deep.position, i + e), t = (0 - end[1]) / (tip[1] - end[1])
+      off = Math.max(off, ...end.map((v, k) => Math.abs(v + (tip[k] - v) * t - foot[k])), Math.abs(deep.aBladeT.getX(i + e) * (1 - t) + t))
+      low = Math.max(low, end[1])
+    }
+    check(off < 1e-5 && low <= -root + 1e-6 && deep.position.count === plain.position.count, 'a rooted blade is the same blade above ground, with no more triangles', `within ${off.toExponential(1)} m, ends ${(-low).toFixed(2)} m down`)
+  }
   check(b.every((x) => x.apex.y > 0), 'and every apex is above ground',
     `lowest apex ${Math.min(...b.map((x) => x.apex.y)).toFixed(3)} m`)
 }

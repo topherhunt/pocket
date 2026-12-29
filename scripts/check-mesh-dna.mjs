@@ -7,7 +7,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { BUILDING_TEX_PX, shipTexPx } from '../tools/props/gen/prop-roster.mjs'
-import { SPECS } from '../tools/props/gen/specs.mjs'
+import { BUILDINGS, SPECS } from '../tools/props/gen/specs.mjs'
 import { readGlbChunks, webpSize } from '../tools/tripo-pack.mjs'
 import { readAccessor } from '../tools/props/gen/delight.mjs'
 import { PAD, TILE } from '../tools/creatures/ship-roster.mjs'
@@ -78,6 +78,7 @@ for (const f of glbs) {
   } else if (f === `gen-buildings/${id}.glb`) {
     counts.buildings++
     checkFile(id, file, BUILDING_TEX_PX)
+    check(Boolean(glbJson(file).materials[0].extras?.windowGlow) === Boolean(BUILDINGS.get(id)?.lights), `${id}: ships with its windows' glow exactly when its manifest entry lists \`lights\``)
   } else if (f === `creatures/${id}.glb`) {
     if (!OLD_FAUNA.includes(id)) { counts.people++; checkFile(id, file, PEOPLE_PX) }
   } else check(false, `${f}: no rule here says how this mesh was made -- build it with tools/mesh/adaptive/build.mjs and ship it with the tool for its kind`)

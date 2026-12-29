@@ -1,7 +1,7 @@
 // models.html in a real browser: the batch filter shows the newest batch alone, each of its tiles is a still the page drew and the dev
 // server kept, the type filter keeps each type apart and the discarded plants out of sight until asked for, the list comes back where it was left, and the detail page of a building,
 // a creature and a person lays its views beside a details sidebar and switches between LOD0, far card and source mesh with their triangle
-// counts, a creature or person between those and its moving marionette, and pans on a shift-drag. The wheel zooms only over the cell clicked last, a clip other creatures play carries a badge that lists them, and a creature that glows does so in every clip. A move with several versions is one bordered cell, which opens the page of them. A comment on an asset or a clip copies out as JSON and is cleared only on a yes.
+// counts, a creature or person between those and its moving marionette, and pans on a shift-drag. The wheel zooms a page's only cell, and among several only the one clicked last, a clip other creatures play carries a badge that lists them, each a link once it is clicked, no view holds a still pose between plays, and a creature that glows does so in every clip. A move with several versions is one bordered cell, which opens the page of them. A comment on an asset or a clip copies out as JSON and is cleared only on a yes.
 //
 //   node scripts/check-assets-browser.mjs        (ASSETS_BASE=http://localhost:6271 to use a running dev server)
 //
@@ -93,6 +93,14 @@ try {
   const filters = await js(`[...document.querySelectorAll('body > .bar select')].map((s) => s.dataset.key).join()`)
   check(filters === 'kind,biome,plan,stage,batch', 'the filters are type, biome, body plan, stage and batch', filters)
 
+  // Every tile says what still waits for a choice, and nothing else does; its second line is one line with no batch number.
+  const labels = await js(`Object.fromEntries([...document.querySelectorAll('.qa-tile')].map((t) => [t.dataset.id, t.querySelector('.qa-undecided')?.textContent ?? null]))`)
+  const wrong = assets.filter((a) => a.kind !== 'discarded' && labels[a.id] !== (a.oh ? 'candidate animations' : a.view && !['shipped', 'picked'].includes(a.stage) ? 'candidate mesh' : null)).map((a) => a.id)
+  const labelled = (label) => Object.values(labels).filter((l) => l === label).length
+  check(wrong.length === 0 && labelled('candidate animations') > 0 && labelled('candidate mesh') > 0, 'an asset with candidate animations or a candidate mesh is labelled so, and no other is', `${labelled('candidate animations')} animations, ${labelled('candidate mesh')} meshes ${wrong.join(', ')}`)
+  const sublines = await js(`[...document.querySelectorAll('.qa-tile')].filter((t) => t.style.display !== 'none').map((t) => t.querySelector('.qa-subline')).map((d) => [d.textContent, d.getClientRects().length && d.offsetHeight])`)
+  check(new Set(sublines.map(([, tall]) => tall)).size === 1 && !sublines.some(([text]) => /batch/.test(text)), 'the line under each name never wraps and gives no batch number', `${sublines[0][0]}, ${sublines[0][1]} px`)
+
   // Back to the list lands where the list was left, and on the asset seen last when Prev/Next moved off it.
   const ids = await js(`[...document.querySelectorAll('.qa-tile')].filter((t) => t.style.display !== 'none').map((t) => t.dataset.id)`)
   const tile = (id) => `document.querySelector('.qa-tile[data-id="${id}"]')`
@@ -179,6 +187,9 @@ try {
   await sleep(100)
   await open(building, 'lod0')
   check(JSON.parse(await orbit()).zoom === 1, 'opening an asset from the list starts at the plain view')
+  await page.send('Input.dispatchMouseEvent', { type: 'mouseWheel', ...at, deltaX: 0, deltaY: -300 })
+  await sleep(300)
+  check(JSON.parse(await orbit()).zoom < 1, 'the wheel zooms the only cell on a page without a click first', await orbit())
   await js(`document.querySelector('.qa-wire').click()`)
   check(await js(`window.__assets.detailViews.some((v) => { let w = false; v.body.root.traverse((o) => { w ||= !!o.userData.wire }); return w })`), '"show triangles" lays the wireframe over a static mesh')
   await js(`document.querySelector('.qa-wire').click()`)
@@ -257,6 +268,42 @@ try {
   await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 5 })
   await sleep(100)
   check(await js(`document.querySelector('.qa-tip') === null`), 'and the list goes when the mouse leaves')
+  // A click on the badge drops links to those creatures.
+  const clickOn = async (sel) => {
+    const at = await js(`(() => { const r = ${sel}.getBoundingClientRect(); return JSON.stringify({ x: r.x + r.width / 2, y: r.y + r.height / 2 }) })()`).then(JSON.parse)
+    for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, ...at, button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1 })
+    await sleep(100)
+  }
+  const list = `document.querySelector('.qa-shared-list')`, hash = () => js('location.hash')
+  const start = await hash()
+  await clickOn(badge)
+  const links = JSON.parse(await js(`JSON.stringify([...${list}.children].map((l) => [l.textContent, l.getAttribute('href')]))`))
+  const inside = await js(`(() => { const r = ${list}.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight })()`)
+  check(inside && await hash() === start && JSON.stringify(links) === JSON.stringify(others.map((o, i) => [named[i], `#${o}`])), 'a click on the badge drops a list linking each of those creatures, all on screen', links.map((l) => l[0]).join(', '))
+  await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape' })
+  const escaped = await js(`${list} === null`) && await hash() === start
+  await clickOn(badge)
+  await clickOn(`document.querySelector('.qa-head')`)
+  check(escaped && await js(`${list} === null`), 'Escape or a click elsewhere closes the list and stays on the page')
+  await clickOn(badge)
+  await clickOn(`document.querySelector('.qa-shared-to-${others[0]}')`)
+  check(await until(`location.hash === '#${others[0]}' && document.querySelector('.qa-head').textContent.includes(${JSON.stringify(named[0])})`, 20000) && await js(`${list} === null`), `and a click on ${named[0]} opens its page`)
+  // Every view keeps moving: a one-shot idles until its next play, in the game's bodies, the candidates' and the marionettes'.
+  const stiff = () => js(`JSON.stringify(window.__assets.detailViews.flatMap((v) => v.takes).filter(({ body }) => body.turn).map(({ body }) => {
+    const pose = () => { const out = []; body.root.traverse((o) => { if (o.isBone) out.push(...o.quaternion, ...o.position); for (const n of ['aInstA', 'aInstB']) if (o.geometry?.attributes[n]) out.push(...o.geometry.attributes[n].array) }); return out.map((x) => x.toFixed(5)).join() }
+    body.restart?.()
+    let last = null, still = 0
+    for (let t = 0; t < body.turn; t += 0.1) { body.tick(t, 0.1); const now = pose(); if (now === last) still++; last = now }
+    return still
+  }))`).then(JSON.parse)
+  for (const [what, where, lod] of [['shipped clips', walker.id, 'lod0'], ['candidate clips', `${walker.id}/hit`, 'lod0'], ['marionette', walker.id, 'marionette']]) {
+    await open(walker, lod)
+    await js(`location.hash = '${where}'`)
+    await until(`window.__assets.detailViews.some((v) => v.takes.some((k) => k.body.turn))`, 20000)
+    await sleep(1000)
+    const held = await stiff()
+    check(held.length > 0 && held.every((n) => n === 0), `${walker.id}'s ${what} never hold a pose between plays`, `${held.length} views`)
+  }
   const mixed = pick((a) => a.id === 'abyssweaver', 'abyssweaver')
   await open(mixed, 'lod0')
   await until(`document.querySelectorAll('.qa-clip').length > 3`, 20000)

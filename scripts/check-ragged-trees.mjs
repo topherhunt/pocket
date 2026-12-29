@@ -4,6 +4,7 @@ import THREE from '../src/three-instance.js'
 import { RAGGED_TREES } from '../src/props/ragged/index.js'
 import { MOSS_STATES, shownIndex } from '../src/props/ragged/moss.js'
 import { BIOME_BUSHES, BIOME_TREES, BUSH_SCALE, CARD_GAIN, TREE_SCALE } from '../src/props/nature.js'
+import { CULL_M, HIDE_M, Relief, outlook, worth } from '../src/game/world/far-cull.js'
 import { CLUMPS, CLUMP_WIDTHS, SWAP_M, groupTrees, isFar, layOf, layPicture, swapDistance } from '../src/game/world/tree-swap.js'
 
 const TRIANGLES = 1020, GIANT = 1500, PIECES = 60, SLIVER = 0.06, LEAF_FLOOR = 2, SKIRT = 0.75
@@ -184,6 +185,15 @@ for (const [id, bare] of [['pine-ragged-white', 'pine-ragged'], ['pine-scots-whi
   assert.ok(Math.abs(lay.u - 8) < 0.01 && Math.abs(Math.hypot(ends[0].x - ends[1].x, ends[0].z - ends[1].z) - 16) < 0.05, 'a clump card is as wide as its trees stand')
   assert.ok(Math.abs(Math.abs(ends[0].y - ends[1].y) - 4.8) < 0.2 && Math.abs(up - 1.5) < 1e-9, 'and climbs as their ground does, as tall as they are')
   assert.equal(swapDistance(6), SWAP_M)
+  { // a flat island 20 m high with a 150 m ridge along x = 0, seen from the west
+    const side = 250, half = 2000, data = Int16Array.from({ length: side * side }, (_, k) => (Math.abs(((k % side) + 0.5) * 16 - half) < 40 ? 1500 : 200)), relief = new Relief(data, half)
+    const far = (x, y, head, gone = false) => { const o = { x, z: 0, top: y + 12 }; o.outlook = outlook(o, relief); return worth(o, head, Math.hypot(x - head.x, y - head.y), gone) }, low = { x: -1500, y: 21.6, z: 0 }, high = { x: -1500, y: 260, z: 0 }
+    assert.ok(far(0, 150, low), 'a tree on a ridge, against the sky, is drawn however far off')
+    assert.ok(!far(-200, 20, low), `a tree in front of a rise is left out past ${CULL_M} m`)
+    assert.ok(!far(0, 150, high), 'and so is one on the ridge when she looks down on it')
+    assert.ok(far(-900, 20, low) && far(-600, 20, low), 'a tree in plain view is drawn within that')
+    assert.ok(!far(200, 20, { ...low, x: -700 }) && far(200, 20, { ...high, x: -200 }), `a tree behind a rise is left out past ${HIDE_M} m, and never nearer`)
+  }
   assert.ok(isFar(SWAP_M * 0.95, SWAP_M, true) && !isFar(SWAP_M * 0.95, SWAP_M, false), 'a swap comes back nearer than it goes')
   console.log(`  ok   sizes and swaps      mean heights ${Object.keys(size).map((id) => `${id} ${mean(id).toFixed(1)}`).join(', ')}`)
 }

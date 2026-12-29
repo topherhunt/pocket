@@ -16,6 +16,8 @@ import { COVER, STRIDE, coverSquare } from './cover.js'
 export const CAPS = { grass: [9000, 0], pebble: [4000, 0], fern: [900, 3000], bush: [250, 1500] }
 /** The most tufts dissolving at once: past it one comes whole, or goes at once. */
 export const FADING = 1024
+/** Metres a blade of a tuft at scale 1 runs on under the ground, so it meets the cliff below a lip. */
+export const ROOT_M = 0.5
 const BUDGET_MS = 3, MOVE_M = 1.5, TURN = Math.cos(0.2), CONE = Math.cos(1.3), ROUND = 6, JUMP_M = 12 // how far she goes or turns before the drawn set is gathered again; the half angle drawn ahead, and the metres drawn all round; and a step so long that what it changes is cut, not dissolved
 
 const SNOWY = [[0.86, 0.88, 0.94], [0.74, 0.78, 0.86]] // of the grass on snow, most of it
@@ -142,11 +144,13 @@ export class Cover {
     const fernCard = cards.addPicture({ ...floraCard(fern), tilt: CARD_TILT })
     cards.setPixels(fernCard, bakeFloraCards(renderer, art.atlas, [fern])[0].pixels)
     // Its colours hold the ground's light already (coverSquare).
-    this.blades = [false, true].map((instancedFade) => createBladeMaterial({ wind: true, unlit: true, instancedFade }))
-    const made = { grass: [buildBladeClump({}, 1), this.blades[0]], pebble: [halfPebble(), stone], fern: [fern.geometry, plant, fernCard], bush: [bush.geometry, createPropMaterial(art.atlas, { vertexColors: true, limbTurn: true, instancedFade: true }), addPhotos(cards, photoViews(renderer, art.atlas, bush.id, bush.geometry))] }
+    this.blades = [false, true].map((instancedFade) => createBladeMaterial({ wind: true, unlit: true, rooted: true, instancedFade }))
+    const made = { grass: [buildBladeClump({ root: ROOT_M }, 1), this.blades[0]], pebble: [halfPebble(), stone], fern: [fern.geometry, plant, fernCard], bush: [bush.geometry, createPropMaterial(art.atlas, { vertexColors: true, limbTurn: true, instancedFade: true }), addPhotos(cards, photoViews(renderer, art.atlas, bush.id, bush.geometry))] }
     this.kinds = Object.entries(made).map(([kind, [geometry, material, picture]]) => {
       const [most, far] = CAPS[kind], grass = kind === 'grass', mesh = pool(`cover-${kind}`, geometry, material, most, { tips: grass, fades: !grass && COVER[kind].fades })
-      const fading = grass ? pool('cover-grass-fading', buildBladeClump({}, 1), this.blades[1], FADING, { tips: true, fades: true }) : null
+      const fading = grass ? pool('cover-grass-fading', buildBladeClump({ root: ROOT_M }, 1), this.blades[1], FADING, { tips: true, fades: true }) : null
+      // Drawn after the ground, which then hides the roots before they are shaded.
+      if (grass) mesh.renderOrder = fading.renderOrder = 1
       this.group.add(mesh, ...(fading ? [fading] : []))
       const arena = far ? PropArena.over(cards.meshes, far, `cover-${kind}-far`) : null
       for (let i = 0; i < far; i++) { arena.addInstance(0); arena.setVisibleAt(i, false); arena.setLayerShiftAt(i, picture) }
