@@ -1,7 +1,9 @@
 // A v19 pack's plan and mesh as placement reads them: which cells are room floor of which biome, which room each is in, how far each is from a wall, a way, water and the sea, and the ground's height off the triangles that are drawn. Three-free.
 import { distances } from '../v19/grid.js'
+import { MASK, NOWHERE } from './cover-ground.js'
 
 const ROOM = 1 // walk.bin's byte for a cell in a room
+const WALL = 1.1
 const SEA = 3 // walk.bin's byte for a cell past the plan, out at sea
 const SWAMP_BED = 7, SWAMP = 4 // soil.bin's index past the six biomes, and the biome it lies in
 
@@ -74,8 +76,20 @@ export function groundOf({ index, walk, land, waterBin, cells, soil }) {
     }
     return best
   }
+  /** What live cover needs to know of the ground (cover-ground.js), its MASK planes one after another. */
+  const mask = () => {
+    const step = MASK.res / res, mw = Math.ceil(w / step), mh = Math.ceil(h / step), out = new Uint8Array(4 * mw * mh), rise = Math.round(1 / res)
+    // The foot of a wall: ground with other ground over WALL m higher a metre away.
+    const foot = distances(top.map((y, k) => { const i = k % w; return [i >= rise ? k - rise : -1, i < w - rise ? k + rise : -1, k - rise * w, k + rise * w].some((o) => o >= 0 && o < n && top[o] > y + WALL) ? 1 : 0 }), w, h).d
+    for (let j = 0; j < mh; j++) for (let i = 0; i < mw; i++) {
+      const k = Math.min(h - 1, j * step) * w + Math.min(w - 1, i * step), o = j * mw + i, biome = soilAt(k)
+      out[o] = biome > 5 || !Number.isFinite(top[k]) ? NOWHERE : biome;
+      [way, foot, pool].forEach((d, p) => { out[(p + 1) * mw * mh + o] = Math.round(Math.min(MASK.far, Math.sqrt(d[k]) * res) * MASK.unit) })
+    }
+    return { x0, z0, w: mw, h: mh, bytes: out }
+  }
   return {
-    seed: index.seed, x0, z0, x1: x0 + w * res, z1: z0 + h * res, height,
+    index, mask, seed: index.seed, x0, z0, x1: x0 + w * res, z1: z0 + h * res, height,
     /** What the plan says at (x, z): `{ biome, room, edge, way, pool, water }`: the room's middle [x, z], metres to a wall, a way and open water, and the water's level (-Infinity where dry), or null off its room floors. */
     at(x, z) {
       const k = cell(x, z)

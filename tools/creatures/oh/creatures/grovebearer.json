@@ -1660,5 +1660,16 @@
     "legs": 0.5
    }
   }
+ },
+ "ships": {
+  "attack": [
+   "attack",
+   "oh_attack",
+   "oh_attack2"
+  ],
+  "hit": [
+   "flinch",
+   "oh_flinch"
+  ]
  }
 }

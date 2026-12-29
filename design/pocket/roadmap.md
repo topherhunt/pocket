@@ -92,7 +92,7 @@ Soon after the terrain is locked (00-requirements.md "Leafy and needly trees are
 - [x] **Topher picks the trees of each biome** (00-requirements.md "The trees of each biome"; `BIOME_TREES` in `src/props/nature.js`).
 - [x] **Give each pick its far card**, and their clump cards ([flora/ragged-trees.md](flora/ragged-trees.md) "What the game draws").
 - [ ] **Look at the test wood in the headset** (`tools/trees/wood/headset.html`, ready to run): the sizes, the swap, and whether 128 px pictures are sharp enough. Its speed test is under Performance testing.
-- [ ] **Plant them in the real terrain** once Topher says it is ready (v19) and its towns and roads are placed, which trees must keep clear of ([27-placing-content.md](27-placing-content.md)), in place of the stand-ins. They are placed, baked and shown in `content-planning.html`; what is left is the game client's loading of that bake. The older client at `/` still plants the discarded species (`src/game/world/foliage-art.js`).
+- [ ] **Plant them in the real terrain** once Topher says it is ready (v19) and its towns and roads are placed, which trees must keep clear of ([27-placing-content.md](27-placing-content.md)), in place of the stand-ins. They are placed, baked and shown in `content-planning.html`, with live grass, ferns, bushes and pebbles round them; what is left is the game client's loading of that bake. The older client at `/` still plants the discarded species (`src/game/world/foliage-art.js`).
 - [ ] **Fill the jobs the discarded plants had**, or drop them: see "Verdicts" in [flora/species.md](flora/species.md).
 
 ## The game content placer
@@ -151,9 +151,21 @@ Wish list (00-requirements.md, Wish list): props are interactable wherever possi
 
 ## If needed: a marionette for far trees
 
-After the wish list, and only if the far cards' three views still look stale or break from a high cliff (00-requirements.md, If needed).
+After the wish list, and only if the far cards' five views still look stale or break from a high cliff (00-requirements.md, If needed).
 
 - [ ] **Six or eight quads a tree**, each a card turned to the camera with its own top and side views, in the shared card pool.
+
+## If needed: tighter far clump cards
+
+Not a priority: it shows mostly from high up, where nobody will be in play. What matters is that far cards look real enough not to break immersion, and so far they do.
+
+- [ ] **Revisit the clump cards that spread too wide.** From high up some scatter their trees too far, so that a few stand out over the water's edge. The view from straight above keeps to the line the real trees stand in; what is left is that a card wears the nearest of a few ready-made pictures, not its own trees' exact spots.
+
+## If needed: pebbles in handfuls
+
+Only if single pebbles cost too much, to draw or to place. Placing is already spread over many frames, 3 ms at most in each, so it may never matter.
+
+- [ ] **One mesh holding several pebbles in about three arrangements**, told apart by its vertex shading, so that one InstancedMesh pool scatters three different-looking handfuls and needs far fewer instances.
 
 ## The world's checklist
 
@@ -272,6 +284,10 @@ On the Quest 2. **None of the headset tests on this page happens until the full 
 - [ ] **The test wood's speed test** (ready to run): meshes, cards, three swap distances, and clump cards against single ones.
 - [ ] **A 100-triangle opaque LOD2 in place of the far card:** measure how much it saves, if anything. The card shades its empty corners and discards them; a solid stand-in would not, but costs triangles. Not built: draw the same wood both ways, first with the pines' own LOD2 facades (40 and 80 triangles), and build one for the other species only if that shows a clear saving.
 - [ ] **Does the snowy trees' snow shader cost anything?** Stand in one snowy wood and measure the same view twice, in turn and then in reverse: with the white pines (`pine-ragged-white`, `pine-scots-white`), and with the plain forest pines swapped in at the same spots. Compare frame time and missed frames, with the trees near enough to be meshes and again far enough to be cards.
+
+### Far cards
+
+- [ ] **Do the far tree cards cost much overdraw on the Quest?** Stand where the most of them overlap, a forest seen from a height on v19, and compare frame time and missed frames with all cards, clump cards alone, single cards alone and none, in turn and then in reverse. Likely not bad: each card is 2 triangles, but it shades its empty corners before dropping them.
 
 ### Instruments
 

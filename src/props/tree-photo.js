@@ -39,7 +39,7 @@ function cutAtGround(g) {
 
 const EDGE = 1.04 // the crown picture's frame over what it holds
 
-/** Three pictures of what `subject(out)` builds with its ribbons turned toward the unit vector `out`: from the front, the right and CROWN_VIEW above the front, as SharedCards.addViews wants them, each `{ box, pixels }`. Each is framed to what it holds. */
+/** Five pictures of what `subject(out)` builds with its ribbons turned toward the unit vector `out`: from the front, the right, CROWN_VIEW above each of those and straight above, as SharedCards.addViews wants them, each `{ box, pixels }`. Each is framed to what it holds. */
 function shootViews(renderer, atlas, subject, gain) {
   const exposure = CARD_EXPOSURE * gain
   const span = (g, f) => { const p = g.attributes.position; let lo = Infinity, hi = -Infinity; for (const i of g.index.array) { const v = f(p, i); lo = Math.min(lo, v); hi = Math.max(hi, v) } return [lo, hi] }
@@ -50,23 +50,26 @@ function shootViews(renderer, atlas, subject, gain) {
     g.dispose()
     return { box: { cx: 0, cy: e.height / 2, hw: e.width / 2, hh: e.height / 2 }, pixels }
   })
-  const [s, c] = [Math.sin(CROWN_VIEW), Math.cos(CROWN_VIEW)], g = subject(new THREE.Vector3(0, s, c)), p = g.attributes.position
-  cutAtGround(g)
-  const half = Math.max(...span(g, (q, i) => q.getX(i)).map(Math.abs)) * EDGE, [low, high] = span(g, (q, i) => q.getY(i) * c - q.getZ(i) * s), pad = ((EDGE - 1) * (high - low)) / 2, bottom = low - pad, top = high + pad
-  const pixels = bakeImpostorView(renderer, g, atlas, { half, bottom, top, elevation: CROWN_VIEW, size: TEX_SIZE, vertexColors: true, bounce: BAKE_GROUND, exposure })
-  g.dispose()
-  return [...sides, { box: { cx: 0, cy: (bottom + top) / 2, hw: half, hh: (top - bottom) / 2 }, pixels }]
+  const above = [[0, CROWN_VIEW], [Math.PI / 2, CROWN_VIEW], [0, Math.PI / 2 - 1e-3]].map(([azimuth, elevation]) => {
+    const [s, c, sx, sz] = [Math.sin(elevation), Math.cos(elevation), Math.sin(azimuth), Math.cos(azimuth)], g = subject(new THREE.Vector3(sx * c, s, sz * c))
+    cutAtGround(g)
+    const half = Math.max(...span(g, (p, i) => p.getX(i) * sz - p.getZ(i) * sx).map(Math.abs)) * EDGE, [low, high] = span(g, (p, i) => p.getY(i) * c - (p.getX(i) * sx + p.getZ(i) * sz) * s), pad = ((EDGE - 1) * (high - low)) / 2, bottom = low - pad, top = high + pad
+    const pixels = bakeImpostorView(renderer, g, atlas, { half, bottom, top, elevation, azimuth, size: TEX_SIZE, vertexColors: true, bounce: BAKE_GROUND, exposure })
+    g.dispose()
+    return { box: { cx: 0, cy: (bottom + top) / 2, hw: half, hh: (top - bottom) / 2 }, pixels }
+  })
+  return [...sides, ...above]
 }
 
-/** A tree's three pictures (shootViews), with the moss halves in `hide` left out. */
+/** A tree's five pictures (shootViews), with the moss halves in `hide` left out. */
 export const photoViews = (renderer, atlas, id, geometry, hide = 0) => shootViews(renderer, atlas, (out) => facing(id, geometry, out, hide), CARD_GAIN[id] ?? 1)
 
-/** A clump's three pictures: `stems` (clumpStems) each with its `geometry`, metres from its middle. */
+/** A clump's five pictures: `stems` (clumpStems) each with its `geometry` and the moss halves it hides, metres from its middle. */
 export const photoClump = (renderer, atlas, stems) => shootViews(renderer, atlas, (out) => {
-  const parts = stems.map(({ id, geometry, x, z, scale, yaw }) => {
+  const parts = stems.map(({ id, geometry, hide, x, z, scale, yaw }) => {
     const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw)
     // The ribbons turn first: applyMatrix4 makes every normal unit length, which wipes the mark that tells one.
-    const part = facing(id, geometry, out.clone().applyQuaternion(q.clone().invert())).applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, 0, z), q, new THREE.Vector3().setScalar(scale)))
+    const part = facing(id, geometry, out.clone().applyQuaternion(q.clone().invert()), hide).applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, 0, z), q, new THREE.Vector3().setScalar(scale)))
     // A merge takes only what every part carries, and a clump's trees are all snowy or none.
     part.deleteAttribute('aMoss')
     part.setAttribute('color', new THREE.BufferAttribute(part.attributes.color.array.map((v) => v * (CARD_GAIN[id] ?? 1)), 3))

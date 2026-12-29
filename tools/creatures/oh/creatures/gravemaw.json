@@ -20,5 +20,6 @@
   "oh_alert": {
    "crouch": 0.5
   }
- }
+ },
+ "ships": {}
 }

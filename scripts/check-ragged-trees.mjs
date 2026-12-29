@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import THREE from '../src/three-instance.js'
 import { RAGGED_TREES } from '../src/props/ragged/index.js'
 import { MOSS_STATES, shownIndex } from '../src/props/ragged/moss.js'
-import { BIOME_TREES, CARD_GAIN, TREE_SCALE } from '../src/props/nature.js'
+import { BIOME_BUSHES, BIOME_TREES, BUSH_SCALE, CARD_GAIN, TREE_SCALE } from '../src/props/nature.js'
 import { CLUMPS, CLUMP_WIDTHS, SWAP_M, groupTrees, isFar, layOf, layPicture, swapDistance } from '../src/game/world/tree-swap.js'
 
 const TRIANGLES = 1020, GIANT = 1500, PIECES = 60, SLIVER = 0.06, LEAF_FLOOR = 2, SKIRT = 0.75
@@ -152,15 +152,17 @@ for (const [id, bare] of [['pine-ragged-white', 'pine-ragged'], ['pine-scots-whi
 }
 // How the picks are planted and swapped (00-requirements.md "How large the trees are"; src/game/world/tree-swap.js).
 {
-  const picks = [...new Set(Object.values(BIOME_TREES).flat())].sort(), size = {}
+  const picks = [...new Set(Object.values(BIOME_TREES).flat())].sort(), bushes = [...new Set(Object.values(BIOME_BUSHES).flat())], scales = { ...TREE_SCALE, ...BUSH_SCALE }, size = {}
   assert.deepEqual(Object.keys(TREE_SCALE).sort(), picks, 'every picked tree has a planting size, and nothing else does')
-  assert.deepEqual(Object.keys(CARD_GAIN).sort(), picks, 'every picked tree has a card gain, and nothing else does')
-  for (const { id, build } of RAGGED_TREES) if (TREE_SCALE[id]) {
+  assert.deepEqual(Object.keys(BUSH_SCALE), bushes, 'every bush has a planting size, and nothing else does')
+  assert.ok(!picks.some((id) => bushes.includes(id)), 'no bush is planted as a tree')
+  assert.deepEqual(Object.keys(CARD_GAIN).sort(), [...picks, ...bushes].sort(), 'every picked tree and bush has a card gain, and nothing else does')
+  for (const { id, build } of RAGGED_TREES) if (scales[id]) {
     const g = build()
     g.computeBoundingBox()
-    size[id] = TREE_SCALE[id].map((k) => k * g.boundingBox.max.y)
+    size[id] = scales[id].map((k) => k * g.boundingBox.max.y)
   }
-  const mean = (id) => (size[id][0] + size[id][1]) / 2, pine = (mean('pine-ragged') + mean('pine-scots')) / 2, others = picks.filter((id) => size[id] && !['jungle-kapok', 'jungle-banyan', 'thorn-knot'].includes(id)), usual = others.reduce((s, id) => s + mean(id), 0) / others.length
+  const mean = (id) => (size[id][0] + size[id][1]) / 2, pine = (mean('pine-ragged') + mean('pine-scots')) / 2, others = picks.filter((id) => size[id] && !['jungle-kapok', 'jungle-banyan'].includes(id)), usual = others.reduce((s, id) => s + mean(id), 0) / others.length
   assert.ok(mean('jungle-kapok') / usual >= 1.5 && mean('jungle-kapok') / usual <= 2.5, `the kapok is about twice the usual tree: ${(mean('jungle-kapok') / usual).toFixed(2)}`)
   assert.ok(size['thorn-knot'][1] < size['jungle-plantain'][0], 'the largest thorn knot is smaller than the smallest plantain')
   assert.ok(mean('oak-ragged') >= pine, 'oaks average at least a pine')

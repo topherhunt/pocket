@@ -35,6 +35,7 @@
     "check-assets": "node scripts/check-assets.mjs",
     "check-assets-browser": "node scripts/check-assets-browser.mjs",
     "check-content-planning": "node scripts/check-content-planning.mjs",
+    "check-ground-cover": "node scripts/check-ground-cover.mjs",
     "check-tree-cards-browser": "node scripts/check-tree-cards-browser.mjs",
     "check-talk": "node scripts/check-talk.mjs",
     "check-voice": "node scripts/check-voice.mjs",

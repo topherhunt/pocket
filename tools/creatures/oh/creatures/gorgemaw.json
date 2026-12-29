@@ -734,5 +734,10 @@
    },
    "floor": false
   }
+ },
+ "ships": {
+  "attack": [
+   "oh_attack2"
+  ]
  }
 }

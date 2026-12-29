@@ -170,7 +170,7 @@
     },
     {
       "id": "leafkin-alchemist",
-      "heightM": 6,
+      "heightM": 5.2,
       "from": {
         "image": "leafkin-mesh/leafkin-face-house.jpg",
         "crop": [
@@ -180,7 +180,23 @@
           1024
         ]
       },
-      "prompt": "The reference picture shows a home in a village of small forest people. Draw a different building of the same village in exactly the same art style: the same smooth surfaces, the same simple bark with a few wide grooves, the same giant, thick, plain orange leaves laid like shingles, the same clear colours. The building: a pear-shaped stump 6 m tall, the village alchemist's shop, leaning to one side under a floppy roof of giant leaves. Sunk into the top of the roof sits a huge round copper distilling still: a smooth copper dome with a brass band, from whose top one very thick copper pipe rises and bends over in a hook. It has no handle, no lid and no spout. Three giant mushrooms with fat pale stems and plain, bright red, white-spotted caps, each cap as wide as the door, stand on the ground in a tight cluster against one side of the trunk, the tallest reaching half way up the building. Two round windows glowing amber. The round-topped plank door is 1.2 m tall, with its sill at ground level. A few fat, blunt roots. The bark is bare and smooth, with two or three small pads of moss."
+      "prompt": "The reference picture shows a home in a village of small forest people. Draw a different building of the same village in exactly the same art style: the same smooth surfaces, the same simple bark with a few wide grooves, the same giant, thick, plain orange leaves laid like shingles, the same clear colours. The building: a pear-shaped stump 6 m tall, the village alchemist's shop, leaning to one side under a floppy roof of giant leaves. Sunk into the top of the roof sits a huge round copper distilling still: a smooth copper dome with a brass band, from whose top one very thick copper pipe rises and bends over in a hook. It has no handle, no lid and no spout. Three giant mushrooms sprout straight out of the bark of the outer walls, high above the ground, at different heights: one on the left wall, one on the right wall and one on the front beside the upper window. Each has a very short, very fat pale stem growing out of the wood and curving upward, and a plain, bright red, white-spotted cap as wide as the door, its inner edge touching the trunk. The ground around the building is empty. One big round window glowing amber beside the door, and one smaller round window high up on the front. The round-topped plank door is 1.2 m tall, with its sill at ground level. A few fat, blunt roots. The bark is bare and smooth, with two or three small pads of moss.",
+      "doors": [
+        {
+          "x": [
+            -0.62,
+            0.54
+          ],
+          "y": [
+            0,
+            1.55
+          ],
+          "z": [
+            1.2,
+            1.8
+          ]
+        }
+      ]
     },
     {
       "id": "leafkin-elder-hall",

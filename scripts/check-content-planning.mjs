@@ -14,7 +14,7 @@ import { file, placeContent, sectorAt, toWrite } from './lib/content-placement.m
 
 let failures = 0
 const check = (ok, label, detail = '') => { if (!ok) failures++; console.log(`${ok ? '  ok  ' : '  FAIL '} ${label}${detail ? `   ${detail}` : ''}`) }
-const placed = await placeContent(), { packs, trees, boulders, crowns: crown } = placed, ids = [...new Set(Object.values(BIOME_TREES).flat())]
+const placed = await placeContent(), { packs, trees, boulders, sizes, peak } = placed, crown = Object.fromEntries(Object.entries(sizes).map(([id, s]) => [id, s.crown])), ids = [...new Set(Object.values(BIOME_TREES).flat())]
 const groundAt = new Map(packs.flatMap((p) => p.list.map((o) => [o, p.ground]))), count = (list, f) => { const n = {}; for (const o of list) n[f(o)] = (n[f(o)] ?? 0) + 1; return n }
 const nearest = (list, others) => list.map((a) => Math.min(...others.filter((b) => b !== a).map((b) => Math.hypot(a.x - b.x, a.z - b.z)))).sort((a, b) => a - b)
 
@@ -29,7 +29,7 @@ const area = {}
 const owned = (g, x, z) => (sectorAt(x, z) === packs.findIndex((p) => p.ground === g) ? g.at(x, z) : null)
 for (const { ground: g } of packs) for (let z = g.z0; z < g.z1; z += 4) for (let x = g.x0; x < g.x1; x += 4) { const p = owned(g, x, z); if (p) area[BIOMES[p.biome].name] = (area[BIOMES[p.biome].name] ?? 0) + 0.0016 }
 const each = count(trees, (t) => t.biome), dense = Object.fromEntries(Object.keys(area).map((b) => [b, each[b] / area[b]]))
-check(Object.entries({ forest: 80, jungle: 30, desert: 16, canyon: 40, swamp: 45, snow: 110 }).every(([b, least]) => dense[b] >= least), 'every biome is well wooded', Object.entries(dense).map(([b, d]) => `${b} ${d.toFixed(0)}/ha`).join(', '))
+check(Object.entries({ forest: 80, jungle: 30, desert: 16, canyon: 40, swamp: 45, snow: 100 }).every(([b, least]) => dense[b] >= least), 'every biome is well wooded', Object.entries(dense).map(([b, d]) => `${b} ${d.toFixed(0)}/ha`).join(', '))
 
 const banyans = trees.filter((t) => t.id === 'jungle-banyan'), apart = nearest(banyans, banyans)
 let touching = 0
@@ -59,6 +59,11 @@ check(palms.length > 500 && palms.every((t) => shore(t).sea <= 10 && BIOMES[shor
 check(trees.filter((t) => !t.oasis).every((t) => groundAt.get(t).wayFrom(t.x, t.z) >= 2.9), 'no tree stands on a way')
 check(inland.every((t) => t.biome === 'swamp' ? t.y >= plan(t).water - 0.75 : t.y > plan(t).water), 'only swamp trees stand in water, and all but the giants only in the shallows')
 check(inland.every((t) => Math.abs(groundAt.get(t).height(t.x, t.z) - t.y) < 1e-6), 'every tree stands on the drawn ground')
+
+const climbed = trees.filter((t) => t.biome === 'snow').map((t) => peak(t.x, t.z, t.y)), upTo = (a, b) => climbed.filter((c) => c >= a && c < b).length, floor = [0, 0, 0]
+for (const { ground: g } of packs) for (let z = g.z0; z < g.z1; z += 6) for (let x = g.x0; x < g.x1; x += 6) if (owned(g, x, z)?.biome === BIOMES.findIndex((b) => b.name === 'snow')) { const y = g.height(x, z), c = peak(x, z, y); if (Number.isFinite(y)) floor[c < 0.8 ? 0 : c < 0.95 ? 1 : 2]++ }
+const lush = [upTo(0, 0.8), upTo(0.8, 0.95), upTo(0.95, 2)].map((n, k) => (n / (floor[k] * 0.0036)))
+check(lush[1] < lush[0] * 0.8 && lush[2] < lush[0] * 0.15 && floor[2] > 0, 'the snow\'s trees thin out up its peaks to none', `${lush.map((n) => n.toFixed(0)).join(', ')} a hectare below 80%, to 95% and over it, on ${floor.map((n) => (n * 0.0036).toFixed(1)).join(', ')} ha`)
 
 const stones = boulders.filter((b) => b.biome === 'desert'), beside = stones.map((b) => stones.filter((o) => o !== b && Math.hypot(o.x - b.x, o.z - b.z) < 12).length)
 check(beside.filter((n) => n > 0).length > stones.length * 0.85 && beside.reduce((s, n) => s + n, 0) > stones.length * 2, 'the desert\'s boulders lie in heaps', `${stones.length}, with ${(beside.reduce((s, n) => s + n, 0) / stones.length).toFixed(1)} others within 12 m of each`)

@@ -97,9 +97,9 @@ Never stocked (earned, not bought): `hearthwake-elixir`, `hush-incense`, `sleep-
 
 ### The Leafkin shops
 
-Ruled in `../00-requirements.md` "Leafkin villages stand in the world, in giant stumps"; not built. Amounts and names are proposals.
+Ruled in `../00-requirements.md` "Leafkin villages stand in the world, in giant stumps"; not built. Amounts and names are proposals unless marked ruled.
 
-**Welcomed** means honour with the Leafkin of 55 or more, the Warm band where `trust.md`'s posture turns to welcome. They start you at 47.5. Walking in with your creatures out and letting them play is the way up.
+**Welcomed** means honour with the Leafkin of 55 or more, the Warm band where `trust.md`'s posture turns to welcome. They start you at 47.5 (both ruled). Walking in with your creatures out and letting them play is the way up.
 
 | Shop | Before you are welcomed | After |
 |---|---|---|
@@ -118,9 +118,9 @@ Sold only by Leafkin:
 |---|---|---|
 | Seeing-cap draught | Shows every point of interest within about 500 m for a short while, as Aurora's fly agaric did (`src/v2/eating.js`) | ruled; name and amounts proposed |
 | Stinkhorn draught | Wild creatures keep their distance for a while. You reek, and your own creatures make a show of minding | ruled; name and amounts proposed |
-| Softfoot tea | Wild creatures notice you only from much closer | proposal |
-| Gigglecap | A wild foe loses a round to a laughing fit | proposal |
-| Honeydew lure | Draws one of the area's rarer creatures to where you pour it | proposal |
+| Softfoot tea | Wild creatures notice you only from much closer | ruled; amounts proposed |
+| Gigglecap | A wild foe loses a round to a laughing fit | ruled; amounts proposed |
+| Honeydew lure | Draws one of the area's rarer creatures to where you pour it | ruled; amounts proposed |
 
 ### In the towns
 

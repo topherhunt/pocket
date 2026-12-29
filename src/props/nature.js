@@ -40,18 +40,19 @@ const FLORA = {
 
 /** The trees Topher picked for each biome (design/pocket/00-requirements.md "The trees of each biome"). The desert's claw trees are all in the mossless state, the swamp's an even mix of the four (ragged/moss.js). The coast's stands on every biome's shore but the snow's, and round the desert's oases. */
 export const BIOME_TREES = {
-  desert: ['candelabra-1', 'thorn-knot', 'dead-claw-mossy'],
-  canyon: ['joshua-proc', 'juniper-spire', 'thorn-knot'],
+  desert: ['candelabra-1', 'dead-claw-mossy'],
+  canyon: ['joshua-proc', 'juniper-spire'],
   forest: ['oak-ragged', 'pine-ragged', 'pine-scots'],
   jungle: ['jungle-banyan', 'jungle-kapok'],
   snow: ['pine-ragged-white', 'pine-scots-white'],
   swamp: ['dead-claw-mossy', 'mangrove-stilt'],
   coast: ['jungle-plantain'],
 }
+/** The bushes of each biome, which are worked out live as she walks (src/content/cover.js), not baked with the trees. */
+export const BIOME_BUSHES = { desert: ['thorn-knot'], canyon: ['thorn-knot'] }
 /** How large each picked tree is planted, as [least, most] times the size it is built (design/pocket/00-requirements.md "How large the trees are"). */
 export const TREE_SCALE = {
   'candelabra-1': [0.8, 1.25],
-  'thorn-knot': [0.45, 0.65],
   'dead-claw-mossy': [0.8, 1.2],
   'joshua-proc': [0.7, 1],
   'juniper-spire': [0.85, 1.3],
@@ -65,7 +66,8 @@ export const TREE_SCALE = {
   'mangrove-stilt': [0.8, 1.25],
   'jungle-plantain': [0.85, 1.25],
 }
-/** How much brighter each picked tree's far card is photographed, so it is as bright as its mesh over the day and all round the sun; scripts/check-tree-cards-browser.mjs measures it. A white pine takes its green twin's: seen from the ground its card shows more snow than its mesh, and dimming that would only grey the snow. */
+export const BUSH_SCALE = { 'thorn-knot': [0.45, 0.65] }
+/** How much brighter each picked tree's or bush's far card is photographed, so it is as bright as its mesh over the day and all round the sun; scripts/check-tree-cards-browser.mjs measures it. A white pine takes its green twin's: seen from the ground its card shows more snow than its mesh, and dimming that would only grey the snow. */
 export const CARD_GAIN = {
   'candelabra-1': 1.47,
   'thorn-knot': 1.34,
@@ -83,7 +85,8 @@ export const CARD_GAIN = {
   'jungle-plantain': 0.86,
 }
 
-const picked = (id) => Object.keys(BIOME_TREES).filter((biome) => BIOME_TREES[biome].includes(id))
+const BUSHES = new Set(Object.values(BIOME_BUSHES).flat())
+const picked = (id) => Object.keys(BIOME_TREES).filter((biome) => BIOME_TREES[biome].includes(id) || BIOME_BUSHES[biome]?.includes(id))
 
 const BOULDER_M = 1.8 // as foliage-art.js stands them
 
@@ -104,7 +107,7 @@ const CODED = [
 ]
 
 const RAGGED_FILES = ['facade', 'forest', 'highland', 'index', 'jungle', 'kit', 'limb', 'moss', 'parts', 'pine-ragged-facade', 'pine-scots-facade', 'snow', 'swamp', 'zip'].map((f) => `src/props/ragged/${f}.js`)
-const RAGGED = RAGGED_TREES.map((t) => ({ id: t.id, kind: t.discarded ? 'discarded' : 'tree', stage: picked(t.id).length ? 'picked' : 'candidate', set: 'tree', biome: t.biome, name: t.name, files: RAGGED_FILES, build: t.build, tiers: t.tiers, note: t.note, card: true }))
+const RAGGED = RAGGED_TREES.map((t) => ({ id: t.id, kind: t.discarded ? 'discarded' : BUSHES.has(t.id) ? 'nature' : 'tree', stage: picked(t.id).length ? 'picked' : 'candidate', set: BUSHES.has(t.id) ? 'bush' : 'tree', biome: t.biome, name: t.name, files: RAGGED_FILES, build: t.build, tiers: t.tiers, note: t.note, card: true }))
 
 const BUILT = new Map([...CODED, ...RAGGED].map((t) => [t.id, t]))
 

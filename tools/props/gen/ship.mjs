@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // Ships props into public/gen-props/ and village buildings (the entries of
-// tools/concept/villages-mesh.json) into public/gen-buildings/, the only bridge
+// tools/concept/villages-mesh.json and leafkin-mesh.json) into public/gen-buildings/, the only bridge
 // between the gitignored prop workspace and the world.
 //
 //   node tools/props/gen/ship.mjs <id ...>
@@ -22,13 +22,12 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { BUILDING_TEX_PX, shipTexPx } from './prop-roster.mjs'
-import { readManifest, SPECS } from './specs.mjs'
+import { BUILDINGS, SPECS } from './specs.mjs'
 import { workDir } from './workspace.mjs'
 import { readGlbChunks, viewOf } from '../../tripo-pack.mjs'
 import { builtMap, shipMap } from '../../mesh/adaptive/stamp.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
-const BUILDINGS = new Set(readManifest('villages-mesh').map((i) => i.id))
 const outDir = (id) => path.join(ROOT, BUILDINGS.has(id) ? 'public/gen-buildings' : 'public/gen-props')
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]

@@ -4,7 +4,8 @@
   "oh_walk": "insect/insect-crawl-wave",
   "oh_knockdown2": "insect/insect-knockdown-splat",
   "oh_eat": "insect/eat",
-  "oh_sleep": "insect/sleep"
+  "oh_sleep": "insect/sleep",
+  "oh_run": "insect/insect-crawl-wave"
  },
  "tweaks": {
   "oh_idle": {
@@ -22,6 +23,14 @@
     "head": 0,
     "root": 0.85
    }
+  },
+  "oh_run": {
+   "stride": 0.2,
+   "crouch": 0.14,
+   "spineFlex": 0.07,
+   "bodyBob": 0.018,
+   "spineYaw": 0.05,
+   "duration": 0.55
   }
  },
  "own": {
@@ -2582,5 +2591,11 @@
     }
    ]
   }
+ },
+ "ships": {
+  "hit": [
+   "flinch",
+   "oh_flinch"
+  ]
  }
 }

@@ -36,7 +36,7 @@ Three places where the order bends:
 
 - **Steps 6 to 10 will loop.** A gate may show that a fort sits on the wrong side. The script checks and reports; it does not quietly shuffle things.
 - **A few trees belong to a place, not to step 12:** those nestled round the hut, the dark forest wall behind the cove, a village's orchard. The place owns them, and step 12 plants round them.
-- **The inside of caves comes later.** Only the mouths are needed now, so that levels, roads and trees respect them. In a cave, step 14 must be able to stand creatures on the cave's floor (`00-requirements.md`).
+- **The inside of caves comes later.** Only the mouths are needed now, so that levels, roads and trees respect them. In a cave, step 14 must be able to stand creatures on the cave's floor, and on its walls and ceiling where that suits them, which can wait if it proves hard (`00-requirements.md`).
 
 ### The unit to plan in
 
@@ -66,14 +66,25 @@ The test: **does anything else need to know where it is?**
 
 ## Where to look at it
 
-**The content planning page**, `content-planning.html` (`src/content/`), is the v19 viewer with the game's own content on its ground, over whichever v19 bake is on disk: after a rebake, reload it. It takes everything the v19 page's URL takes, opens on the whole island, and `trees=0` leaves the trees and boulders out. Its panel gives the metres to the ground or sea under the cursor, `D=###m`, after the camera's coordinates (`--` for the sky). Each step to come adds a switch: towns, roads, levels as colour, gates.
+**The content planning page**, `content-planning.html` (`src/content/`), is the v19 viewer with the game's own content on its ground, over whichever v19 bake is on disk: after a rebake, reload it. It takes everything the v19 page's URL takes, opens on the whole island, `trees=0` leaves the trees and boulders out, and `cover=0` the small plants and pebbles. Its panel gives the metres to the ground or sea under the cursor, `D=###m`, after the camera's coordinates (`--` for the sky). Each step to come adds a switch: towns, roads, levels as colour, gates.
 
 **Its trees and boulders** are placed by the page's own rule (`src/content/scatter.js`), not at v19's stand-in spots, except the oasis palms. The rule reads each pack's plan, water and drawn triangles (`ground.js`), and everything about a tree or boulder comes from its own position, so ground a rebake leaves alone keeps what stands on it.
 
-**They are baked:** `node scripts/bake-content.mjs` writes `public/world-v19/content.bin` (0.7 MB, about 16 s; out of git, like the terrain). Run it after a v19 rebake, or after changing the rule or a tree's size. The page refuses a bake that does not match its ground and names the command; `scripts/check-content-planning.mjs` fails if the rule has changed since.
+**They are baked:** `node scripts/bake-content.mjs` writes `content.bin` (0.7 MB) and `cover.bin` (1.7 MB, below) to `public/world-v19/`, out of git like the terrain, in about 16 s. Run it after a v19 rebake, or after changing the rule or a tree's size. The page refuses a bake that does not match its ground and names the command; `scripts/check-content-planning.mjs` fails if the rule has changed since.
 
-- **Trees:** each biome has its own spacing and its own least and most cover (`WOODS`), from open rooms to deep woods, with patches and clearings inside a room and trees thicker along the paths. The desert's stand in clusters. A tree stands only where its foot reaches the ground all round, clear of ledges, ways and water; swamp trees may stand in 0.75 m of it. Mangroves keep to the water's edge and claws away from it, and about 220 giants of the two stand in the swamp's deep water, off the rooms' floors. Banyans choose first and their crowns never touch; other trees may overlap crowns by half, never trunks. About 32,100 stand: forest 10,000, snow 9,000, canyon 3,700, jungle 3,200, swamp 2,500, desert 2,000, and 1,700 palms on the coast. That is 84 a hectare of floor in the forest and 115 in the snow; Aurora plants 500 a hectare where its wood is full (`DENSITY`, `src/v2/render/trees.js` in aurora-game).
+- **Trees:** each biome has its own spacing and its own least and most cover (`WOODS`), from open rooms to deep woods, with patches and clearings inside a room and trees thicker along the paths. The desert's stand in clusters. A tree stands only where its foot reaches the ground all round, clear of ledges, ways and water; swamp trees may stand in 0.75 m of it. Mangroves keep to the water's edge and claws away from it, and about 220 giants of the two stand in the swamp's deep water, off the rooms' floors. Banyans choose first and their crowns never touch; other trees may overlap crowns by half, never trunks. The snow's peaks are bare: trees thin out from 80% of the climb from a snow region's lowest ground to its highest, and none stand in the top 3%. About 31,700 stand: forest 10,000, snow 8,600, canyon 3,600, jungle 3,200, swamp 2,500, desert 2,000, and 1,700 palms on the coast. That is 84 a hectare of floor in the forest and 109 in the snow; Aurora plants 500 a hectare where its wood is full (`DENSITY`, `src/v2/render/trees.js` in aurora-game).
 - **Boulders:** 2 to 10 m, half of them over about 5 m. About 3,700 stand, thicker where stones gather, wherever there is floor; the desert's 500 lie in heaps with bare sand between, each with two or three others within 12 m; one that lands beside a wall may cut into it. Each is squashed, turned, leaned and tinted by its biome (`STONE_GAIN`), and is a card past 5 of its own widths and gone past 120: a 5.5 m one at 27 m and 660 m (`src/game/world/boulders.js`). The card frames the squashed stone's true outline from any side, at no added cost.
+
+**Its small plants and pebbles are worked out live** (step 13; `src/content/cover.js`), square by square round the camera from a seed, so a spot always grows the same things and nothing is stored but a 2 m map of the ground: biome, way, foot of a wall, water (`cover.bin`, `cover-ground.js`). `cover-view.js` draws them, spending at most 3 ms a frame on new squares. `scripts/check-ground-cover.mjs` holds what follows:
+
+| | Where | How many a square metre | Drawn |
+|---|---|---|---|
+| Grass | All biomes, coloured as the ground it stands on in the forest, jungle and swamp and dry elsewhere | forest 2.5, jungle 2.2, swamp 2.3, snow 0.8, canyon 0.7, desert 0.2; in the last three about ten times thicker along walls and under trees than in the open | thinning from 9 m, to 32 m |
+| Pebbles | All; the top half of Aurora's pebble, 14 triangles, half of them tinted by the ground | forest 1.0, jungle 0.9, canyon 0.9, desert 0.2, snow and swamp 0.1 | thinning from 8 m, to 28 m |
+| Ferns | Forest, jungle, swamp | 0.05 to 0.07 | mesh to 24 m, card to 65 m |
+| Thorn knots | Desert, canyon | one to about 380 m² | mesh to 34 m, card to 170 m |
+
+Aurora's grass is 8 a square metre and its ferns 0.5. Ferns and thorn knots change from mesh to card at once, without the trees' dissolve.
 
 The trees and boulders wear the viewer's light, haze and tone, not the game's. All are planted at once, and far ones are drawn as clumps ([flora/ragged-trees.md](flora/ragged-trees.md) "What the game draws"): at most about 4,700 trees and clumps and 1,300 boulders, counting those behind her. The page's shared card pool holds 16,384 against the game's 12,288, which must also hold everything else's cards.
 

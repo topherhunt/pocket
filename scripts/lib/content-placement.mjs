@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { inflateRawSync } from 'node:zlib'
 import { groundOf } from '../../src/content/ground.js'
 import { stampOf } from '../../src/content/placed.js'
-import { candidates, settle } from '../../src/content/scatter.js'
+import { candidates, settle, snowClimb } from '../../src/content/scatter.js'
 import { treeSizes } from '../../src/content/tree-sizes.js'
 import { loadFloraBank } from '../../src/props/flora-bank.js'
 import { BIOME_TREES, TREE_SCALE, buildNature } from '../../src/props/nature.js'
@@ -17,7 +17,7 @@ const owner = new Uint8Array(file('sectors.bin')), side = Math.sqrt(owner.length
 /** The sector that draws (x, z). */
 export const sectorAt = (x, z) => owner[cell(z) * side + cell(x)]
 
-/** `{ packs, trees, boulders, crowns }`: each pack `{ name, stamp, ground, list }`, `list` its candidates, `trees` and `boulders` what stands of them all, and `crowns` each tree's width at scale 1. */
+/** `{ packs, trees, boulders, sizes, peak }`: each pack `{ name, stamp, ground, list }`, `list` its candidates, `trees` and `boulders` what stands of them all, `sizes` each tree's (treeSizes) and `peak` its snowClimb. */
 export async function placeContent() {
   globalThis.fetch = async (url) => new Response(bytes(String(url).replace(/^\//, '')))
   const flora = await loadFloraBank(), ids = [...new Set(Object.values(BIOME_TREES).flat())]
@@ -27,11 +27,14 @@ export async function placeContent() {
     const { min, max } = geometry.boundingBox
     return [id, { geometry, crown: (max.x - min.x + max.z - min.z) / 2 }]
   })))
-  const packs = Array.from({ length: 10 }, (_, s) => {
+  const owns = Array.from({ length: 10 }, (_, s) => (x, z) => sectorAt(x, z) === s)
+  const grounded = owns.map((_, s) => {
     const index = json(`s${s}/index.json`), ground = groundOf({ index, walk: json(`s${s}/walk.json`), land: file(`s${s}/land.bin`), waterBin: file(`s${s}/water.bin`), cells: inflated(`s${s}/walk.bin`), soil: inflated(`s${s}/soil.bin`) })
-    return { name: `s${s}`, stamp: stampOf(index), ground, list: candidates(ground, (x, z) => sectorAt(x, z) === s, { palms: new Float32Array(file(`s${s}/trees.bin`)), picks: BIOME_TREES, scales: TREE_SCALE, sizes }) }
+    return { name: `s${s}`, stamp: stampOf(index), ground }
   })
-  return { packs, ...settle(packs.flatMap((p) => p.list)), crowns: Object.fromEntries(ids.map((id) => [id, sizes[id].crown])) }
+  const peak = snowClimb(grounded.map((p) => p.ground), owns)
+  const packs = grounded.map((p, s) => ({ ...p, list: candidates(p.ground, owns[s], { peak, palms: new Float32Array(file(`s${s}/trees.bin`)), picks: BIOME_TREES, scales: TREE_SCALE, sizes }) }))
+  return { packs, ...settle(packs.flatMap((p) => p.list)), sizes, peak }
 }
 
 /** What encodePlaced (src/content/placed.js) writes of `placeContent`'s answer. */

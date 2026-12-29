@@ -1,5 +1,5 @@
 // What placement needs to know of each picked tree's mesh, at scale 1. Three-free.
-const MANY_FEET = { 'mangrove-stilt': 1.2, 'thorn-knot': 1, 'jungle-banyan': 2.6, 'jungle-kapok': 2.2 } // trees on many feet, whose outer ones may hang: how far out (m) they must find ground
+const MANY_FEET = { 'mangrove-stilt': 1.2, 'jungle-banyan': 2.6, 'jungle-kapok': 2.2 } // trees on many feet, whose outer ones may hang: how far out (m) they must find ground
 
 /** `species` (loadTreeArt's Map) as id -> `{ crown, foot, deep }`: the crown's width, how far from its middle it crosses the ground, and how far its foot runs down. */
 export function treeSizes(species) {

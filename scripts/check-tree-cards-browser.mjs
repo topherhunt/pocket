@@ -1,4 +1,4 @@
-// The picked trees as the game draws them, on the test wood's page in a real browser: each species' far card is as bright as its mesh, averaged over the day and all round the sun, and walking through each biome's wood leaves every tree drawn exactly once, or not at all past its last distance.
+// The picked trees as the game draws them, on the test wood's page in a real browser: each species' far card is as bright as its mesh, averaged over the day and all round the sun, and walking through each biome's wood leaves every tree drawn exactly once, or not at all past its last distance, and its clumps keep their snow and moss where they should.
 //
 //   node scripts/check-tree-cards-browser.mjs        (ASSETS_BASE=http://localhost:6271 to use a running dev server)
 import { spawn } from 'node:child_process'
@@ -64,12 +64,13 @@ async function walk() {
   return { trees: t.trees.length, dissolved, clumped, left: t.stats.dissolving, wrong: wrong.slice(0, 5) }
 }
 
-/** In the page: the share of near-white texels in the snowy pines' own cards and in their clumps' (the first view of each). */
-function snowed() {
+/** In the page: the share of near-white texels in the snowy pines' own cards and in their clumps', and of moss-coloured ones in the claw's four states and in the clumps it leads in the swamp and the desert (the first view of each). */
+function worn() {
   const { cards, picture, clumps } = window.__wood.trees.photos, { data, width } = cards.texture.image, size = width * width * 4, layer = (l) => cards.layerOf ? cards.layerOf(l) : l
-  const white = (l) => { let n = 0, w = 0; for (let i = layer(l) * size; i < (layer(l) + 1) * size; i += 4) if (data[i + 3] > 127) { n++; if (Math.min(data[i], data[i + 1], data[i + 2]) > 150) w++ } return w / n }
+  const share = (l, is) => { let n = 0, w = 0; for (let i = layer(l) * size; i < (layer(l) + 1) * size; i += 4) if (data[i + 3] > 127) { n++; if (is(data[i], data[i + 1], data[i + 2])) w++ } return w / n }
+  const white = (l) => share(l, (r, g, b) => Math.min(r, g, b) > 150), mossy = (l) => share(l, (r, g, b) => r > 110 && g > r && b < 0.75 * g), claw = 'dead-claw-mossy'
   const pines = window.__wood.biomes.snow
-  return { alone: pines.map((id) => white(picture(id, 0))), clumps: [...pines.flatMap((id) => clumps(0, 'snow', id)), ...clumps(1, 'snow')].map((p) => white(p.layer)), pictures: cards.pictures }
+  return { alone: pines.map((id) => white(picture(id, 0))), clumps: [...pines.flatMap((id) => clumps(0, 'snow', id)), ...clumps(1, 'snow')].map((p) => white(p.layer)), pictures: cards.pictures, moss: { states: [0, 1, 2, 3].map((k) => mossy(picture(claw, k))), swamp: clumps(0, 'swamp', claw).map((p) => mossy(p.layer)), desert: clumps(0, 'desert', claw).map((p) => mossy(p.layer)) } }
 }
 
 try {
@@ -87,8 +88,10 @@ try {
     check(w.wrong.length === 0 && w.left === 0 && w.dissolved > 0, `${biome}: after a walk through ${w.trees} trees each is drawn exactly once`, w.wrong.join(', ') || `${w.dissolved} dissolving at once, ${w.clumped} clumps`)
     if (['forest', 'snow'].includes(biome)) check(w.clumped > 0, `${biome}: clumps far off`)
   }
-  const snow = await js(snowed), least = Math.min(...snow.alone)
+  const snow = await js(worn), least = Math.min(...snow.alone)
   check(least > 0.1 && snow.clumps.every((w) => w > least * 0.7), 'the snow is on the clumps\' boughs as on the single pines\'', `${snow.alone.map((w) => w.toFixed(2)).join(', ')} alone; ${snow.clumps.map((w) => w.toFixed(2)).join(', ')} in clumps; ${snow.pictures} pictures in the pool`)
+  const { states, swamp, desert } = snow.moss, said = (l) => l.map((v) => v.toFixed(2)).join(', ')
+  check(Math.max(...desert) < 0.02 && Math.min(...swamp) > 0.04 && states[0] > 0.1 && states[3] < 0.02, 'the claws have moss in the swamp\'s clumps and none in the desert\'s', `${said(states)} by state; ${said(swamp)} in the swamp, ${said(desert)} in the desert`)
   const problems = page.events.filter((e) => e.method === 'Runtime.exceptionThrown' || (e.method === 'Runtime.consoleAPICalled' && e.params.type === 'error')).map((e) => e.params.exceptionDetails?.exception?.description ?? e.params.args?.map((a) => a.value ?? a.description).join(' '))
   check(problems.length === 0, 'no errors on the way', [...new Set(problems)].slice(0, 4).join(' | ').slice(0, 600))
 } finally {

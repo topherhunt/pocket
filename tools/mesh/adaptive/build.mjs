@@ -14,7 +14,7 @@ import { createInterface } from 'node:readline'
 import { blenderBinary } from '../../creatures/blend-rig.mjs'
 import { PAD, TILE } from '../../creatures/ship-roster.mjs'
 import { BUILDING_TEX_PX, shipTexPx } from '../../props/gen/prop-roster.mjs'
-import { readManifest, SPECS } from '../../props/gen/specs.mjs'
+import { BUILDINGS, SPECS } from '../../props/gen/specs.mjs'
 import { writeLowSource } from '../../props/gen/source.mjs'
 import { hinge } from './hinge.mjs'
 import { glbJson as readJson, METHOD, stampGlb } from './stamp.mjs'
@@ -51,14 +51,13 @@ const rigged = id => {
 // A still's size, budget and build options come from its concept manifest or the prop roster (specs.mjs). A building is metres across and has its own
 // budget. A building's 512 px map is laid out in 2 x 2 pages, so it can split into four layers of the village's 256 px map array.
 // A generation under LOW_TRIS (Tripo's) is low-poly already, so it keeps its triangles and only its texels are laid out again.
-const BUILDINGS = new Map(readManifest('villages-mesh').map(i => [i.id, i]))
 const BUILDING_TRIS = 4000, PROP_TRIS = 1000, LOW_TRIS = 5000
 const prop = id => {
   const dir = `tools/props/gen/work/${id}/meshes`
   const at = { id, dense: `${dir}/0.glb`, install: `${dir}/0-adaptive.glb` }
   if (BUILDINGS.has(id)) {
     const b = BUILDINGS.get(id)
-    if (!b.doors?.length) throw new Error(`${id}: give its villages-mesh.json entry doors, boxes in metres round each door and doorframe (still.py game_frame)`)
+    if (!b.doors?.length) throw new Error(`${id}: give its concept manifest entry doors, boxes in metres round each door and doorframe (still.py game_frame)`)
     const regions = ['doors', 'occluders', 'patches', 'skirt'].flatMap(k => b[k] ? [`--${k}`, JSON.stringify(b[k])] : [])
     return { ...at, kind: 'building', metres: ['--height', b.heightM], regions, tris: BUILDING_TRIS, shipTex: BUILDING_TEX_PX, pages: 2, out: `tmp/buildings/${id}` }
   }

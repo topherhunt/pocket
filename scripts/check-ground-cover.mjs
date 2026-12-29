@@ -1,0 +1,92 @@
+// The content planning page's live grass, ferns, bushes and pebbles (src/content/cover.js) on v19's bake: each in its own biomes, as common and as patchy as it should be, off the paths, on the drawn ground, and never more than there is room to draw.
+//
+//   node scripts/check-ground-cover.mjs [--spots]    --spots also prints where each biome's grass is thickest
+import { CoverGround, decodeCover } from '../src/content/cover-ground.js'
+import { CAPS, TONES, halfPebble } from '../src/content/cover-view.js'
+import { COVER, STRIDE, coverSquare, standsOf } from '../src/content/cover.js'
+import { BUSH_SCALE } from '../src/props/nature.js'
+import { rng } from '../src/v16/noise.js'
+import { BIOMES } from '../src/v19/world.js'
+import { file, placeContent, sectorAt } from './lib/content-placement.mjs'
+
+let failures = 0
+const check = (ok, label, detail = '') => { if (!ok) failures++; console.log(`${ok ? '  ok  ' : '  FAIL '} ${label}${detail ? `   ${detail}` : ''}`) }
+const { packs, trees, boulders, sizes } = await placeContent(), masks = await decodeCover(file('cover.bin')), names = BIOMES.map((b) => b.name)
+check(packs.every((p) => { const now = p.ground.mask(), was = masks.get(p.name); return was.stamp === p.stamp && Buffer.from(was.bytes).equals(Buffer.from(now.bytes)) }), 'the baked ground mask is the one the terrain gives now', 'if not: node scripts/bake-content.mjs')
+
+const GREY = 128
+const ground = new CoverGround(packs.map((p, s) => { const mask = masks.get(p.name); return { index: p.ground.index, land: file(`${p.name}/land.bin`), mask, floor: new Uint8Array(mask.w * mask.h * 4).fill(GREY), owns: (x, z) => sectorAt(x, z) === s } }))
+const world = { ground, stands: standsOf(trees, boulders, sizes), scales: BUSH_SCALE['thorn-knot'], tones: TONES }
+
+// Squares SIDE m a side over open floor, as many of each biome but the swamp, which has little that is dry.
+const SIDE = 32, EACH = 45, rand = rng(11), plots = []
+const need = Object.fromEntries(['forest', 'jungle', 'swamp', 'snow', 'canyon', 'desert'].map((b) => [b, EACH]))
+for (let t = 0; t < 60000 && Object.values(need).some((n) => n > 0); t++) {
+  const i = Math.floor((rand() * 5000 - 2500) / SIDE), j = Math.floor((rand() * 5000 - 2500) / SIDE), at = []
+  for (const a of [0.15, 0.5, 0.85]) for (const b of [0.15, 0.5, 0.85]) at.push(ground.at((i + a) * SIDE, (j + b) * SIDE))
+  const name = at[4] && names[at[4].biome]
+  if (!(need[name] > 0) || !at.every((g) => g && names[g.biome] === name && g.pool > 1) || plots.some((p) => p.i === i && p.j === j)) continue
+  need[name]--
+  plots.push({ i, j, name })
+}
+check(Object.values(need).every((n) => n <= EACH / 2), `up to ${EACH} plots of each biome to look at`, Object.entries(need).map(([b, n]) => `${b} ${EACH - n}`).join(', '))
+const things = (kind, { i, j }) => {
+  const { side } = COVER[kind], n = SIDE / side, out = []
+  for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) { const l = coverSquare(kind, i * n + a, j * n + b, world); for (let o = 0; o < l.length; o += STRIDE) out.push({ kind, x: l[o + 9], y: l[o + 10], z: l[o + 11], up: l[o + 4] / Math.hypot(l[o + 3], l[o + 4], l[o + 5]), size: [0, 3, 6].map((k) => Math.hypot(l[o + k], l[o + k + 1], l[o + k + 2])), colour: [...l.subarray(o + 12, o + 15)], seen: l[o + 15] }) }
+  return out
+}
+for (const p of plots) p.has = Object.fromEntries(Object.keys(COVER).map((k) => [k, things(k, p)]))
+const of = (name) => plots.filter((p) => p.name === name), per = (kind, name) => of(name).reduce((s, p) => s + p.has[kind].length, 0) / (of(name).length * SIDE * SIDE), said = (kind) => Object.keys(need).map((b) => `${b} ${per(kind, b).toFixed(kind === 'bush' ? 4 : 2)}`).join(', ')
+const EVEN = ['forest', 'jungle', 'swamp'], PATCHY = ['snow', 'canyon', 'desert']
+
+check(EVEN.every((b) => per('grass', b) > 1.5) && PATCHY.every((b) => per('grass', b) > 0.1 && per('grass', b) < 1.5), 'grass in every biome, thick in the green ones', `${said('grass')} a square metre`)
+check(EVEN.every((b) => per('fern', b) > 0.03) && PATCHY.every((b) => per('fern', b) < 0.004), 'ferns in the forest, jungle and swamp', said('fern'))
+check(['canyon', 'desert'].every((b) => per('bush', b) > 0.002), 'thorn bushes in the desert and canyon', said('bush'))
+check(['canyon', 'forest', 'jungle'].every((b) => per('pebble', b) > 0.6) && ['desert', 'snow', 'swamp'].every((b) => per('pebble', b) > 0.02 && per('pebble', b) < 0.4), 'pebbles common in canyon, forest and jungle, few elsewhere', said('pebble'))
+
+// How much of the ground, a 2 m cell at a time, has grass.
+const held = (name) => { let on = 0, all = 0; for (const p of of(name)) { const cells = new Set(p.has.grass.map((g) => `${Math.floor(g.x / 2)},${Math.floor(g.z / 2)}`)); on += cells.size; all += (SIDE / 2) ** 2 } return on / all }
+check(EVEN.every((b) => held(b) > 0.7) && PATCHY.every((b) => held(b) < 0.5), 'grass covers the green biomes evenly and lies in patches in the rest', [...EVEN, ...PATCHY].map((b) => `${b} ${(100 * held(b)).toFixed(0)}%`).join(', '))
+// How much thicker grass is at the foot of a wall and under a tree than out in the open.
+const thick = (name) => {
+  const n = { wall: [0, 0], tree: [0, 0], open: [0, 0] }, where = (x, z) => { const g = ground.at(x, z); if (!g || g.way < 1.6) return null; const { shade } = world.stands.at(x, z, 0); return g.wall < 1.2 ? 'wall' : shade > 0.5 ? 'tree' : shade === 0 && g.wall > 3 ? 'open' : null }
+  for (const p of of(name)) { for (const g of p.has.grass) { const w = where(g.x, g.z); if (w) n[w][0]++ } for (let a = 0.5; a < SIDE; a++) for (let b = 0.5; b < SIDE; b++) { const w = where(p.i * SIDE + a, p.j * SIDE + b); if (w) n[w][1]++ } }
+  return Object.fromEntries(Object.entries(n).map(([k, [a, b]]) => [k, a / Math.max(1, b)]))
+}
+for (const b of PATCHY) { const t = thick(b); check(t.wall > 2 * t.open && t.tree > 2 * t.open && t.open > 0.02, `${b}: grass gathers along walls and under trees, with patches in the open`, `${t.wall.toFixed(2)}, ${t.tree.toFixed(2)} and ${t.open.toFixed(2)} a square metre`) }
+
+const all = plots.flatMap((p) => Object.values(p.has).flat()), wayTo = (o) => ground.at(o.x, o.z).way, plants = all.filter((o) => o.kind !== 'pebble')
+check(plants.every((o) => wayTo(o) >= { grass: 0.7, fern: 1.2, bush: 2.4 }[o.kind]), 'no plant stands on a way')
+check(plants.every((o) => o.y > 1.5), 'no plant stands in the sea or on its beach')
+const s = [0, 0, 0, 0], off = all.filter((_, k) => k % 7 === 0).map((o) => { const g = ground.at(o.x, o.z); return Math.abs(packs[ground.packs.indexOf(g.pack)].ground.height(o.x, o.z) - o.y) }).sort((a, b) => a - b)
+check(off[Math.floor(off.length * 0.99)] < 0.1, 'it all stands on the drawn ground', `99 in 100 within ${off[Math.floor(off.length * 0.99)].toFixed(3)} m`)
+const pebbles = all.filter((o) => o.kind === 'pebble'), spread = (f) => { const v = pebbles.map(f).sort((a, b) => a - b); return v[Math.floor(v.length * 0.95)] / v[Math.floor(v.length * 0.05)] }
+check(spread((o) => o.size[0]) > 2.5 && spread((o) => o.size[0] / o.size[2]) > 1.8 && spread((o) => o.size[1] / o.size[0]) > 1.8 && spread((o) => o.colour[0] + o.colour[1] + o.colour[2]) > 1.4, 'pebbles vary in size, length, height and colour', `${[(o) => o.size[0], (o) => o.size[0] / o.size[2], (o) => o.size[1] / o.size[0], (o) => o.colour[0] + o.colour[1] + o.colour[2]].map((f) => `${spread(f).toFixed(1)}x`).join(', ')}`)
+
+const pebble = halfPebble(), y = pebble.attributes.position
+pebble.computeBoundingBox()
+check(y.count / 3 <= 14 && pebble.boundingBox.min.y === 0 && pebble.boundingBox.max.y > 0.24 && pebble.boundingBox.max.y < 0.27, 'the pebble is the upper half alone', `${y.count / 3} triangles, ${pebble.boundingBox.max.y.toFixed(2)} high for one 1 m across`)
+// Seen from above and all round, it must have no gap: every edge above the cut is two triangles'.
+const edges = new Map(), at = (i) => `${y.getX(i).toFixed(3)},${y.getY(i).toFixed(3)},${y.getZ(i).toFixed(3)}`
+for (let t = 0; t < y.count; t += 3) for (let e = 0; e < 3; e++) { const a = t + e, b = t + ((e + 1) % 3); if (at(a) === at(b) || (y.getY(a) < 1e-6 && y.getY(b) < 1e-6)) continue; const k = [at(a), at(b)].sort().join(' '); edges.set(k, (edges.get(k) ?? 0) + 1) }
+check([...edges.values()].every((n) => n === 2), 'the half pebble has no hole in it')
+
+const [a, b] = [plots[0], plots[1]].map((p) => things('grass', p))
+check(JSON.stringify(a) === JSON.stringify(plots[0].has.grass) && JSON.stringify(b) === JSON.stringify(plots[1].has.grass), 'a square grows the same whenever it is worked out')
+
+// The most she could have drawn at once, all round her: more than the cone ahead ever holds.
+const most = Object.fromEntries(Object.keys(COVER).map((k) => [k, [0, 0]])), kept = new Map()
+for (const p of plots.filter((_, k) => k % 4 === 0)) for (const [kind, { side, reach, mesh = Infinity }] of Object.entries(COVER)) {
+  const x = (p.i + 0.5) * SIDE, z = (p.j + 0.5) * SIDE, n = [0, 0], up = [0, 0, 0, 0]
+  if (!ground.surface(ground.at(x, z).pack, x, z, up)) continue
+  for (let i = Math.floor((x - reach) / side); i <= (x + reach) / side; i++) for (let j = Math.floor((z - reach) / side); j <= (z + reach) / side; j++) {
+    const key = `${kind} ${i} ${j}`
+    if (!kept.has(key)) kept.set(key, coverSquare(kind, i, j, world))
+    const l = kept.get(key)
+    for (let o = 0; o < l.length; o += STRIDE) { const d = Math.hypot(l[o + 9] - x, l[o + 10] - up[0] - 1.7, l[o + 11] - z); if (d < l[o + 15]) n[d < mesh ? 0 : 1]++ }
+  }
+  most[kind] = most[kind].map((m, k) => Math.max(m, n[k]))
+}
+check(Object.entries(most).every(([k, n]) => n.every((m, i) => m <= CAPS[k][i])), 'there is room for all that is drawn', Object.entries(most).map(([k, n]) => `${k} ${n.join(' and ')} of ${CAPS[k].join(' and ')}`).join(', '))
+if (process.argv.includes('--spots')) for (const name of Object.keys(need)) console.log(name, of(name).sort((p, q) => q.has.grass.length + 30 * q.has.bush.length - p.has.grass.length - 30 * p.has.bush.length).slice(0, 4).map((p) => `${(p.i + 0.5) * SIDE},${(p.j + 0.5) * SIDE}`).join('  '))
+if (failures) { console.error(`${failures} failed`); process.exit(1) }

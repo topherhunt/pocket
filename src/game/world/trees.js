@@ -2,7 +2,7 @@
 import THREE from '../../three-instance.js'
 import { PROP_FADE_SECONDS, createPropMaterial, dissolvesOn, getPropClock, setPropFadeTimerAt, setPropSolidAt } from '../../material.js'
 import { loadFloraBank } from '../../props/flora-bank.js'
-import { BIOME_TREES, TREE_SCALE, buildNature } from '../../props/nature.js'
+import { BIOME_BUSHES, BIOME_TREES, TREE_SCALE, buildNature } from '../../props/nature.js'
 import { MOSS_STATES } from '../../props/ragged/moss.js'
 import { clumpStems, photoClump, photoViews } from '../../props/tree-photo.js'
 import { TEX_SIZE, buildTextureArray, loadImageLayers } from '../../textures.js'
@@ -36,37 +36,42 @@ function hasCutouts(geometry, atlas) {
   })
 }
 
-/** Loads the texture array and builds every picked tree: `{ atlas, species: Map id -> { id, geometry, crown, tall, tris, cutouts, moss, snow } }`. */
+/** Loads the texture array and builds every picked tree and bush: `{ atlas, species, bushes }`, the last two a Map id -> `{ id, geometry, crown, tall, tris, cutouts, moss, snow }`. */
 export async function loadTreeArt() {
   const atlas = buildTextureArray()
   const [bank] = await Promise.all([loadFloraBank(), loadImageLayers(atlas)])
-  const species = new Map(TREE_IDS.map((id) => {
+  const built = (ids) => new Map(ids.map((id) => {
     const geometry = bank.find((s) => s.id === id)?.geometry ?? buildNature(id)
     geometry.computeBoundingBox()
     const b = geometry.boundingBox
     return [id, { id, geometry, crown: (b.max.x - b.min.x + b.max.z - b.min.z) / 2, tall: b.max.y, tris: geometry.index.count / 3, cutouts: hasCutouts(geometry, atlas), moss: !!geometry.getAttribute('aMoss'), snow: !!geometry.getAttribute('aSnow') }]
   }))
-  return { atlas, species }
+  return { atlas, species: built(TREE_IDS), bushes: built([...new Set(Object.values(BIOME_BUSHES).flat())]) }
 }
 
-/** Photographs every tree and clump into `cards`, the one shared pool (card-pool.js), three pictures each (tree-photo.js): `{ cards, picture(id, moss), clumps(level, wood, lead) }`, the last the pictures layPicture picks from, `[{ layer, stems }]`. A wood has a small set led by each of its species and one large set. A load-time hitch, once. */
+/** Puts a thing's five pictures (tree-photo.js) into the pool `cards`; returns the first's number, which stands for them all. */
+export function addPhotos(cards, views) {
+  const first = cards.addViews(views.map((v) => v.box), CARD_TILT)
+  views.forEach((v, k) => cards.setPixels(first + k, v.pixels))
+  return first
+}
+
+/** Photographs every tree and clump into `cards`, the one shared pool (card-pool.js), five pictures each (tree-photo.js): `{ cards, picture(id, moss), clumps(level, wood, lead) }`, the last the pictures layPicture picks from, `[{ layer, stems }]`. A wood has a small set led by each of its species and one large set. A load-time hitch, once. */
 export function photographTrees(renderer, { atlas, species }, cards) {
   const singles = new Map(), clumps = new Map()
-  const add = (views) => {
-    const first = cards.addViews(views.map((v) => v.box), CARD_TILT)
-    views.forEach((v, k) => cards.setPixels(first + k, v.pixels))
-    return first
-  }
+  const add = (views) => addPhotos(cards, views)
   for (const s of species.values()) singles.set(s.id, (s.moss ? MOSS_STATES : MOSS_STATES.slice(0, 1)).map(({ hide }) => add(photoViews(renderer, atlas, s.id, s.geometry, hide))))
   const size = (id) => ({ scale: mid(id), crown: species.get(id).crown * mid(id) })
-  const shoot = (mix, shape, seed) => {
+  // The desert's claws have no moss, the swamp's an even mix of its states.
+  const hidden = (id, wood, k) => (species.get(id).moss ? (wood === 'desert' ? MOSS_STATES.at(-1) : MOSS_STATES[k % MOSS_STATES.length]).hide : 0)
+  const shoot = (wood, mix, shape, seed) => {
     const stems = clumpStems(mix, shape, size, seed)
-    return { layer: add(photoClump(renderer, atlas, stems.map((t) => ({ ...t, geometry: species.get(t.id).geometry })))), stems: stems.map((t) => ({ x: t.x, z: t.z, r: t.r, tall: t.scale * species.get(t.id).tall })) }
+    return { layer: add(photoClump(renderer, atlas, stems.map((t, k) => ({ ...t, geometry: species.get(t.id).geometry, hide: hidden(t.id, wood, k) })))), stems: stems.map((t) => ({ x: t.x, z: t.z, r: t.r, tall: t.scale * species.get(t.id).tall })) }
   }
   const [small, large] = SHAPES
   for (const [wood, ids] of Object.entries(CLUMPED)) {
-    ids.forEach((lead, n) => clumps.set(`0 ${wood} ${lead}`, small.map((shape, k) => shoot(mixOf(ids, lead, shape.n), shape, 2000 + 10 * n + k))))
-    clumps.set(`1 ${wood}`, large.map((shape, k) => shoot(mixOf(ids, null, shape.n), shape, 3000 + k)))
+    ids.forEach((lead, n) => clumps.set(`0 ${wood} ${lead}`, small.map((shape, k) => shoot(wood, mixOf(ids, lead, shape.n), shape, 2000 + 10 * n + k))))
+    clumps.set(`1 ${wood}`, large.map((shape, k) => shoot(wood, mixOf(ids, null, shape.n), shape, 3000 + k)))
   }
   const known = (map, key) => { if (!map.has(key)) throw new Error(`trees: no picture of ${key}`); return map.get(key) }
   return { cards, picture: (id, moss) => known(singles, id)[moss], clumps: (level, wood, lead) => known(clumps, level ? `1 ${wood}` : `0 ${wood} ${lead}`) }

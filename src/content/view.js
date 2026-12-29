@@ -1,4 +1,4 @@
-// The content planning page (content-planning.html): the v19 viewer with the game's own content on its ground. Everything the viewer's URL takes works here; w= is the whole island unless given, and trees=0 leaves the trees and boulders out. Design: design/pocket/27-placing-content.md "Where to look at it".
+// The content planning page (content-planning.html): the v19 viewer with the game's own content on its ground. Everything the viewer's URL takes works here; w= is the whole island unless given, trees=0 leaves all the content out, and cover=0 the grass, ferns, bushes and pebbles. Design: design/pocket/27-placing-content.md "Where to look at it".
 import THREE from '../three-instance.js'
 import { sharedCardsFor } from '../game/world/card-pool.js'
 import { Boulders } from '../game/world/boulders.js'
@@ -6,6 +6,10 @@ import { Trees, loadTreeArt, photographTrees } from '../game/world/trees.js'
 import { setHeadEye } from '../head-eye.js'
 import { setPropClock } from '../material.js'
 import { guests } from '../v19/guests.js'
+import { CoverGround, decodeCover } from './cover-ground.js'
+import { Cover } from './cover-view.js'
+import { standsOf } from './cover.js'
+import { treeSizes } from './tree-sizes.js'
 import { REBAKE, decodePlaced, stampOf } from './placed.js'
 import shell from '../../v19.html?raw'
 
@@ -37,24 +41,26 @@ document.body.replaceChildren(...page.body.childNodes)
 line.className = 'qa-content'
 document.querySelector('.qa-canyon').before(line)
 const fail = (why) => { line.textContent = `${why}. Run: ${REBAKE}`; told = Infinity; throw new Error(`content: ${line.textContent}`) }
-let trees = null, boulders = null, told = 0, planted = 0 // planted: how many packs' trees stand
+let trees = null, boulders = null, cover = null, told = 0, planted = 0 // planted: how many packs' trees stand
 
 if (q.get('trees') !== '0') {
   guests.trees = true
   line.textContent = 'trees: loading'
   const art = await loadTreeArt()
-  const r = await fetch('/world-v19/content.bin')
-  if (!r.ok) fail(`no baked trees and boulders (${r.status})`)
-  const placed = decodePlaced(await r.arrayBuffer())
+  const baked = async (name) => { const r = await fetch(`/world-v19/${name}`); if (!r.ok) fail(`no ${name} is baked (${r.status})`); return r.arrayBuffer() }
+  const [placed, masks] = await Promise.all([baked('content.bin').then(decodePlaced), baked('cover.bin').then(decodeCover)]), sizes = treeSizes(art.species)
+  /** A pack's floor picture as CoverGround wants it. */
+  const small = (floor, { w, h }) => { const c = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true }); c.imageSmoothingQuality = 'high'; c.drawImage(floor, 0, 0, w, h); return c.getImageData(0, 0, w, h).data }
   /** Plants what the bake holds for `packs`, the ones loaded. */
-  const plant = (packs) => {
+  const plant = ({ packs, owns }) => {
     const own = packs.map(({ name, index }) => {
       const p = placed.get(name)
-      if (p?.stamp !== stampOf(index)) fail(`the trees and boulders were not baked on ${name} as it is now`)
+      if (p?.stamp !== stampOf(index) || masks.get(name)?.stamp !== p.stamp) fail(`the trees, boulders and ground cover were not baked on ${name} as it is now`)
       return p
     })
     trees.plant(own.flatMap((p) => p.trees))
     boulders.place(own.flatMap((p) => p.boulders))
+    cover?.settle(new CoverGround(packs.map((k) => ({ index: k.index, land: k.land, mask: masks.get(k.name), floor: small(k.floor, masks.get(k.name)), owns: (x, z) => owns(k, x, z) }))), standsOf(own.flatMap((p) => p.trees), own.flatMap((p) => p.boulders), sizes))
   }
   guests.frame = (view) => {
     const { renderer, scene, camera, packs, sky } = view, now = performance.now()
@@ -69,19 +75,21 @@ if (q.get('trees') !== '0') {
       toned(cards.material, view)
       trees = new Trees(art, photographTrees(renderer, art, cards), MAX, { near: NEAR })
       boulders = new Boulders(renderer, art.atlas, cards, STONES)
-      for (const m of new Set([...trees.meshes.meshes, ...boulders.meshes.meshes].map((mesh) => mesh.material))) toned(m, view)
+      if (q.get('cover') !== '0') { cover = new Cover(renderer, art, cards); scene.add(cover.group) }
+      for (const m of new Set([...trees.meshes.meshes, ...boulders.meshes.meshes, ...(cover?.group.children ?? [])].map((mesh) => mesh.material))) toned(m, view)
       scene.add(trees.group, boulders.group)
     }
-    if (packs.length > planted && !view.loading) { planted = packs.length; plant(packs) }
+    if (packs.length > planted && !view.loading) { planted = packs.length; plant(view) }
     trees.group.visible = boulders.group.visible = trees.photos.cards.group.visible = view.finished
     trees.update(camera.position)
     boulders.update(camera.position)
+    if (cover) { cover.group.visible = view.finished; cover.update(camera) }
     if (now - told < 500) return
     told = now
     const n = trees.stats, b = boulders.stats
-    line.textContent = `trees: ${n.trees} planted, ${n.meshes + n.cards + n.clumps} drawn: ${n.meshes} meshes, ${n.cards} cards, ${n.clumps} clump cards; boulders: ${b.boulders} placed, ${b.meshes} meshes, ${b.cards} cards`
+    line.textContent = `trees: ${n.trees} planted, ${n.meshes + n.cards + n.clumps} drawn: ${n.meshes} meshes, ${n.cards} cards, ${n.clumps} clump cards; boulders: ${b.boulders} placed, ${b.meshes} meshes, ${b.cards} cards${cover ? `; ${Object.entries(cover.stats).map(([k, s]) => `${k}: ${s.meshes}${s.cards ? ` and ${s.cards} cards` : ''}`).join(', ')}` : ''}`
   }
 }
 
 await import('../v19/view.js')
-window.__content = { get trees() { return trees }, get boulders() { return boulders }, get planted() { return planted } }
+window.__content = { get trees() { return trees }, get boulders() { return boulders }, get cover() { return cover }, get planted() { return planted } }

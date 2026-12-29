@@ -55,7 +55,8 @@ function boulderSpecies() {
   return { id: 'boulder', geometry, height: b.max.y, radius: Math.max(b.max.x, b.max.z), look: boulderLook }
 }
 
-function fernSpecies() {
+/** The ship fern: `{ id, geometry, height, radius }`. */
+export function fernSpecies() {
   const { tiers } = buildShipFernTiers()
   const geometry = propAttributes(tiers[FERN_TIER].geometry)
   geometry.computeBoundingBox()

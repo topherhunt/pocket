@@ -17,6 +17,8 @@ const BANYANS = 0.2 // the share of the jungle's trees that try to be one
 /** Per biome: metres between the places a boulder may stand; STONY is the share of them that hold one where stones gather. */
 const STONES = { forest: 10, canyon: 8, jungle: 10, desert: 2, swamp: 10, snow: 9 }
 const STONY = 0.8
+const BALD = 0.2, BARE = 0.03 // the share of a snow region's climb, from where its snow starts to its peak, over which its trees thin out to none, and the share at the very top that has none
+const CLIMB = 10 // metres a snow region must climb to have a peak at all
 /** How far stones gather at (x, z), 0 to 1: loosely, but in the desert in tight heaps with bare sand between. */
 const stony = (S, biome, x, z) => (biome === 'desert' ? smoothstep(0.4, 0.42, noise2(x / 34, z / 34, S + 422) + 0.35 * noise2(x / 110, z / 110, S + 426)) : 0.35 + 0.65 * smoothstep(-0.3, 0.35, noise2(x / 60, z / 60, S + 422)))
 export const BOULDER = [2, 10] // metres across
@@ -25,6 +27,34 @@ const PALM = 6, SUNK = 0.3, MOSSLESS = 3, MOSSES = 4 // plant.js's kind of an oa
 /** The room a tree keeps, as a share of its crown's radius: two trees stand no closer than their rooms together. Banyans keep whole crowns apart from each other. */
 const ROOM = { tree: 0.5, kapok: 0.36, banyan: 1.1 }
 const BANYAN = 'jungle-banyan'
+
+/** `(x, z, y)` to how far up the climb of its snow region it is, 0 where that region's snow starts and 1 at its peak, or always 0 in one too flat to have a peak. `grounds` are the packs' (ground.js), `owns[i](x, z)` what the i-th draws; a region is snowy floor within JOIN cells of its own. */
+export function snowClimb(grounds, owns) {
+  const CELL = 8, JOIN = 3, snow = at('snow'), cells = new Map(), key = (i, j) => `${i},${j}`
+  grounds.forEach((g, k) => {
+    for (let z = Math.ceil(g.z0 / CELL) * CELL; z < g.z1; z += CELL) for (let x = Math.ceil(g.x0 / CELL) * CELL; x < g.x1; x += CELL) {
+      if (!owns[k](x, z) || g.at(x, z)?.biome !== snow) continue
+      const y = g.height(x, z)
+      if (Number.isFinite(y)) cells.set(key(x / CELL, z / CELL), { i: x / CELL, j: z / CELL, y, region: null })
+    }
+  })
+  for (const first of cells.values()) {
+    if (first.region) continue
+    const region = first.region = { low: Infinity, high: -Infinity }, queue = [first]
+    while (queue.length) {
+      const { i, j, y } = queue.pop()
+      region.low = Math.min(region.low, y); region.high = Math.max(region.high, y)
+      for (let a = i - JOIN; a <= i + JOIN; a++) for (let b = j - JOIN; b <= j + JOIN; b++) { const c = cells.get(key(a, b)); if (c && !c.region) { c.region = region; queue.push(c) } }
+    }
+  }
+  const regionAt = (x, z) => {
+    let best = null, d = Infinity
+    for (let a = -JOIN; a <= JOIN; a++) for (let b = -JOIN; b <= JOIN; b++) { const c = cells.get(key(Math.round(x / CELL) + a, Math.round(z / CELL) + b)), e = c ? Math.hypot(c.i * CELL - x, c.j * CELL - z) : Infinity; if (e < d) { d = e; best = c.region } }
+    return best
+  }
+  const climb = (x, z, y) => { const at = regionAt(x, z); return at && at.high - at.low >= CLIMB ? Math.min(1, Math.max(0, (y - at.low) / (at.high - at.low))) : 0 }
+  return climb
+}
 
 const roll = (x, z, salt) => hash2(Math.round(x * 100), Math.round(z * 100), salt) / 4294967296
 const between = ([a, b], t) => a + (b - a) * t
@@ -59,8 +89,8 @@ function footing(g, x, z, r) {
   return { y: ys[0], low: Math.min(...ys), high: Math.max(...ys) } // NaN anywhere makes all three fail every test
 }
 
-/** Every tree and boulder pack ground `g` (ground.js) could hold where `owns(x, z)`, before they are kept apart. `palms` is its trees.bin, `picks` BIOME_TREES, `scales` TREE_SCALE, and `sizes` maps a tree's id to `{ crown, foot, deep }`: its crown's width, its trunk's radius at the ground and how far its foot runs down, at scale 1. */
-export function candidates(g, owns, { palms, picks, scales, sizes }) {
+/** Every tree and boulder pack ground `g` (ground.js) could hold where `owns(x, z)`, before they are kept apart. `peak(x, z, y)` is how far up its snow region's climb a place is, 0 to 1, `palms` is its trees.bin, `picks` BIOME_TREES, `scales` TREE_SCALE, and `sizes` maps a tree's id to `{ crown, foot, deep }`: its crown's width, its trunk's radius at the ground and how far its foot runs down, at scale 1. */
+export function candidates(g, owns, { peak, palms, picks, scales, sizes }) {
   const out = [], S = g.seed * 1000
   const tree = (id, biome, x, y, z, range = scales[id]) => { const scale = between(range, roll(x, z, 3)); return { id, biome, x, y, z, yaw: roll(x, z, 2) * Math.PI * 2, scale, moss: biome === 'desert' ? MOSSLESS : Math.floor(roll(x, z, 4) * MOSSES), order: roll(x, z, 5), crown: (sizes[id].crown * scale) / 2 } }
   BIOMES.forEach(({ name }, b) => {
@@ -76,6 +106,7 @@ export function candidates(g, owns, { palms, picks, scales, sizes }) {
       const f = footing(g, x, z, r)
       // The foot, which narrows to a point, must reach the ground all round it, and no bank may bury the trunk.
       if (!(f.y - f.low < 0.3 * deep * t.scale && f.high - f.y < 0.7 + 0.6 * r) || !(b === SWAMP ? f.y >= p.water - 0.75 : f.low >= Math.max(1.6 + BANK, p.water + 0.1))) continue
+      if (name === 'snow' && roll(x, z, 8) < (peak(x, z, f.y) - 1 + BALD) / (BALD - BARE)) continue
       t.y = f.y
       out.push(t)
     }

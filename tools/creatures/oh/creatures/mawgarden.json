@@ -6,7 +6,7 @@
   "oh_attack2": "wyvern/air-attack-flail",
   "oh_knockdown": "wyvern/air-knockdown-rollback",
   "oh_sleep": "wyvern/sleep",
-  "oh_eat": "wyvern/eat"
+  "oh_eat": "wyvern/hand-eat"
  },
  "tweaks": {
   "oh_walk": {
@@ -90,6 +90,430 @@
        "both": {
         "raise": -0.5,
         "elbow": 0.3
+       }
+      }
+     }
+    }
+   ]
+  },
+  "oh_eat": {
+   "keys": [
+    {
+     "t": 0,
+     "pose": {
+      "root": {
+       "lift": -0.03,
+       "pitch": 0.15
+      },
+      "spine": {
+       "pitch": 0.3
+      },
+      "head": {
+       "pitch": 0.15,
+       "yaw": 0
+      },
+      "tail": {
+       "pitch": -0.1
+      },
+      "arms": {
+       "left": {
+        "raise": 0.72,
+        "spread": -1,
+        "twist": -0.53,
+        "elbow": 0,
+        "wristPitch": 0.19
+       },
+       "right": {
+        "raise": 0.72,
+        "spread": -1,
+        "twist": -0.53,
+        "elbow": 0,
+        "wristPitch": 0.19
+       }
+      }
+     }
+    },
+    {
+     "t": 0.4,
+     "pose": {
+      "root": {
+       "lift": -0.03,
+       "pitch": 0.15
+      },
+      "spine": {
+       "pitch": 0.3
+      },
+      "head": {
+       "pitch": 0.15,
+       "yaw": 0
+      },
+      "tail": {
+       "pitch": -0.1
+      },
+      "arms": {
+       "left": {
+        "raise": 0.72,
+        "spread": -0.6,
+        "twist": -0.53,
+        "elbow": 0,
+        "wristPitch": 0.19
+       },
+       "right": {
+        "raise": 0.72,
+        "spread": -0.6,
+        "twist": -0.53,
+        "elbow": 0,
+        "wristPitch": 0.19
+       }
+      }
+     }
+    },
+    {
+     "t": 0.8,
+     "pose": {
+      "root": {
+       "lift": -0.03,
+       "pitch": 0.15
+      },
+      "spine": {
+       "pitch": 0.3
+      },
+      "head": {
+       "pitch": 0.15,
+       "yaw": 0
+      },
+      "tail": {
+       "pitch": -0.1
+      },
+      "arms": {
+       "left": {
+        "raise": 0.72,
+        "spread": -1,
+        "twist": -0.53,
+        "elbow": 0,
+        "wristPitch": 0.19
+       },
+       "right": {
+        "raise": 0.72,
+        "spread": -1,
+        "twist": -0.53,
+        "elbow": 0,
+        "wristPitch": 0.19
+       }
+      }
+     }
+    },
+    {
+     "t": 1.25,
+     "pose": {
+      "root": {
+       "lift": -0.02,
+       "pitch": 0.1
+      },
+      "spine": {
+       "pitch": 0.2
+      },
+      "head": {
+       "pitch": 0.15,
+       "yaw": 0
+      },
+      "tail": {
+       "pitch": -0.1
+      },
+      "arms": {
+       "left": {
+        "raise": 0.87,
+        "spread": -0.75,
+        "twist": 0.64,
+        "elbow": 0.445,
+        "wristPitch": 0.46
+       },
+       "right": {
+        "raise": 0.87,
+        "spread": -0.75,
+        "twist": 0.64,
+        "elbow": 0.445,
+        "wristPitch": 0.46
+       }
+      }
+     }
+    },
+    {
+     "t": 1.7,
+     "pose": {
+      "root": {
+       "lift": -0.02,
+       "pitch": 0.05
+      },
+      "spine": {
+       "pitch": 0.1
+      },
+      "head": {
+       "pitch": 0.3,
+       "yaw": 0
+      },
+      "tail": {
+       "pitch": -0.1
+      },
+      "arms": {
+       "left": {
+        "raise": 1.24,
+        "spread": -1,
+        "twist": 0.81,
+        "elbow": 0.545,
+        "wristPitch": 0.31
+       },
+       "right": {
+        "raise": 1.24,
+        "spread": -1,
+        "twist": 0.81,
+        "elbow": 0.545,
+        "wristPitch": 0.31
+       }
+      }
+     }
+    },
+    {
+     "t": 2,
+     "pose": {
+      "root": {
+       "lift": -0.02,
+       "pitch": 0.05
+      },
+      "spine": {
+       "pitch": 0.1
+      },
+      "head": {
+       "pitch": 0.1,
+       "yaw": -0.04000000000000001
+      },
+      "tail": {
+       "pitch": -0.1
+      },
+      "arms": {
+       "left": {
+        "raise": 1.24,
+        "spread": -1,
+        "twist": 0.81,
+        "elbow": 0.475,
+        "wristPitch": 0.31
+       },
+       "right": {
+        "raise": 1.24,
+        "spread": -1,
+        "twist": 0.81,
+        "elbow": 0.475,
+        "wristPitch": 0.31
+       }
+      }
+     }
+    },
+    {
+     "t": 2.3,
+     "pose": {
+      "root": {
+       "lift": -0.02,
+       "pitch": 0.05
+      },
+      "spine": {
+       "pitch": 0.1
+      },
+      "head": {
+       "pitch": 0.3,
+       "yaw": 0.04000000000000001
+      },
+      "tail": {
+       "pitch": -0.1
+      },
+      "arms": {
+       "left": {
+        "raise": 1.24,
+        "spread": -1,
+        "twist": 0.81,
+        "elbow": 0.545,
+        "wristPitch": 0.31
+       },
+       "right": {
+        "raise": 1.24,
+        "spread": -1,
+        "twist": 0.81,
+        "elbow": 0.545,
+        "wristPitch": 0.31
+       }
+      }
+     }
+    },
+    {
+     "t": 2.6,
+     "pose": {
+      "root": {
+       "lift": -0.02,
+       "pitch": 0.05
+      },
+      "spine": {
+       "pitch": 0.1
+      },
+      "head": {
+       "pitch": 0.1,
+       "yaw": -0.04000000000000001
+      },
+      "tail": {
+       "pitch": -0.1
+      },
+      "arms": {
+       "left": {
+        "raise": 1.24,
+        "spread": -1,
+        "twist": 0.81,
+        "elbow": 0.475,
+        "wristPitch": 0.31
+       },
+       "right": {
+        "raise": 1.24,
+        "spread": -1,
+        "twist": 0.81,
+        "elbow": 0.475,
+        "wristPitch": 0.31
+       }
+      }
+     }
+    },
+    {
+     "t": 2.9,
+     "pose": {
+      "root": {
+       "lift": -0.02,
+       "pitch": 0.05
+      },
+      "spine": {
+       "pitch": 0.1
+      },
+      "head": {
+       "pitch": 0.3,
+       "yaw": 0.04000000000000001
+      },
+      "tail": {
+       "pitch": -0.1
+      },
+      "arms": {
+       "left": {
+        "raise": 1.24,
+        "spread": -1,
+        "twist": 0.81,
+        "elbow": 0.545,
+        "wristPitch": 0.31
+       },
+       "right": {
+        "raise": 1.24,
+        "spread": -1,
+        "twist": 0.81,
+        "elbow": 0.545,
+        "wristPitch": 0.31
+       }
+      }
+     }
+    },
+    {
+     "t": 3.2,
+     "pose": {
+      "root": {
+       "lift": -0.02,
+       "pitch": 0.05
+      },
+      "spine": {
+       "pitch": 0.1
+      },
+      "head": {
+       "pitch": 0.14,
+       "yaw": -0.024
+      },
+      "tail": {
+       "pitch": -0.1
+      },
+      "arms": {
+       "left": {
+        "raise": 1.24,
+        "spread": -1,
+        "twist": 0.81,
+        "elbow": 0.489,
+        "wristPitch": 0.31
+       },
+       "right": {
+        "raise": 1.24,
+        "spread": -1,
+        "twist": 0.81,
+        "elbow": 0.489,
+        "wristPitch": 0.31
+       }
+      }
+     }
+    },
+    {
+     "t": 3.65,
+     "pose": {
+      "root": {
+       "lift": -0.02,
+       "pitch": 0.1
+      },
+      "spine": {
+       "pitch": 0.2
+      },
+      "head": {
+       "pitch": 0.15,
+       "yaw": 0
+      },
+      "tail": {
+       "pitch": -0.1
+      },
+      "arms": {
+       "left": {
+        "raise": 0.87,
+        "spread": -0.75,
+        "twist": 0.64,
+        "elbow": 0.445,
+        "wristPitch": 0.46
+       },
+       "right": {
+        "raise": 0.87,
+        "spread": -0.75,
+        "twist": 0.64,
+        "elbow": 0.445,
+        "wristPitch": 0.46
+       }
+      }
+     }
+    },
+    {
+     "t": 4.2,
+     "pose": {
+      "root": {
+       "lift": -0.03,
+       "pitch": 0.15
+      },
+      "spine": {
+       "pitch": 0.3
+      },
+      "head": {
+       "pitch": 0.15,
+       "yaw": 0
+      },
+      "tail": {
+       "pitch": -0.1
+      },
+      "arms": {
+       "left": {
+        "raise": 0.72,
+        "spread": -1,
+        "twist": -0.53,
+        "elbow": 0,
+        "wristPitch": 0.19
+       },
+       "right": {
+        "raise": 0.72,
+        "spread": -1,
+        "twist": -0.53,
+        "elbow": 0,
+        "wristPitch": 0.19
        }
       }
      }

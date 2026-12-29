@@ -4,7 +4,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { assetIndex } from '../tools/assets/index.mjs'
-import { BIOME_TREES } from '../src/props/nature.js'
+import { BIOME_BUSHES, BIOME_TREES } from '../src/props/nature.js'
 import { RAGGED_TREES } from '../src/props/ragged/index.js'
 import { readBatches } from '../tools/assets/batch.mjs'
 import THREE from '../src/three-instance.js'
@@ -46,10 +46,11 @@ check(unmeasured.length === 0, `every meshed asset says its triangles and textur
 const kinds = Object.groupBy(assets, (a) => a.kind)
 check(Object.keys(kinds).sort().join() === 'building,creature,discarded,item,nature,npc,prop,tree', `assets are buildings, creatures, discarded plants, items, natural things, npcs, props and trees (${Object.entries(kinds).map(([k, v]) => `${v.length} ${k}`).join(', ')})`)
 
+const bushes = new Set(Object.values(BIOME_BUSHES).flat())
 // Topher's rulings on where things go and which plants he approved (design/pocket/00-requirements.md "One committed asset browser").
 const misplaced = Object.entries({
-  tree: ['joshua-proc', 'candelabra-1', 'wellbarrel-1', 'stonecup-1', ...RAGGED_TREES.filter((t) => !t.discarded).map((t) => t.id)],
-  nature: ['gulletwort-3', 'snapjaw-1', 'trumpetbloom-1', 'flamebract-1', 'fiddlecrown-1', 'stripeleaf-1', 'padlily-1', 'fern', 'boulder', 'crystal-cluster', 'nest-bird'],
+  tree: ['joshua-proc', 'candelabra-1', 'wellbarrel-1', 'stonecup-1', ...RAGGED_TREES.filter((t) => !t.discarded && !bushes.has(t.id)).map((t) => t.id)],
+  nature: [...bushes, 'gulletwort-3', 'snapjaw-1', 'trumpetbloom-1', 'flamebract-1', 'fiddlecrown-1', 'stripeleaf-1', 'padlily-1', 'fern', 'boulder', 'crystal-cluster', 'nest-bird'],
   discarded: ['mangrove-3', 'strangler-proc', 'lanternfruit-4', 'juniper-2', 'bristlecone-1', 'antlerbush-1', 'mistpuff-1', 'saltspire-4', 'snowcandle-1', 'oak-proc', 'drowned-1', 'dead-crookback', 'dead-gallows', 'dead-hag', 'dead-claw', 'mangrove-wall', 'mangrove-tangle', 'jungle-pagoda', 'jungle-rain', 'jungle-star', 'thorn-fountain', 'juniper-wind', 'mangrove-walker', 'dead-cypress', 'palm-proc', 'oak-copper', 'bristlecone-bare-a', 'bristlecone-bare-b', 'juniper-old'],
   building: ['vault-gem-door', 'portal-split-hex'],
   item: ['builder-relic', 'coin-pile', 'flask', 'egg', 'carrot'],
@@ -57,7 +58,7 @@ const misplaced = Object.entries({
 check(misplaced.length === 0, `trees, plants, rocks, discarded plants, items and the Old Ones' pieces each stand under their type${misplaced.length ? ': ' + misplaced.join(', ') : ''}`)
 const picks = new Set(Object.values(BIOME_TREES).flat()), lostPicks = [...picks].filter((id) => byId.get(id)?.kind !== 'tree')
 check(lostPicks.length === 0, `every tree picked for a biome is under trees (${picks.size})${lostPicks.length ? ': not ' + lostPicks.join(', ') : ''}`)
-const judged = assets.filter((a) => (a.kind === 'discarded' || RAGGED_TREES.some((t) => t.id === a.id)) && a.stage !== (picks.has(a.id) ? 'picked' : 'candidate')).map((a) => a.id)
+const judged = assets.filter((a) => (a.kind === 'discarded' || RAGGED_TREES.some((t) => t.id === a.id)) && a.stage !== (picks.has(a.id) || bushes.has(a.id) ? 'picked' : 'candidate')).map((a) => a.id)
 check(judged.length === 0, `new trees are picked or candidates and discarded plants candidates, none shipped${judged.length ? ': ' + judged.join(', ') : ''}`)
 const woody = assets.filter((a) => a.kind === 'tree' || (a.kind === 'discarded' && a.set === 'tree')), unled = woody.filter((a) => !a.name.toLowerCase().startsWith(`${a.biome} - `)).map((a) => a.id)
 check(woody.length > 30 && unled.length === 0, `every tree's name leads with its biome (${woody.length})${unled.length ? ': ' + unled.join(', ') : ''}`)

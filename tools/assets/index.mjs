@@ -25,6 +25,7 @@ const MANIFESTS = [
   { file: 'props-mesh', kind: 'prop', dir: 'gen-props', set: 'village', work: PROP_WORK },
   { file: 'town-props-mesh', kind: 'prop', dir: 'gen-props', set: 'town', work: PROP_WORK },
   { file: 'villages-mesh', kind: 'building', dir: 'gen-buildings', set: 'village', work: PROP_WORK },
+  { file: 'leafkin-mesh', kind: 'building', dir: 'gen-buildings', set: 'village', work: PROP_WORK },
   { file: 'items-mesh', kind: 'item', dir: 'gen-props', set: 'item', work: PROP_WORK },
   { file: 'nests-mesh', kind: 'nature', dir: 'gen-props', set: 'nest', work: PROP_WORK, prefix: 'nest-' },
   { file: 'old-ones-mesh', kind: 'building', dir: 'gen-props', set: 'old ones', work: PROP_WORK, picks: true },

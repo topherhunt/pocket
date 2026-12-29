@@ -4,7 +4,7 @@
 //
 // Reads meshes/0.glb and its 1000-triangle tier and writes meshes/1.glb and meshes/1-lod2.glb; the originals stay as generated. With
 // `"source": "1.glb"` in rigs/<id>.json the adaptive build (tools/mesh/adaptive/build.mjs) works from those. An entry's `shape` moves
-// canonical vertices (forward +X, up +Y, ground y = 0), its `paint` edits the dense colour map.
+// canonical vertices (forward +X, up +Y, ground y = 0) and may collapse triangles, its `paint` edits the dense colour map.
 
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -72,8 +72,82 @@ function tailOutline(P) {
   return out
 }
 
+/** A tail bound kinked to the left, swung round its root to point straight back; the thigh and heel beside the root stay where they are. */
+function straightTail(P) {
+  const TURN = 0.76, ROOT = [-0.2, -0.02], back = [-Math.cos(TURN), -Math.sin(TURN)]
+  for (let i = 0; i < P.length; i += 3) {
+    const [x, y, z] = [P[i] - ROOT[0], P[i + 1], P[i + 2] - ROOT[1]]
+    const along = x * back[0] + z * back[1], left = Math.abs(x * back[1] - z * back[0])
+    if (along < -0.04 || x > 0.06) continue
+    const beside = (1 - smooth(0.11, 0.14, along)) * Math.max(smooth(0.06, 0.09, left), smooth(0.04, 0.05, left) * (1 - smooth(0.15, 0.17, y)))
+    const turn = TURN * smooth(-0.04, 0.16, along) * (1 - beside), c = Math.cos(turn), s = Math.sin(turn)
+    P[i] = ROOT[0] + x * c + z * s
+    P[i + 2] = ROOT[1] - x * s + z * c + 0.02 * (turn / TURN)
+  }
+}
+
+/** Gilamaw's left heel spur, fused to its tail by a tube of skin, cut free: the heel's end drawn to a point, the tail's closed over. */
+function freeSpur(P, I) {
+  const HEEL = [-0.215, 0.13, -0.125], TAIL = [-0.3, 0.185, -0.05], WIDE = 0.036, TAPER = 0.01, TIP = 0.056, CUT = 0.07, SEAL = 0.084
+  const run = TAIL.map((v, k) => v - HEEL[k]), long = Math.hypot(...run), n = run.map((v) => v / long)
+  const at = (i) => {
+    const d = [0, 1, 2].map((k) => P[i * 3 + k] - HEEL[k]), u = d[0] * n[0] + d[1] * n[1] + d[2] * n[2]
+    return { u, off: Math.hypot(...d.map((v, k) => v - u * n[k])) }
+  }
+  const tube = Array.from({ length: P.length / 3 }, (_, i) => at(i)).map(({ u, off }) => (off < WIDE && u > TAPER && u < SEAL ? u : null))
+  for (let t = 0; t < I.length; t += 3) {
+    const us = [0, 1, 2].map((k) => tube[I[t + k]] ?? null), known = us.filter((u) => u !== null)
+    if (known.some((u) => u < CUT) && [0, 1, 2].some((k) => at(I[t + k]).u >= CUT)) I[t + 1] = I[t + 2] = I[t]
+  }
+  tube.forEach((u, i) => {
+    if (u === null) return
+    const heel = u < CUT, along = heel ? Math.min(u, TIP) : SEAL, wide = heel ? Math.max(0, 1 - (u - TAPER) / (TIP - TAPER)) : 0
+    for (let k = 0; k < 3; k++) P[i * 3 + k] = HEEL[k] + along * n[k] + wide * (P[i * 3 + k] - HEEL[k] - u * n[k])
+  })
+}
+
+/** The tail half as long again behind the hips, its stretch easing in. */
+function longTail(P) {
+  const START = -0.31, LONG = 0.35, MORE = 0.5 * LONG
+  for (let i = 0; i < P.length; i += 3) {
+    const u = (START - P[i]) / LONG
+    if (u > 0) P[i] -= MORE * u ** 1.25
+  }
+}
+
+/** Fenlure's own markings, brought out of a near-black map: pale jaw, throat and belly, brown patches down the back and over the brows, amber eyes. */
+function fenlureColors(map) {
+  const PALE = [172, 132, 92], BROWN = [112, 82, 56], RIM = [196, 154, 106], AMBER = [246, 160, 38], EMBER = [186, 84, 14]
+  const EYES = [-1, 1].map((side) => ({ at: [0.405, 0.39, 0.116 * side], glint: [0.424, 0.404, 0.112 * side] }))
+  const PATCHES = [[0.1, 0.05, 0.075, 0.035], [-0.03, -0.055, 0.065, 0.032], [-0.15, 0.045, 0.07, 0.03], [-0.28, -0.02, 0.06, 0.028], [-0.42, 0.01, 0.055, 0.022], [0.395, 0.066, 0.05, 0.026], [0.395, -0.066, 0.05, 0.026]]
+  const { px } = map, was = Uint8Array.from(px), off = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])
+  eachTexel(map, (p) => p[1] < 0.5, (o, p) => {
+    const [x, y, z] = p, light = 0.3 * was[o] + 0.59 * was[o + 1] + 0.11 * was[o + 2]
+    const put = (c, k, shade = 1) => { for (let i = 0; i < 3; i++) px[o + i] = Math.round(mix(px[o + i], Math.min(255, c[i] * shade), k)) }
+    for (let i = 0; i < 3; i++) px[o + i] = Math.min(255, Math.round(was[o + i] * [1.3, 1.2, 1.15][i] + 5))
+    const low = x > 0.2 ? 1 - smooth(0.335, 0.35, y) : (1 - smooth(0.19, 0.23, y)) * (1 - 0.7 * smooth(0.13, 0.17, Math.abs(z)))
+    put(PALE, low * smooth(27, 42, light), mix(0.82, 1.12, smooth(40, 75, light)))
+    for (const [cx, cz, rx, rz] of PATCHES) if (y > (cx > 0.3 ? 0.42 : 0.2)) {
+      const edge = 1 + 0.16 * Math.sin(5 * Math.atan2((z - cz) / rz, (x - cx) / rx) + cx * 40)
+      put(BROWN, 1 - smooth(0.92, 1.02, Math.hypot((x - cx) / rx, (z - cz) / rz) / edge), mix(0.9, 1.1, smooth(12, 40, light)))
+    }
+    if (x < 0.3) return
+    for (const eye of EYES) {
+      const r = off(p, eye.at)
+      if (r > 0.066) continue
+      put(RIM, 1 - smooth(0.06, 0.064, r))
+      put([14, 10, 8], 1 - smooth(0.05, 0.053, r))
+      put(AMBER.map((c, i) => mix(EMBER[i], c, smooth(0.41, 0.37, y))), 1 - smooth(0.044, 0.047, r))
+      put([10, 8, 8], 1 - smooth(0.024, 0.027, r))
+      put([255, 250, 240], 1 - smooth(0.011, 0.014, off(p, eye.glint)))
+    }
+  })
+}
+
 const TOUCHES = {
-  fenlure: { measure: tailOutline, shape: salamanderTail },
+  fenlure: { measure: tailOutline, shape: salamanderTail, paint: fenlureColors },
+  gilamaw: { shape: (P, _, I) => { straightTail(P); freeSpur(P, I) } },
+  gorgemaw: { shape: longTail },
   // The cracks in the shell came out near black: the concept's bright violet, keyed on the trace of it they kept.
   geodlet: {
     paint: ({ px }) => {
@@ -155,9 +229,10 @@ for (const [from, to, dense] of [['0.glb', '1.glb', true], ['0-lod2.glb', '1-lod
   const prim = json.meshes[0].primitives[0], I = readAccessor(json, bin, prim.indices)
   const P = canonical(readAccessor(json, bin, prim.attributes.POSITION), frame)
   if (touch.shape) {
-    if (dense) measured = touch.measure(P)
+    if (dense) measured = touch.measure?.(P)
     const was = P.slice()
-    touch.shape(P, measured)
+    touch.shape(P, measured, I)
+    writeAccessor(json, bin, prim.indices, I)
     const raw = canonical(P, frame, true), moved = (i) => was[i] !== P[i] || was[i + 1] !== P[i + 1] || was[i + 2] !== P[i + 2]
     writeAccessor(json, bin, prim.attributes.NORMAL, normals(raw, I, readAccessor(json, bin, prim.attributes.NORMAL), moved))
     writeAccessor(json, bin, prim.attributes.POSITION, raw)

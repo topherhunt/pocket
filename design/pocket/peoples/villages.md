@@ -14,7 +14,7 @@ One small step at a time, each waiting for Topher: ideas in text, then concept a
 | Human, jungle | picked from its own concept art; the inn, the four shops and the nine houses are meshed and approved (2026-12-20) |
 | Human, desert | picked from its own concept art; the inn, the four shops and the nine houses are meshed and approved (2026-12-20) |
 | Human, canyon | picked from its own concept art; the inn, the four shops and the nine houses are meshed and approved (2026-12-20) |
-| Leafkin | all eleven buildings picked, each with its own picture to mesh from ("The Leafkin picks" below); no meshes yet |
+| Leafkin | all eleven buildings picked, each with its own picture to mesh from ("The Leafkin picks" below); the alchemist is meshed and built, not shipped |
 | Everything else | ideas in text |
 
 Art: `tools/concept/villages-desert.json`, `villages-canyon.json`, `villages-jungle.json` and `villages-swamp.json` (FLUX 3.1), `villages-leafkin.json` (FLUX 3.1 and Nano Banana 3), `villages-v2.json` (forest and snow, gritty 3D look, made to be meshed) and `villages-v1.json` (hand-drawn look, kept), each output in `../art/` under its own name; browse them all from `../art/index.html`, which links a page for each. Each building to be meshed first gets a picture of its own, redrawn from its crop of the lineup with any fix asked for (`tools/concept/villages-mesh.json`), because the mesher reads one building per image. View the meshes in `/models.html` on the dev server.
@@ -37,7 +37,7 @@ Topher's, forest and snow 2026-12-16 from the v2 lineups, swamp, jungle, canyon 
 Topher's, 2026-12-29, from `villages-leafkin`.
 
 - **Houses:** `leafkin-houses-a` 1 ("passable") and 3 ("great"); `leafkin-houses-b` 1, 2, 4 and 5 as drawn, and 3 as one taller stump, not two logs stacked (`leafkin-kettle-house`). `-a` 2 has no doorway, 4 no interior and 5 no door.
-- **Trading post:** as drawn in `leafkin-shops`. **Alchemist:** as drawn, but judge the mesh early: it is complex and its mushrooms may not show up.
+- **Trading post:** as drawn in `leafkin-shops`. **Alchemist:** as drawn there, with its giant mushrooms sprouting from the walls, not standing beside it.
 - **Elder's hall:** `leafkin-elder-hall` 2, the bell held in the branches.
 - **Inn:** `leafkin-inns` 3, the twisting stump in three tiers with a copper kettle room.
 - **Pictures to mesh from:** `tools/concept/leafkin-mesh.json`, one per building, plus `leafkin-kettle-house`.

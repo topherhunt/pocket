@@ -8,7 +8,7 @@
   "oh_attack2": "wyvern/air-attack-haymaker",
   "oh_knockdown": "wyvern/air-knockdown-topple",
   "oh_sleep": "wyvern/sleep",
-  "oh_eat": "wyvern/eat"
+  "oh_eat": "wyvern/hand-eat"
  },
  "tweaks": {
   "oh_run": {
@@ -29,10 +29,95 @@
    "duration": 3.8
   },
   "oh_sleep": {
-   "fit": {
-    "lies": "chin"
-   }
+   "fit": {},
+   "keys": [
+    {
+     "t": 0,
+     "pose": {
+      "root": {
+       "lift": -0.36,
+       "pitch": 0.28
+      },
+      "spine": {
+       "pitch": 0.45
+      },
+      "head": {
+       "pitch": 0.85,
+       "yaw": 0.2
+      },
+      "tail": {
+       "pitch": 0.1
+      },
+      "arms": {
+       "both": {
+        "raise": 1.28,
+        "spread": -1,
+        "twist": -1.2,
+        "elbow": -0.6,
+        "wristPitch": -0.8
+       }
+      }
+     }
+    },
+    {
+     "t": 2,
+     "pose": {
+      "root": {
+       "lift": -0.34,
+       "pitch": 0.28
+      },
+      "spine": {
+       "pitch": 0.39
+      },
+      "head": {
+       "pitch": 0.88,
+       "yaw": 0.2
+      },
+      "tail": {
+       "pitch": 0.1
+      },
+      "arms": {
+       "both": {
+        "raise": 1.28,
+        "spread": -1,
+        "twist": -1.2,
+        "elbow": -0.6,
+        "wristPitch": -0.8
+       }
+      }
+     }
+    },
+    {
+     "t": 4,
+     "pose": {
+      "root": {
+       "lift": -0.36,
+       "pitch": 0.28
+      },
+      "spine": {
+       "pitch": 0.45
+      },
+      "head": {
+       "pitch": 0.85,
+       "yaw": 0.2
+      },
+      "tail": {
+       "pitch": 0.1
+      },
+      "arms": {
+       "both": {
+        "raise": 1.28,
+        "spread": -1,
+        "twist": -1.2,
+        "elbow": -0.6,
+        "wristPitch": -0.8
+       }
+      }
+     }
+    }
+   ]
   }
  },
- "own": {}
+ "own": {},
+ "ships": {}
 }

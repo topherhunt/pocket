@@ -10,7 +10,7 @@
   "oh_idle": "quadruped/idle",
   "oh_walk": "quadruped/walk",
   "oh_alert": "quadruped/lookout",
-  "oh_eat": "quadruped/eat"
+  "oh_eat": "quadruped/hand-eat"
  },
  "tweaks": {
   "oh_attack": {

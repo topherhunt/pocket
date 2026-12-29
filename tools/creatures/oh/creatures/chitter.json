@@ -7,7 +7,7 @@
   "oh_knockdown2": "quadruped/odd-knockdown-flop",
   "oh_run": "quadruped/run",
   "oh_sleep": "quadruped/curl",
-  "oh_eat": "quadruped/eat",
+  "oh_eat": "quadruped/hand-eat",
   "oh_idle": "quadruped/idle",
   "oh_walk": "quadruped/walk",
   "oh_alert": "quadruped/lookout"

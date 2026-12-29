@@ -12,5 +12,6 @@
   "serpent/idle", "serpent/move", "quadruped/fly", "quadruped/low-sleep", "quadruped/heavy-curl", "quadruped/hoof-sleep", "quadruped/side-sleep", "quadruped/heavy-alert", "quadruped/hop",
   "bird/fly", "bird/sleep", "wyvern/air-idle", "wyvern/air-walk", "wyvern/air-fly", "wyvern/air-flinch", "wyvern/air-attack-slam", "wyvern/air-attack-cross", "wyvern/sleep",
   "insect/insect-fly-fast", "insect/insect-fly-flinch", "insect/insect-fly-attack-stoop", "serpent/serpent-attack-rear-slam", "serpent/attack-side-lash", "serpent/serpent-flinch-jolt",
-  "quadruped/attack-pounce", "quadruped/hound-attack-pounce", "quadruped/low-run-scuttle"
+  "quadruped/attack-pounce", "quadruped/hound-attack-pounce", "quadruped/low-run-scuttle",
+  "quadruped/hand-eat", "wyvern/hand-eat"
 ]

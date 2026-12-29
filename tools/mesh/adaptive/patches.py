@@ -1,4 +1,4 @@
-# Repairs to a building's generated mesh before its adaptive build, from its villages-mesh.json entry, in game metres (still.py game_frame):
+# Repairs to a building's generated mesh before its adaptive build, from its concept manifest entry, in game metres (still.py game_frame):
 #   patches: [{cut: box}]                     removes what the generator drew there
 #            [{from: box, to: box, turn?: 180, facing?: '+x', eaves?: true}]  copies that part of the house, or only its faces that look that way,
 #                                              texture and all, over a hole or onto a bare wall; `eaves` pulls
