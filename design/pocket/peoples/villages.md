@@ -14,7 +14,7 @@ One small step at a time, each waiting for Topher: ideas in text, then concept a
 | Human, jungle | picked from its own concept art; the inn, the four shops and the nine houses are meshed and approved (2026-12-20) |
 | Human, desert | picked from its own concept art; the inn, the four shops and the nine houses are meshed and approved (2026-12-20) |
 | Human, canyon | picked from its own concept art; the inn, the four shops and the nine houses are meshed and approved (2026-12-20) |
-| Leafkin | all eleven buildings picked, each with its own picture to mesh from ("The Leafkin picks" below); the alchemist is meshed and built, not shipped |
+| Leafkin | all eleven buildings picked, each with its own picture to mesh from ("The Leafkin picks" below); all eleven are meshed and built, not shipped |
 | Everything else | ideas in text |
 
 Art: `tools/concept/villages-desert.json`, `villages-canyon.json`, `villages-jungle.json` and `villages-swamp.json` (FLUX 3.1), `villages-leafkin.json` (FLUX 3.1 and Nano Banana 3), `villages-v2.json` (forest and snow, gritty 3D look, made to be meshed) and `villages-v1.json` (hand-drawn look, kept), each output in `../art/` under its own name; browse them all from `../art/index.html`, which links a page for each. Each building to be meshed first gets a picture of its own, redrawn from its crop of the lineup with any fix asked for (`tools/concept/villages-mesh.json`), because the mesher reads one building per image. View the meshes in `/models.html` on the dev server.
@@ -40,7 +40,7 @@ Topher's, 2026-12-29, from `villages-leafkin`.
 - **Trading post:** as drawn in `leafkin-shops`. **Alchemist:** as drawn there, with its giant mushrooms sprouting from the walls, not standing beside it.
 - **Elder's hall:** `leafkin-elder-hall` 2, the bell held in the branches.
 - **Inn:** `leafkin-inns` 3, the twisting stump in three tiers with a copper kettle room.
-- **Pictures to mesh from:** `tools/concept/leafkin-mesh.json`, one per building, plus `leafkin-kettle-house`.
+- **Pictures to mesh from:** `tools/concept/leafkin-mesh.json`, one per building, each `heightM` set so that its door leaf is 1.2 m.
 - **Style:** the human village houses' look, mildly cartoonish with clearly separate colours. FLUX 3.1 reaches it when a clean finished picture goes along as the style reference and the prompt describes the building in words; words alone leave it glossier, with busier leaves (`leafkin-style-tests`). It copies whatever the reference holds: a gritty picture brings its ivy, twigs and rope, and a kettle in the reference turns a still into a kettle. So the reference is a clean building with no props on it, such as `leafkin-face-house`.
 
 ## What makes a village vivid

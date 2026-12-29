@@ -1,10 +1,13 @@
-// Bakes what v19's water reflects (src/v19/skyline.js) off the ten packs as they ship, into public/world-v19/skyline.bin. Run it after any pack is baked again: node scripts/v19-skyline.mjs [prefix, default s] [name, default skyline]
+// Bakes what v19's water reflects (src/v19/skyline.js) off the ten packs as they ship, into public/world-v19/skyline.bin. Run it after any pack is baked again: node scripts/v19-skyline.mjs [prefix, default s] [name, default skyline] [--content]
+// --content takes the trees and boulders the content planning page stands there (content.bin) in place of the packs' own stand-ins, into skyline-content.bin.
 // A probe marches the ground (HEIGHT m cells, POOL m past NEAR) outward along each direction, trees and boulders among it nearest first. What a direction holds is the mean colour of all that shows on the way out, each part weighted by the slice of view it fills, and darkened as far as other ground keeps the sun off it.
 // Beside it goes <name>-probes.bin, where the probes float: x, y, z and 1 for a far one, as Float32. The viewer shows them with the paths.
 import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
-import { HALF } from '../src/v19/world.js'
+import { REBAKE, decodePlaced, stampOf } from '../src/content/placed.js'
+import { BIOMES, HALF } from '../src/v19/world.js'
 import { FAR, NEAR, diamondDir, diamondOf, gridTransform, packSkyline } from '../src/v19/skyline.js'
+import { file, treeShapes } from './lib/content-placement.mjs'
 
 const EYE = 0.2, AMBIENT = 0.36, DIRECT = 0.99, // of water.js's light on the land, by brightness
    CELL = 2, POOL = 8, OFF = -100
@@ -15,7 +18,7 @@ const STEEP = 1.2 // rise over run past which a face shows its rock, not the gro
 const LEAF = [[0.34, 0.48, 0.18], [0.49, 0.48, 0.27], [0.22, 0.41, 0.18], [0.56, 0.53, 0.28], [0.25, 0.38, 0.2], [0.43, 0.54, 0.55], [0.37, 0.51, 0.19]]
 const STONE = [[0.58, 0.57, 0.5], [0.71, 0.4, 0.24], [0.44, 0.49, 0.45], [0.74, 0.58, 0.39], [0.3, 0.3, 0.32], [0.44, 0.48, 0.55]]
 
-const pre = process.argv[2] ?? 's', t0 = performance.now(), dir = 'public/world-v19', lin = (v) => v ** 2.2, LIN = Float32Array.from({ length: 256 }, (_, i) => lin(i / 255))
+const args = process.argv.slice(2).filter((a) => a !== '--content'), content = process.argv.includes('--content'), pre = args[0] ?? 's', name = args[1] ?? (content ? 'skyline-content' : 'skyline'), t0 = performance.now(), dir = 'public/world-v19', lin = (v) => v ** 2.2, LIN = Float32Array.from({ length: 256 }, (_, i) => lin(i / 255))
 const owners = readFileSync(`${dir}/sectors.bin`), on = Math.sqrt(owners.length), ownerAt = (x, z) => owners[Math.max(0, Math.min(on - 1, Math.floor(((z + HALF) / (2 * HALF)) * on))) * on + Math.max(0, Math.min(on - 1, Math.floor(((x + HALF) / (2 * HALF)) * on)))]
 
 const n = (2 * HALF) / CELL, H = new Float32Array(n * n).fill(OFF), C = new Float32Array(n * n * 3), W = new Float32Array(n * n * 4) // W: the rock of the faces in a cell, summed, and how many
@@ -24,6 +27,14 @@ const things = [], quads = [], probes = [], REACH = 64 // a river, which lies at
 function pixels(file) {
   const ppm = execFileSync('dwebp', ['-quiet', '-ppm', file, '-o', '-'], { maxBuffer: 2 ** 28 }), m = /^P6\s+(\d+)\s+(\d+)\s+255\s/.exec(ppm.subarray(0, 40).toString('latin1'))
   return { w: +m[1], h: +m[2], px: ppm.subarray(m[0].length) }
+}
+const placed = content ? decodePlaced(file('content.bin')) : null, shapes = content ? await treeShapes() : null
+/** A pack's trees and boulders as content.bin has them. */
+function stand({ stamp, trees, boulders }, index, at) {
+  if (stamp !== stampOf(index)) throw new Error(`content.bin was not baked on ${at} as it is now. Run: ${REBAKE}`)
+  const kind = (biome) => BIOMES.findIndex((b) => b.name === biome)
+  for (const { id, biome, x, y, z, scale } of trees) { const { crown, tall } = shapes.get(id); things.push({ x, z, base: y, half: (crown * scale) / 2, tall: tall * scale, spike: biome === 'snow' ? 1 : 0.45, rgb: LEAF[biome === 'coast' ? 6 : kind(biome)].map((v) => lin(v) * 0.95) }) }
+  for (const { biome, x, y, z, size } of boulders) things.push({ x, z, base: y, half: size / 2, tall: size * 0.6, spike: 0.45, rgb: STONE[kind(biome)].map((v) => lin(v) * 0.9) })
 }
 let sun
 for (let s = 0; s < 10; s++) {
@@ -56,7 +67,8 @@ for (let s = 0; s < 10; s++) {
       }
     }
   }
-  const trees = new Float32Array(new Uint8Array(readFileSync(`${at}/trees.bin`)).buffer)
+  if (content) stand(placed.get(`${pre}${s}`), index, at)
+  const trees = content ? [] : new Float32Array(new Uint8Array(readFileSync(`${at}/trees.bin`)).buffer)
   for (let i = 0; i < trees.length; i += 5) {
     const [x, y, z, h, kind] = trees.subarray(i, i + 5)
     if (ownerAt(x, z) !== me) continue
@@ -102,7 +114,7 @@ const flows = quads.filter((q) => q.kind === 'river').map((q) => ({ x: (q.x0 + q
 const nearest = (x, z) => flows.reduce((a, b) => ((b.x - x) ** 2 + (b.z - z) ** 2 < (a.x - x) ** 2 + (a.z - z) ** 2 ? b : a))
 
 const volumes = {}
-for (const [name, L] of Object.entries(LAYERS)) {
+for (const [layer, L] of Object.entries(LAYERS)) {
   const grids = [{ sea: true, x0: -SEA, x1: SEA, z0: -SEA, z1: SEA }, ...sheets].map((s) => { const p = s.sea ? L.sea : L.inland; if (s.reach) { const [x0, x1, z0, z1] = [Math.floor(s.x0 / p), Math.ceil(s.x1 / p), Math.floor(s.z0 / p), Math.ceil(s.z1 / p)]; return { x0: x0 * p, x1: x1 * p, z0: z0 * p, z1: z1 * p, sheet: s, nx: x1 - x0 + 1, nz: z1 - z0 + 1 } } return { x0: s.x0, x1: s.x1, z0: s.z0, z1: s.z1, sheet: s, nx: Math.ceil((s.x1 - s.x0) / p) + 1, nz: Math.ceil((s.z1 - s.z0) / p) + 1 } })
   const { W: vw, H: vh } = shelve(grids), data = new Uint8Array(vw * vh * L.az * 4)
   let afloat = 0
@@ -112,7 +124,7 @@ for (const [name, L] of Object.entries(LAYERS)) {
     if (g.sheet.reach) {
       for (let j = 0; j < g.nz; j++) for (let i = 0; i < g.nx; i++) {
         const p = nearest(g.x0 + ((g.x1 - g.x0) * i) / (g.nx - 1), g.z0 + ((g.z1 - g.z0) * j) / (g.nz - 1)), to = (g.v0 + j) * vw + g.u0 + i
-        if (made.has(p)) fill(to, made.get(p)); else { probe(L, name === 'far', data, vw, vh, g.u0 + i, g.v0 + j, p.x, p.y, p.z); made.set(p, to); afloat++ }
+        if (made.has(p)) fill(to, made.get(p)); else { probe(L, layer === 'far', data, vw, vh, g.u0 + i, g.v0 + j, p.x, p.y, p.z); made.set(p, to); afloat++ }
       }
       continue
     }
@@ -122,7 +134,7 @@ for (const [name, L] of Object.entries(LAYERS)) {
     }
     // Water that slips between the probes gets one, in the middle of its widest square.
     if (!wet.length) { const q = g.sheet.quads.reduce((a, b) => ((b.x1 - b.x0) * (b.z1 - b.z0) > (a.x1 - a.x0) * (a.z1 - a.z0) ? b : a)); wet.push([0, 0, (q.x0 + q.x1) / 2, q.y1, (q.z0 + q.z1) / 2]) }
-    for (const p of wet) probe(L, name === 'far', data, vw, vh, g.u0 + p[0], g.v0 + p[1], p[2], p[3], p[4])
+    for (const p of wet) probe(L, layer === 'far', data, vw, vh, g.u0 + p[0], g.v0 + p[1], p[2], p[3], p[4])
     afloat += wet.length
     // A probe on dry land takes its nearest floating neighbour, so the shore never blends toward a view from inside the bank.
     const is = new Set(wet.map((p) => p[1] * g.nx + p[0]))
@@ -133,16 +145,16 @@ for (const [name, L] of Object.entries(LAYERS)) {
       fill(to, from)
     }
   }
-  volumes[name] = { W: vw, H: vh, D: L.az, grids, data, afloat }
+  volumes[layer] = { W: vw, H: vh, D: L.az, grids, data, afloat }
 }
 
 const { near, far } = volumes, r2 = (v) => +v.toFixed(2), dims = ({ W, H, D }) => ({ W, H, D }), both = (i) => ({ near: gridTransform(near.grids[i], near.W, near.H), far: gridTransform(far.grids[i], far.W, far.H) })
 const header = { near: dims(near), far: dims(far), sea: both(0), sheets: sheets.map((s, i) => ({ x0: r2(s.x0), x1: r2(s.x1), y0: r2(s.y0), y1: r2(s.y1), z0: r2(s.z0), z1: r2(s.z1), ...both(i + 1) })) }
 const bytes = await packSkyline(header, near.data, far.data)
-writeFileSync(`${dir}/${process.argv[3] ?? 'skyline'}.bin`, bytes)
-writeFileSync(`${dir}/${process.argv[3] ?? 'skyline'}-probes.bin`, Float32Array.from(probes))
+writeFileSync(`${dir}/${name}.bin`, bytes)
+writeFileSync(`${dir}/${name}-probes.bin`, Float32Array.from(probes))
 const say = (v) => `${v.W}x${v.H}x${v.D}, ${(v.data.length / 2 ** 20).toFixed(1)} MB, ${v.afloat} probes afloat`
-console.log(`skyline.bin: ${(bytes.length / 2 ** 20).toFixed(1)} MB, ${((performance.now() - t0) / 1000).toFixed(0)} s (${((read - t0) / 1000).toFixed(0)} s reading packs ${pre}0 to ${pre}9), ${sheets.length} inland sheets, ${things.length} trees and boulders\n  near ${say(near)}\n  far ${say(far)}`)
+console.log(`${name}.bin: ${(bytes.length / 2 ** 20).toFixed(1)} MB, ${((performance.now() - t0) / 1000).toFixed(0)} s (${((read - t0) / 1000).toFixed(0)} s reading packs ${pre}0 to ${pre}9), ${sheets.length} inland sheets, ${things.length} trees and boulders\n  near ${say(near)}\n  far ${say(far)}`)
 
 function heightAt(x, z) {
   const i = Math.floor((x + HALF) / CELL), j = Math.floor((z + HALF) / CELL)

@@ -26,6 +26,6 @@
     {"n":24,"date":"2026-12-22","note":"Ragged tree candidates for all the biomes","ids":["bristlecone-bare-a","bristlecone-bare-b","dead-claw","dead-crookback","dead-cypress","dead-gallows","dead-hag","jungle-banyan","jungle-kapok","jungle-pagoda","jungle-plantain","jungle-rain","jungle-star","juniper-old","juniper-spire","juniper-wind","mangrove-stilt","mangrove-tangle","mangrove-walker","mangrove-wall","oak-copper","oak-ragged","pine-ragged","pine-scots","thorn-fountain","thorn-knot"]},
     {"n":25,"date":"2026-12-23","note":"The two pines with snow painted on by the shader","ids":["pine-ragged-white","pine-scots-white"]},
     {"n":26,"date":"2026-12-23","note":"The claw tree hung with moss","ids":["dead-claw-mossy"]},
-    {"n":27,"date":"2026-12-29","note":"The Leafkin buildings, the alchemist first","ids":["leafkin-alchemist"]}
+    {"n":27,"date":"2026-12-29","note":"The Leafkin buildings, the alchemist first","ids":["leafkin-alchemist","leafkin-barrel-house","leafkin-elder-hall","leafkin-face-house","leafkin-hat-house","leafkin-inn","leafkin-kettle-house","leafkin-log-house","leafkin-shield-house","leafkin-spoon-house","leafkin-trading-post"]}
   ]
 }

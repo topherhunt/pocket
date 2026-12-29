@@ -26,9 +26,9 @@ const CANOPY = 3
 const HEADING = 4
 const ROCK = 5
 const VIEWS = 6
-/** How far above the horizon a VIEWS card's crown pictures are taken from, and how high she must stand over its middle for them to show, and then for the one from straight above, in radians. */
-export const CROWN_VIEW = (40 * Math.PI) / 180
-const CROWN_FROM = (20 * Math.PI) / 180, TOP_FROM = (52 * Math.PI) / 180
+/** How far above the horizon a VIEWS card's crown pictures are taken from, and how high she must stand over its middle for them to show, and then for the one from straight above, in radians. Two pictures miss a tree's true place by about as much where they change over (design/pocket/flora/ragged-trees.md). */
+export const CROWN_VIEW = (30 * Math.PI) / 180
+const CROWN_FROM = (17 * Math.PI) / 180, TOP_FROM = (48 * Math.PI) / 180
 
 const VERTEX_COMMON = /* glsl */ `
   #define PROP_FADE_ATTRIBUTE
@@ -64,31 +64,45 @@ const VERTEX_BODY = /* glsl */ `
     vCardFan = vec2( 0.0 );
     vCardUv = vec2( position.x + 0.5, 0.5 - position.y );
     if ( ck > 5.5 ) {
-      // Built in world axes about the foot, then turned back by the instance's yaw. The instance may stretch it along its X, Y and Z and lean its X and Z up a slope: a clump lies as its trees do (game/world/trees.js).
+      // Built in the world about the foot, then carried back. The instance may stretch it along its X, Y and Z and lean its X and Z up a slope: a clump lies as its trees do (game/world/trees.js).
       mat4 cim = modelMatrix * instanceMatrix;
       vec3 cd = ${HEAD_EYE_GLSL} - cim[ 3 ].xyz;
-      vec2 cx = normalize( cim[ 0 ].xz ), cz = vec2( -cx.y, cx.x );
-      float cl = length( cd.xz );
-      vec2 cf = cl > 1e-4 ? cd.xz / cl : cz;
-      vec2 cs = vec2( dot( cf, cx ), dot( cf, cz ) );
-      bool cSide = abs( cs.x ) > abs( cs.y );
-      float ce = atan( cd.y - cb.y * length( cim[ 1 ].xyz ), cl );
+      float cl = length( cd.xz ), cyl = length( cim[ 1 ].xyz );
+      vec2 cf = cl > 1e-4 ? cd.xz / cl : normalize( cim[ 2 ].xz ), cr = vec2( cf.y, -cf.x );
+      float cx = dot( cf, normalize( cim[ 0 ].xz ) ), cz = dot( cf, normalize( cim[ 2 ].xz ) );
+      bool cSide = abs( cx ) > abs( cz );
+      float cw = ( cSide ? cx : cz ) < 0.0 ? -1.0 : 1.0;
+      float ce = atan( cd.y - cb.y * cyl, cl ), cs = sin( ce ), cc = cos( ce );
       bool cOver = ce > ${CROWN_FROM.toFixed(5)};
-      bool cTop = ce > ${TOP_FROM.toFixed(5)};
-      int cn = cTop ? 4 : ( cOver ? 2 : 0 ) + ( cSide ? 1 : 0 );
-      float ch = 1.2 * cb.y;
-      cb = texelFetch( uCardTable, ivec2( ci + cn, 0 ), 0 );
-      vCardLayer = cardId + float( cn );
-      if ( ! cTop && ( cSide ? cs.x : cs.y ) < 0.0 ) vCardUv.x = 1.0 - vCardUv.x;
-      // From above the card faces her squarely, stretched as an upright thing shortens from the height it was taken at to hers, and stands toward her until its lowest edge clears the ground.
-      float ct = cOver ? clamp( cos( ce ) / ${Math.cos(CROWN_VIEW).toFixed(5)}, 0.8, 1.25 ) : 1.0;
-      float ca = cOver ? ce : atan( cd.y, cl ) * cm.y;
-      vec2 cq = vec2( cb.x + 2.0 * position.x * cb.z, ( cb.y + 2.0 * position.y * cb.w ) * ct );
-      float cp = cOver ? max( 0.0, cb.w - cb.y ) * ct / tan( ce ) : 0.0;
-      vec2 cg = vec2( cf.y, -cf.x ) * cq.x + cf * ( cp * cos( ca ) - cq.y * sin( ca ) );
-      transformed = vec3( dot( cg, cx ), cq.y * cos( ca ) + cp * sin( ca ), dot( cg, cz ) );
-      // From high above it lies flat among the crowns and does not turn, so a row of trees keeps its own line.
-      if ( cTop ) transformed = vec3( cb.x + 2.0 * position.x * cb.z, ch, -cb.y - 2.0 * position.y * cb.w );
+      if ( ce > ${TOP_FROM.toFixed(5)} ) {
+        // From high above it lies flat among the crowns and does not turn, so a row of trees keeps its own line.
+        float ch = 1.2 * cb.y;
+        cb = texelFetch( uCardTable, ivec2( ci + 4, 0 ), 0 );
+        vCardLayer = cardId + 4.0;
+        transformed = vec3( cb.x + 2.0 * position.x * cb.z, ch, -cb.y - 2.0 * position.y * cb.w );
+      } else {
+        // Where a metre to the right in the picture goes in the world, and a metre toward her.
+        vec3 cp = cw * ( cSide ? -cim[ 2 ].xyz : cim[ 0 ].xyz ), cq = cw * ( cSide ? cim[ 0 ].xyz : cim[ 2 ].xyz );
+        // How far up her view each climbs.
+        float cpu = cm.z * ( cp.y * cc - dot( cp.xz, cf ) * cs ), cqu = cq.y * cc - dot( cq.xz, cf ) * cs;
+        // The thing's height and depth about its middle, which the picture shows as one: it is sized to put both nearest where they are from her height.
+        float cn = float( cSide ), cdeep = texelFetch( uCardTable, ivec2( ci + ( cSide ? 0 : 1 ), 0 ), 0 ).z, ch = 1.1 * cb.y;
+        cb = texelFetch( uCardTable, ivec2( ci + ( cOver ? 2 : 0 ) + ( cSide ? 1 : 0 ), 0 ), 0 );
+        vCardLayer = cardId + ( cOver ? 2.0 : 0.0 ) + cn;
+        if ( cw < 0.0 ) vCardUv.x = 1.0 - vCardUv.x;
+        vec2 cv = cOver ? vec2( ${Math.cos(CROWN_VIEW).toFixed(5)} * ch, ${Math.sin(CROWN_VIEW).toFixed(5)} * 0.5 * cdeep ) : vec2( ch, 0.0 );
+        float ck1 = ( cv.x * cyl * cc * ch - cv.y * cqu * 0.5 * cdeep ) / dot( cv, cv );
+        // As wide as it looks from between its two sides.
+        float cwide = min( length( cp.xz ), length( vec2( dot( cp.xz, cr ), dot( cq.xz, cr ) * cdeep / cb.z ) ) );
+        float cX = cb.x + 2.0 * position.x * cb.z, cY = ( cb.y + 2.0 * position.y * cb.w ) * ck1 + cX * cpu;
+        vec3 cg;
+        if ( cOver ) {
+          // From above it faces her squarely, and stands toward her until its lowest corner clears the ground, smaller by as much as it is nearer.
+          float cnear = max( 0.0, ( cb.w - cb.y ) * ck1 + cb.z * abs( cpu ) ) / tan( ce ), cfar = 1.0 - cnear / length( cd );
+          cg = ( vec3( cr.x, 0.0, cr.y ) * cX * cwide + vec3( -cf.x * cs, cc, -cf.y * cs ) * cY ) * cfar + cnear * normalize( cd );
+        } else cg = vec3( cr.x * cX * cwide, cY / cc, cr.y * cX * cwide );
+        transformed = inverse( mat3( cim ) ) * cg;
+      }
     } else if ( abs( ck - 5.0 ) < 0.5 ) {
       // Assumes the group's modelMatrix carries no rotation: the card is built in world space and carried back.
       mat4 cim = modelMatrix * instanceMatrix;
@@ -263,11 +277,11 @@ export class SharedCards {
     return i
   }
 
-  /** A VIEWS card: five pictures in a row, from its front (+Z), its right (+X), CROWN_VIEW above each and straight above (its up toward -Z), each `{ cx, cy, hw, hh }` about its foot. The back and the left are the first two mirrored. Returns the first, the value a layer writes with `setLayerShiftAt`; `tilt` is addPicture's. */
-  addViews(boxes, tilt) {
+  /** A VIEWS card: five pictures in a row, from its front (+Z), its right (+X), CROWN_VIEW above each and straight above (its up toward -Z), each `{ cx, cy, hw, hh }` about its foot. The back and the left are the first two mirrored. Returns the first, the value a layer writes with `setLayerShiftAt`; `spread` says it is several things on the ground, each to stand where it does, and not one, which stays upright whichever way she sees it. */
+  addViews(boxes, spread) {
     if (boxes.length !== 5) throw new Error(`SharedCards: a thing with views has 5 pictures, got ${boxes.length}`)
-    const [first] = boxes.map(({ cx, cy, hw, hh }) => this.addPicture({ kind: 'spun', canopy: true, cx, cy, hw, hh, tilt }))
-    this.table.image.data[(this.room + first) * 4] = VIEWS
+    const [first] = boxes.map(({ cx, cy, hw, hh }) => this.addPicture({ kind: 'spun', canopy: true, cx, cy, hw, hh }))
+    this.table.image.data.set([VIEWS, 0, spread ? 1 : 0], (this.room + first) * 4)
     return first
   }
 

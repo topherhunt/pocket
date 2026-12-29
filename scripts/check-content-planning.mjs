@@ -29,7 +29,7 @@ const area = {}
 const owned = (g, x, z) => (sectorAt(x, z) === packs.findIndex((p) => p.ground === g) ? g.at(x, z) : null)
 for (const { ground: g } of packs) for (let z = g.z0; z < g.z1; z += 4) for (let x = g.x0; x < g.x1; x += 4) { const p = owned(g, x, z); if (p) area[BIOMES[p.biome].name] = (area[BIOMES[p.biome].name] ?? 0) + 0.0016 }
 const each = count(trees, (t) => t.biome), dense = Object.fromEntries(Object.keys(area).map((b) => [b, each[b] / area[b]]))
-check(Object.entries({ forest: 80, jungle: 30, desert: 16, canyon: 40, swamp: 45, snow: 100 }).every(([b, least]) => dense[b] >= least), 'every biome is well wooded', Object.entries(dense).map(([b, d]) => `${b} ${d.toFixed(0)}/ha`).join(', '))
+check(Object.entries({ forest: 80, jungle: 30, desert: 8, canyon: 40, swamp: 45, snow: 100 }).every(([b, least]) => dense[b] >= least), 'every biome is well wooded', Object.entries(dense).map(([b, d]) => `${b} ${d.toFixed(0)}/ha`).join(', '))
 
 const banyans = trees.filter((t) => t.id === 'jungle-banyan'), apart = nearest(banyans, banyans)
 let touching = 0
@@ -51,6 +51,8 @@ const desert = trees.filter((t) => t.biome === 'desert'), byTree = nearest(deser
 let bare = 0, sand = 0
 for (const { ground: g } of packs) for (let z = g.z0; z < g.z1; z += 12) for (let x = g.x0; x < g.x1; x += 12) if (owned(g, x, z)?.biome === BIOMES.findIndex((b) => b.name === 'desert')) { sand++; if (!desert.some((t) => Math.hypot(t.x - x, t.z - z) < 12)) bare++ }
 check(byTree[byTree.length >> 1] < 6 && bare / sand > 0.4, 'the desert\'s trees stand in clusters with bare ground between', `half have a neighbour within ${byTree[byTree.length >> 1].toFixed(1)} m, ${((100 * bare) / sand).toFixed(0)}% of the sand is over 12 m from any`)
+const claws = desert.filter((t) => t.id === 'dead-claw-mossy').length / desert.length
+check(claws > 0.1 && claws < 0.35 && dense.desert < 16, 'the desert is thinly wooded, mostly with cactuses', `${(100 * claws).toFixed(0)}% claws`)
 const swamp = inland.filter((t) => t.biome === 'swamp'), pool = (id) => { const d = swamp.filter((t) => t.id === id).map((t) => plan(t).pool).sort((a, b) => a - b); return d[d.length >> 1] }
 check(pool('mangrove-stilt') * 1.5 < pool('dead-claw-mossy'), 'mangroves keep to the water and claws away from it', `half within ${pool('mangrove-stilt').toFixed(1)} m and ${pool('dead-claw-mossy').toFixed(1)} m`)
 const shore = (t) => groundAt.get(t).shore(t.x, t.z), kinds = count(giants, (t) => t.id)

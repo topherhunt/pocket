@@ -2,7 +2,8 @@
 //
 //   node scripts/check-ground-cover.mjs [--spots]    --spots also prints where each biome's grass is thickest
 import { CoverGround, decodeCover } from '../src/content/cover-ground.js'
-import { CAPS, TONES, halfPebble } from '../src/content/cover-view.js'
+import THREE from '../src/three-instance.js'
+import { CAPS, TONES, gather, halfPebble, tip } from '../src/content/cover-view.js'
 import { COVER, STRIDE, coverSquare, standsOf } from '../src/content/cover.js'
 import { BUSH_SCALE } from '../src/props/nature.js'
 import { rng } from '../src/v16/noise.js'
@@ -14,9 +15,9 @@ const check = (ok, label, detail = '') => { if (!ok) failures++; console.log(`${
 const { packs, trees, boulders, sizes } = await placeContent(), masks = await decodeCover(file('cover.bin')), names = BIOMES.map((b) => b.name)
 check(packs.every((p) => { const now = p.ground.mask(), was = masks.get(p.name); return was.stamp === p.stamp && Buffer.from(was.bytes).equals(Buffer.from(now.bytes)) }), 'the baked ground mask is the one the terrain gives now', 'if not: node scripts/bake-content.mjs')
 
-const GREY = 128
-const ground = new CoverGround(packs.map((p, s) => { const mask = masks.get(p.name); return { index: p.ground.index, land: file(`${p.name}/land.bin`), mask, floor: new Uint8Array(mask.w * mask.h * 4).fill(GREY), owns: (x, z) => sectorAt(x, z) === s } }))
-const world = { ground, stands: standsOf(trees, boulders, sizes), scales: BUSH_SCALE['thorn-knot'], tones: TONES }
+const GREY = 0.5
+const ground = new CoverGround(packs.map((p, s) => { const mask = masks.get(p.name); return { index: p.ground.index, land: file(`${p.name}/land.bin`), mask, floor: () => [GREY, GREY, GREY], owns: (x, z) => sectorAt(x, z) === s } }))
+const world = { ground, stands: standsOf(trees, boulders, sizes), scales: BUSH_SCALE['thorn-knot'], tones: TONES, tip }
 
 // Squares SIDE m a side over open floor, as many of each biome but the swamp, which has little that is dry.
 const SIDE = 32, EACH = 45, rand = rng(11), plots = []
@@ -32,7 +33,7 @@ for (let t = 0; t < 60000 && Object.values(need).some((n) => n > 0); t++) {
 check(Object.values(need).every((n) => n <= EACH / 2), `up to ${EACH} plots of each biome to look at`, Object.entries(need).map(([b, n]) => `${b} ${EACH - n}`).join(', '))
 const things = (kind, { i, j }) => {
   const { side } = COVER[kind], n = SIDE / side, out = []
-  for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) { const l = coverSquare(kind, i * n + a, j * n + b, world); for (let o = 0; o < l.length; o += STRIDE) out.push({ kind, x: l[o + 9], y: l[o + 10], z: l[o + 11], up: l[o + 4] / Math.hypot(l[o + 3], l[o + 4], l[o + 5]), size: [0, 3, 6].map((k) => Math.hypot(l[o + k], l[o + k + 1], l[o + k + 2])), colour: [...l.subarray(o + 12, o + 15)], seen: l[o + 15] }) }
+  for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) { const l = coverSquare(kind, i * n + a, j * n + b, world); for (let o = 0; o < l.length; o += STRIDE) out.push({ kind, x: l[o + 9], y: l[o + 10], z: l[o + 11], up: l[o + 4] / Math.hypot(l[o + 3], l[o + 4], l[o + 5]), size: [0, 3, 6].map((k) => Math.hypot(l[o + k], l[o + k + 1], l[o + k + 2])), colour: [...l.subarray(o + 12, o + 15)], seen: l[o + 15], tip: l[o + 16] }) }
   return out
 }
 for (const p of plots) p.has = Object.fromEntries(Object.keys(COVER).map((k) => [k, things(k, p)]))
@@ -71,8 +72,33 @@ const edges = new Map(), at = (i) => `${y.getX(i).toFixed(3)},${y.getY(i).toFixe
 for (let t = 0; t < y.count; t += 3) for (let e = 0; e < 3; e++) { const a = t + e, b = t + ((e + 1) % 3); if (at(a) === at(b) || (y.getY(a) < 1e-6 && y.getY(b) < 1e-6)) continue; const k = [at(a), at(b)].sort().join(' '); edges.set(k, (edges.get(k) ?? 0) + 1) }
 check([...edges.values()].every((n) => n === 2), 'the half pebble has no hole in it')
 
+const normal = pebble.attributes.normal, round = new Map(), faces = new Set()
+for (let i = 0; i < y.count; i++) { const n = [normal.getX(i), normal.getY(i), normal.getZ(i)].map((v) => v.toFixed(3)).join(); round.set(at(i), (round.get(at(i)) ?? new Set()).add(n)); faces.add(n) }
+check([...round.values()].every((n) => n.size === 1) && faces.size > 4, 'the pebble is smooth shaded', `${faces.size} normals at ${round.size} corners`)
+
 const [a, b] = [plots[0], plots[1]].map((p) => things('grass', p))
 check(JSON.stringify(a) === JSON.stringify(plots[0].has.grass) && JSON.stringify(b) === JSON.stringify(plots[1].has.grass), 'a square grows the same whenever it is worked out')
+
+// What is drawn of each thing, by its place, as she walks past and turns.
+const drawnFrom = (kind, x, y, z, turn) => {
+  const { side, reach } = COVER[kind], mesh = new THREE.InstancedMesh(new THREE.BufferGeometry(), null, CAPS[kind][0]), squares = new Map(), out = new Map()
+  mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(CAPS[kind][0] * 3), 3)
+  if (kind === 'grass') mesh.geometry.setAttribute('aTipMul', new THREE.InstancedBufferAttribute(new Float32Array(CAPS[kind][0]), 1))
+  for (let i = Math.floor((x - reach) / side); i <= (x + reach) / side; i++) for (let j = Math.floor((z - reach) / side); j <= (z + reach) / side; j++) squares.set(`${i},${j}`, { i, j, list: coverSquare(kind, i, j, world) })
+  gather({ mesh, squares, side, reach, near: Infinity, most: CAPS[kind][0], far: 0, carded: 0 }, new THREE.Vector3(x, y, z), new THREE.Vector3(Math.cos(turn), 0, Math.sin(turn)))
+  for (let n = 0; n < mesh.count; n++) { const m = mesh.instanceMatrix.array.subarray(n * 16, n * 16 + 16); out.set([m[12], m[13], m[14]].join(), [...m, ...mesh.instanceColor.array.subarray(n * 3, n * 3 + 3), mesh.geometry.attributes.aTipMul?.array[n]].join()) }
+  return out
+}
+for (const kind of ['grass', 'pebble']) {
+  const p = of('forest')[0], x = (p.i + 0.5) * SIDE, z = (p.j + 0.5) * SIDE, up = [], walk = [0, 1, 2, 3, 4, 5, 6].map((k) => { ground.surface(ground.at(x, z).pack, x, z, up); return drawnFrom(kind, x + 2.5 * k, up[0] + 1.7, z, 0.3 * k) })
+  let same = 0, changed = 0
+  for (let k = 1; k < walk.length; k++) for (const [place, look] of walk[k]) if (walk[k - 1].has(place)) walk[k - 1].get(place) === look ? same++ : changed++
+  check(changed === 0 && same > 500, `${kind} keeps its place, size and colours as she walks`, `${same} the same and ${changed} changed over ${walk.length - 1} steps`)
+}
+{ // a ledge whose lip, x over 0, the floor map gives half the sand's colour below it
+  const GREEN = [0.4, 0.55, 0.2], SAND = [0.9, 0.85, 0.65], floor = (x) => GREEN.map((c, k) => c + (SAND[k] - c) * Math.min(1, Math.max(0, x / 2 + 0.25))), got = CoverGround.prototype.turf({ floor }, 0.5, 0)
+  check(got.every((c, k) => Math.abs(c - GREEN[k] ** 2.2) < 0.01), "grass on a ledge's lip is the ledge's green, not the sand's below", got.map((c) => c.toFixed(2)).join(' '))
+}
 
 // The most she could have drawn at once, all round her: more than the cone ahead ever holds.
 const most = Object.fromEntries(Object.keys(COVER).map((k) => [k, [0, 0]])), kept = new Map()

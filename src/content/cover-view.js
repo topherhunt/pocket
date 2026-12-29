@@ -10,18 +10,17 @@ import { addPhotos } from '../game/world/trees.js'
 import { photoViews } from '../props/tree-photo.js'
 import { PropArena } from '../v2/render/prop-arena.js'
 import { buildPebble } from '../v2/render/litter.js'
-import { rng } from '../v16/noise.js'
 import { COVER, STRIDE, coverSquare } from './cover.js'
 
 /** The most of each kind drawn at once, as meshes and as cards. */
 export const CAPS = { grass: [9000, 0], pebble: [4000, 0], fern: [900, 3000], bush: [250, 1500] }
 const BUDGET_MS = 3, MOVE_M = 1.5, TURN = Math.cos(0.2), CONE = Math.cos(1.3), ROUND = 6 // how far she goes or turns before the drawn set is gathered again; the half angle drawn ahead, and the metres drawn all round
-const SHRINK = 0.85 // past this share of the way to where a thing goes, it shrinks into the ground
 
-/** Colours by biome name, for coverSquare: dry grass where the ground is snow or sand. */
-export const TONES = { grass: { snow: [[0.3, 0.27, 0.12], [0.22, 0.23, 0.1]], desert: [[0.5, 0.38, 0.12], [0.36, 0.33, 0.12]], canyon: [[0.45, 0.31, 0.09], [0.3, 0.32, 0.1]] }, pebble: STONE_GAIN }
+const SNOWY = [[0.86, 0.88, 0.94], [0.74, 0.78, 0.86]] // of the grass on snow, most of it
+/** Colours by biome name, for coverSquare: grass near white on snow, a little of it sandy or green, and dry on sand. */
+export const TONES = { grass: { snow: [...SNOWY, ...SNOWY, ...SNOWY, [0.72, 0.65, 0.5], [0.6, 0.68, 0.5]], desert: [[0.5, 0.38, 0.12], [0.36, 0.33, 0.12]], canyon: [[0.45, 0.31, 0.09], [0.3, 0.32, 0.1]] }, pebble: STONE_GAIN }
 
-/** Aurora's pebble (v2/render/litter.js) without its lower half, standing on y = 0: a triangle wholly under the cut goes, and a corner under it slides up its edges to it, which adds none. */
+/** Aurora's pebble (v2/render/litter.js) without its lower half, smooth shaded, standing on y = 0: a triangle wholly under the cut goes, and a corner under it slides up its edges to it, which adds none. */
 export function halfPebble() {
   const g = buildPebble(), p = g.attributes.position
   g.computeBoundingBox()
@@ -38,11 +37,54 @@ export function halfPebble() {
   for (const [name, a] of Object.entries(g.attributes)) out.setAttribute(name, new THREE.BufferAttribute(new a.array.constructor(kept.flatMap((i) => [...a.array.subarray(i * a.itemSize, (i + 1) * a.itemSize)])), a.itemSize))
   kept.forEach((i, k) => { const s = slid.get(key(i)); out.attributes.position.setXYZ(k, s && p.getY(i) <= cut ? s[0] / s[2] : p.getX(i), Math.max(cut, p.getY(i)) - cut, s && p.getY(i) <= cut ? s[1] / s[2] : p.getZ(i)) })
   out.computeVertexNormals()
+  // Corners at one place share the mean of their faces' normals.
+  const o = out.attributes.position, n = out.attributes.normal, sums = new Map(), spot = (i) => `${o.getX(i).toFixed(4)},${o.getY(i).toFixed(4)},${o.getZ(i).toFixed(4)}`
+  for (let i = 0; i < o.count; i++) { const s = sums.get(spot(i)) ?? [0, 0, 0]; sums.set(spot(i), [s[0] + n.getX(i), s[1] + n.getY(i), s[2] + n.getZ(i)]) }
+  for (let i = 0; i < o.count; i++) { const s = sums.get(spot(i)), l = Math.hypot(...s); n.setXYZ(i, s[0] / l, s[1] / l, s[2] / l) }
   g.dispose()
   return out
 }
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), _ahead = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0)
+
+/** A tuft's tips (coverSquare). */
+export const tip = (rand) => bladeTipMul({}, rand)
+
+/** Draws what `k`, one of Cover's kinds, has about `head`, which looks along `ahead`; returns how many there was no room for. A thing takes any slot, so all that is told of it is written each time, and it looks the same from anywhere. */
+export function gather(k, head, ahead) {
+  const { mesh, arena, squares, side, reach, near } = k, to = mesh.instanceMatrix.array, tint = mesh.instanceColor.array, tips = mesh.geometry.attributes.aTipMul
+  let n = 0, cards = 0, dropped = 0
+  for (const [key, { i, j, list }] of squares) {
+    const off = away(head, i, j, side)
+    if (off > reach + 2 * side) { squares.delete(key); continue }
+    if (off > reach) continue
+    for (let o = 0; o < list.length; o += STRIDE) {
+      const x = list[o + 9] - head.x, y = list[o + 10] - head.y, z = list[o + 11] - head.z, d = Math.sqrt(x * x + y * y + z * z), seen = list[o + 15]
+      if (d >= seen || (d > ROUND && x * ahead.x + y * ahead.y + z * ahead.z < CONE * d)) continue
+      if (d < near) {
+        if (n === k.most) { dropped++; continue }
+        const m = n * 16
+        for (let c = 0; c < 3; c++) { for (let r = 0; r < 3; r++) to[m + c * 4 + r] = list[o + c * 3 + r]; to[m + c * 4 + 3] = 0; to[m + 12 + c] = list[o + 9 + c]; tint[n * 3 + c] = list[o + 12 + c] }
+        to[m + 15] = 1
+        if (tips) tips.array[n] = list[o + 16]
+        n++
+      } else {
+        if (cards === k.far) { dropped++; continue }
+        // Its card stands upright, turned as it is.
+        const size = Math.hypot(list[o + 3], list[o + 4], list[o + 5])
+        arena.setMatrixAt(cards, _m.compose(_p.set(list[o + 9], list[o + 10], list[o + 11]), _q.setFromAxisAngle(UP, Math.atan2(-list[o + 2], list[o])), _s.setScalar(size)))
+        arena.setColorAt(cards, _c.setRGB(list[o + 12], list[o + 13], list[o + 14]))
+        arena.setVisibleAt(cards++, true)
+      }
+    }
+  }
+  for (let c = cards; c < k.carded; c++) arena.setVisibleAt(c, false)
+  k.carded = cards
+  mesh.count = n
+  mesh.visible = n > 0
+  for (const a of [mesh.instanceMatrix, mesh.instanceColor, ...(tips ? [tips] : [])]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true }
+  return dropped
+}
 
 export class Cover {
   /** Over `art` (loadTreeArt) with its far cards in `cards`, the shared pool; shown by adding `group` to a scene. It grows once `ground` (a CoverGround) and `stands` (a Stands) are given to `settle`. */
@@ -55,9 +97,7 @@ export class Cover {
     cards.setPixels(fernCard, bakeFloraCards(renderer, art.atlas, [fern])[0].pixels)
     const blade = buildBladeClump({}, 1)
     this.blades = createBladeMaterial({ wind: true })
-    blade.setAttribute('aTipMul', new THREE.InstancedBufferAttribute(new Float32Array(CAPS.grass[0]), 1))
-    const tip = rng(5)
-    for (let i = 0; i < CAPS.grass[0]; i++) blade.attributes.aTipMul.array[i] = bladeTipMul({}, tip)
+    blade.setAttribute('aTipMul', new THREE.InstancedBufferAttribute(new Float32Array(CAPS.grass[0]), 1).setUsage(THREE.DynamicDrawUsage))
     const made = { grass: [blade, this.blades], pebble: [halfPebble(), stone], fern: [fern.geometry, plant, fernCard], bush: [bush.geometry, createPropMaterial(art.atlas, { vertexColors: true, limbTurn: true }), addPhotos(cards, photoViews(renderer, art.atlas, bush.id, bush.geometry))] }
     this.kinds = Object.entries(made).map(([kind, [geometry, material, picture]]) => {
       const [most, far] = CAPS[kind], mesh = new THREE.InstancedMesh(geometry, material, most)
@@ -78,7 +118,7 @@ export class Cover {
   }
 
   settle(ground, stands) {
-    this.world = { ground, stands, scales: BUSH_SCALE['thorn-knot'], tones: TONES }
+    this.world = { ground, stands, scales: BUSH_SCALE['thorn-knot'], tones: TONES, tip }
     for (const k of this.kinds) k.squares.clear()
     this.at = null
   }
@@ -106,41 +146,7 @@ export class Cover {
     this.owed = false
     this.since = 0
     this.dropped = 0
-    for (const k of this.kinds) this.#gather(k, head, ahead)
-  }
-
-  #gather(k, head, ahead) {
-    const { mesh, arena, squares, side, reach, near } = k, to = mesh.instanceMatrix.array, tint = mesh.instanceColor.array
-    let n = 0, cards = 0
-    for (const [key, { i, j, list }] of squares) {
-      const off = away(head, i, j, side)
-      if (off > reach + 2 * side) { squares.delete(key); continue }
-      if (off > reach) continue
-      for (let o = 0; o < list.length; o += STRIDE) {
-        const x = list[o + 9] - head.x, y = list[o + 10] - head.y, z = list[o + 11] - head.z, d = Math.sqrt(x * x + y * y + z * z), seen = list[o + 15]
-        if (d >= seen || (d > ROUND && x * ahead.x + y * ahead.y + z * ahead.z < CONE * d)) continue
-        const k1 = Math.min(1, (1 - d / seen) / (1 - SHRINK))
-        if (d < near) {
-          if (n === k.most) { this.dropped++; continue }
-          const m = n * 16
-          for (let c = 0; c < 3; c++) { for (let r = 0; r < 3; r++) to[m + c * 4 + r] = list[o + c * 3 + r] * k1; to[m + c * 4 + 3] = 0; to[m + 12 + c] = list[o + 9 + c]; tint[n * 3 + c] = list[o + 12 + c] }
-          to[m + 15] = 1
-          n++
-        } else {
-          if (cards === k.far) { this.dropped++; continue }
-          // Its card stands upright, turned as it is.
-          const size = Math.hypot(list[o + 3], list[o + 4], list[o + 5]) * k1
-          arena.setMatrixAt(cards, _m.compose(_p.set(list[o + 9], list[o + 10], list[o + 11]), _q.setFromAxisAngle(UP, Math.atan2(-list[o + 2], list[o])), _s.setScalar(size)))
-          arena.setColorAt(cards, _c.setRGB(list[o + 12], list[o + 13], list[o + 14]))
-          arena.setVisibleAt(cards++, true)
-        }
-      }
-    }
-    for (let c = cards; c < k.carded; c++) arena.setVisibleAt(c, false)
-    k.carded = cards
-    mesh.count = n
-    mesh.visible = n > 0
-    for (const a of [mesh.instanceMatrix, mesh.instanceColor]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true }
+    for (const k of this.kinds) this.dropped += gather(k, head, ahead)
   }
 
   /** What is drawn: a kind to `{ meshes, cards, tris }`. */

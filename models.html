@@ -55,7 +55,10 @@
       #clips .cell.focused { outline: 2px solid #c9a24a; }
       #clips .shared { position: absolute; top: 8px; right: 8px; z-index: 2; padding: 1px 8px; border-radius: 9px; background: rgba(13, 19, 27, .8); color: #c9a24a; font-size: 12px; cursor: help; }
       #tip { position: fixed; z-index: 30; max-width: 380px; padding: 8px 10px; border: 1px solid var(--edge); border-radius: 6px; background: #0d131b; font-size: 13px; line-height: 1.4; pointer-events: none; }
-      #clips .label { padding: 4px 8px; border-top: 1px solid var(--edge); }
+      #clips .label { display: flex; justify-content: space-between; gap: 8px; padding: 4px 8px; border-top: 1px solid var(--edge); }
+      #clips .versions { border: 2px solid #45b8c9; }
+      #clips .versions .view { cursor: pointer; }
+      #clips a.label { color: #6fd3e2; text-decoration: none; }
       .err { color: #e0705a; padding: 16px; white-space: pre-wrap; }
     </style>
   </head>

@@ -1,7 +1,7 @@
 // models.html in a real browser: the batch filter shows the newest batch alone, each of its tiles is a still the page drew and the dev
 // server kept, the type filter keeps each type apart and the discarded plants out of sight until asked for, the list comes back where it was left, and the detail page of a building,
 // a creature and a person lays its views beside a details sidebar and switches between LOD0, far card and source mesh with their triangle
-// counts, a creature or person between those and its moving marionette, and pans on a shift-drag. The wheel zooms only over the cell clicked last, a clip other creatures play carries a badge that lists them, and a creature that glows does so in every clip. A comment on an asset or a clip copies out as JSON and is cleared only on a yes.
+// counts, a creature or person between those and its moving marionette, and pans on a shift-drag. The wheel zooms only over the cell clicked last, a clip other creatures play carries a badge that lists them, and a creature that glows does so in every clip. A move with several versions is one bordered cell, which opens the page of them. A comment on an asset or a clip copies out as JSON and is cleared only on a yes.
 //
 //   node scripts/check-assets-browser.mjs        (ASSETS_BASE=http://localhost:6271 to use a running dev server)
 //
@@ -233,8 +233,9 @@ try {
   check(lit.split(',').filter((s) => s === 'solid').length === 1 && lit.split(',')[1] === 'solid', 'only the cell clicked last is outlined', lit)
 
   // A clip several creatures play says so, and names them on a hover.
-  const walker = pick((a) => a.shared?.oh_walk?.with.length > 5, 'creature with a shared walk'), { name: common, with: others } = walker.shared.oh_walk
+  const walker = pick((a) => a.oh && !a.oh.only && a.shared?.oh_walk?.with.length > 5, 'creature with a shared walk'), { name: common, with: others } = walker.shared.oh_walk
   await open(walker, 'lod0')
+  await js(`location.hash = '${walker.id}/walk'`)
   const badge = `document.querySelector('.qa-cell-oh_walk .qa-shared')`
   await until(`!!${badge}`, 20000)
   await js(`${badge}.scrollIntoView({ block: 'center', behavior: 'instant' })`)
@@ -259,8 +260,9 @@ try {
   await open(mixed, 'lod0')
   await until(`document.querySelectorAll('.qa-clip').length > 3`, 20000)
   const cells = JSON.parse(await js(`JSON.stringify([...document.querySelectorAll('#clips .cell')].map((c) => [[...c.classList].find((n) => n.startsWith('qa-cell-')).slice(8), !!c.querySelector('.qa-shared')]))`))
-  const plainCells = cells.filter(([, on]) => !on).map(([c]) => c)
-  check(plainCells.length > 0 && plainCells.length < cells.length && cells.every(([c, on]) => on === c in mixed.shared), `${mixed.id}'s own clips carry no badge, its shared ones do`, `own: ${plainCells.join(', ')}`)
+  const stacked = await js(`[...document.querySelectorAll('.qa-versions')].map((c) => [...c.classList].find((n) => n.startsWith('qa-cell-')).slice(8))`)
+  const plainCells = cells.filter(([c, on]) => !on && !stacked.includes(c)).map(([c]) => c)
+  check(plainCells.length > 0 && plainCells.length < cells.length && cells.every(([c, on]) => stacked.includes(c) || on === c in mixed.shared), `${mixed.id}'s own clips carry no badge, its shared ones do`, `own: ${plainCells.join(', ')}`)
   const allNew = pick((a) => a.id === 'aurorawing', 'aurorawing')
   await open(allNew, 'lod0')
   await until(`document.querySelectorAll('.qa-clip').length > 3`, 20000)
@@ -274,18 +276,57 @@ try {
     const lit = JSON.parse(await js(`JSON.stringify(window.__assets.detailViews.map((v) => { const keys = []; v.scene.traverse((o) => { if (o.isMesh && o.geometry.attributes._glow) keys.push(o.material.customProgramCacheKey()) }); return keys }))`))
     check(lit.length > 3 && lit.every((keys) => keys.some((k) => k.includes('glow-'))), `every clip of ${id} glows, current and candidate`, `${lit.filter((k) => k.some((x) => x.includes('glow-'))).length} of ${lit.length} views`)
   }
-  // Every kind of candidate clip has a place on the page.
-  const candidates = (a) => glbJson(`tools/creatures/work/${a.id}/oh.glb`).animations.map((c) => c.name)
+  // Every candidate clip has a place on the page, or on the page of its slot's versions.
+  const candidates = (a) => a.oh.only ?? glbJson(`tools/creatures/work/${a.id}/oh.glb`).animations.map((c) => c.name)
+  const names = () => js(`[...document.querySelectorAll('#clips .cell')].map((c) => [...c.classList].find((n) => n.startsWith('qa-cell-')).slice(8))`)
+  const slotPages = () => js(`[...document.querySelectorAll('.qa-open-versions')].map((a) => [a.getAttribute('href').slice(1), parseInt(a.textContent.split(': ')[1])])`)
+  const settled = () => until(`document.querySelector('.qa-stats')?.textContent && window.__assets.settled`, 20000)
   const bySlot = new Map()
   for (const a of assets.filter((x) => x.oh)) for (const name of candidates(a)) bySlot.set(name.replace(/\d+$/, ''), a)
   check(bySlot.has('oh_swim') && bySlot.has('oh_swimidle'), 'some creature under review has swimming candidates', [...bySlot.keys()].join(', '))
   for (const a of new Set(bySlot.values())) {
     await open(a, 'lod0')
-    await until(`document.querySelectorAll('.qa-clip').length > 3`, 20000)
-    const have = JSON.parse(await js(`JSON.stringify([...document.querySelectorAll('#clips .cell')].map((c) => [...c.classList].find((n) => n.startsWith('qa-cell-')).slice(8)))`))
+    await settled()
+    const have = await names()
+    for (const [href, count] of await slotPages()) {
+      await js(`location.hash = '${href}'`)
+      await settled()
+      const versions = await names()
+      if (versions.length !== count) check(false, `${href} lists the ${count} versions its cell promises`, versions.join(', '))
+      have.push(...versions)
+    }
     const want = candidates(a)
     check(want.every((c) => have.includes(c)), `${a.id}'s page shows every candidate it has`, `missing ${want.filter((c) => !have.includes(c)).join(', ') || 'none'}`)
   }
+  // A slot with several versions: one cell with a border of its own, whose click opens the page of them, and back.
+  const choosing = pick((a) => a.oh?.only?.length > 1, 'approved creature with candidates to choose between')
+  const move = choosing.oh.only[0].replace(/^oh_|\d+$/g, '')
+  await open(choosing, 'lod0')
+  await settled()
+  const [stack, plainCell] = [`document.querySelector('.qa-cell-${move}.qa-versions')`, `document.querySelector('#clips .cell:not(.qa-versions)')`]
+  const [edge, usual] = await js(`[${stack}, ${plainCell}].map((c) => getComputedStyle(c).borderTopColor)`)
+  check(edge !== usual, `${choosing.id}'s ${move} has several versions, so its border is another colour`, `${edge} against ${usual}`)
+  await js(`${stack}.scrollIntoView({ block: 'center', behavior: 'instant' })`)
+  const was = await js(`document.querySelector('#detail').scrollTop`)
+  const press = async (dx) => {
+    const r = JSON.parse(await js(`JSON.stringify(${stack}.querySelector('.view').getBoundingClientRect())`)), x = r.x + r.width / 2, y = r.y + r.height / 2
+    await page.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1 })
+    if (dx) await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x + dx, y, button: 'left', buttons: 1 })
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: x + dx, y, button: 'left', buttons: 0, clickCount: 1 })
+    await sleep(200)
+  }
+  await press(40)
+  check(await js('location.hash') === `#${choosing.id}`, 'a drag over it turns the view and stays on the page')
+  await press(0)
+  await settled()
+  const versions = await names()
+  check(await js('location.hash') === `#${choosing.id}/${move}` && choosing.oh.only.every((c) => versions.includes(c)) && versions.every((c) => c.replace(/^oh_|\d+$/g, '') === move) && await js(`!document.querySelector('.qa-versions')`), 'a click on it opens a page of that move\'s versions alone', versions.join(', '))
+  const standing = await js(`[...document.querySelectorAll('.qa-standing')].map((s) => s.textContent)`)
+  check(versions.every((c, i) => standing[i] === (choosing.oh.only.includes(c) ? 'candidate' : 'in the game')), 'each says whether it is in the game or a candidate', standing.join(', '))
+  await js(`document.querySelector('.qa-back').click()`)
+  await sleep(200)
+  await settled()
+  check(await js('location.hash') === `#${choosing.id}` && await js(`document.querySelector('#detail').scrollTop`) === was, 'Back returns to the creature, scrolled where it was')
   const flier = pick((a) => a.id === 'ashwing', 'ashwing')
   await open(flier, 'lod0')
   await until(`document.querySelectorAll('.qa-clip').length > 3`, 20000)
@@ -334,14 +375,15 @@ try {
   check(await typed() === 'Roof too flat, too dark', 'the source mesh shows the asset\'s one comment, and typing adds to it', await typed())
   await open(creature, 'lod0')
   await until(`document.querySelectorAll('.qa-clip').length > 3`, 20000)
-  const clip = await js(`document.querySelectorAll('#clips .label')[1].textContent`)
+  const single = `document.querySelector('#clips .cell:not(.qa-versions)')`
+  const clip = await js(`${single}.querySelector('.qa-name').textContent`)
   check(await js(`[...document.querySelectorAll('#clips .cell')].every((c) => { const [box, view, label] = [c, c.querySelector('.view'), c.querySelector('.label')].map((e) => e.getBoundingClientRect()); return label.top >= view.bottom && label.bottom <= box.bottom })`), 'each clip\'s name sits under its view, inside the same border')
   const turned = await js('window.__assets.orbit.theta')
-  await clickAt(`document.querySelectorAll('.qa-clip .qa-comment')[1]`)
+  await clickAt(`${single}.querySelector('.qa-comment')`)
   await page.send('Input.insertText', { text: 'Steps too short' })
   check(await js(`document.elementFromPoint(...(() => { const r = document.querySelector('.qa-comment-text').getBoundingClientRect(); return [r.x + 20, r.y + 20] })()).className === 'qa-comment-text' && window.__assets.orbit.theta === ${turned}`), 'a clip\'s comment opens over its view without turning it')
   await clickAt(`document.querySelector('.qa-comment-done')`)
-  await clickAt(`document.querySelectorAll('.qa-clip .qa-comment')[1]`)
+  await clickAt(`${single}.querySelector('.qa-comment')`)
   check(await typed() === 'Steps too short', 'a commented clip\'s button opens its comment to edit', await typed())
   await clickAt(copyIn('#detail .bar'))
   const copied = JSON.parse(await js('window.__copied') ?? '[]').map(({ at, ...c }) => c)

@@ -4,7 +4,7 @@ import { BIOMES } from '../v19/world.js'
 
 const at = (id) => BIOMES.findIndex((b) => b.name === id), SWAMP = at('swamp')
 /** Per biome: metres between the places a tree may stand, and the share of them that hold one in its barest and its thickest woods. */
-export const WOODS = { forest: [3.1, 0.01, 1], canyon: [5.5, 0.1, 0.95], jungle: [3.4, 0.3, 1], desert: [5, 0.01, 0.95], swamp: [4.6, 0.12, 0.95], snow: [3.1, 0.01, 1] }
+export const WOODS = { forest: [3.1, 0.01, 1], canyon: [5.5, 0.1, 0.95], jungle: [3.4, 0.3, 1], desert: [5, 0.01, 0.72], swamp: [4.6, 0.12, 0.95], snow: [3.1, 0.01, 1] }
 const CLUMPY = new Set(['forest', 'snow']) // woods of dense stands and bare clearings, with little between
 /** How much likelier a tree is within VERGE m of a way, so that woods line the paths; how much of a wood's thickness is its room's, the rest being patches and clearings within it. */
 const LINED = 0.2, VERGE = 9, ROOMLY = 0.55
@@ -13,7 +13,7 @@ export const GIANT = { 'mangrove-stilt': [1.7, 2.5], 'dead-claw-mossy': [1.7, 2.
 const GIANTS = [13, 0.6, 1]
 /** Palms on the coast: metres between the places for one, how far inland they reach, and the share that stand by biome where not all do. */
 const PALMS = 3.4, INLAND = 10, PALM_SHARE = { desert: 0.5, snow: 0 }
-const BANYANS = 0.2 // the share of the jungle's trees that try to be one
+const BANYANS = 0.2, CLAWS = 0.25 // the share of the jungle's trees that try to be a banyan, and of the desert's that are claws, the rest cactuses
 /** Per biome: metres between the places a boulder may stand; STONY is the share of them that hold one where stones gather. */
 const STONES = { forest: 10, canyon: 8, jungle: 10, desert: 2, swamp: 10, snow: 9 }
 const STONY = 0.8
@@ -67,7 +67,7 @@ function* grid(g, step, salt) {
 
 /** How wooded (x, z) is, 0 to 1: rooms run from open to deep wood, neighbours mostly alike, with patches and clearings inside each, sharp ones in the CLUMPY woods. The desert is bare but for tight stands. */
 function thickness(S, biome, x, z, [rx, rz]) {
-  if (biome === 'desert') return smoothstep(0.18, 0.4, noise2(x / 30, z / 30, S + 423) + 0.35 * noise2(x / 110, z / 110, S + 424))
+  if (biome === 'desert') return smoothstep(0.28, 0.44, noise2(x / 30, z / 30, S + 423) + 0.35 * noise2(x / 110, z / 110, S + 424))
   const room = smoothstep(-0.5, 0.35, noise2(rx / 130, rz / 130, S + 420) + 0.5 * (roll(rx, rz, 7) - 0.5)), n = noise2(x / 24, z / 24, S + 421)
   if (CLUMPY.has(biome)) return Math.sqrt(room) * smoothstep(-0.2, 0.08, n)
   const patch = smoothstep(-0.4, 0.1, n)
@@ -79,6 +79,7 @@ function kindAt(name, ids, x, z, p) {
   const t = roll(x, z, 1)
   if (name === 'swamp') return t < 0.95 - 0.9 * smoothstep(2, 12, p.pool) ? 'mangrove-stilt' : 'dead-claw-mossy'
   if (name === 'jungle') return t < BANYANS ? BANYAN : 'jungle-kapok'
+  if (name === 'desert') return t < CLAWS ? 'dead-claw-mossy' : 'candelabra-1'
   return ids[Math.floor(t * ids.length)]
 }
 

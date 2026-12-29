@@ -149,6 +149,12 @@ Wish list (00-requirements.md, Wish list): props are interactable wherever possi
 - [ ] **The fog bell:** pick up its mallet (`swamp-bell-mallet`) and ring the bell (`swamp-fog-bell`), which tolls and swings.
 - [ ] **Things on a table:** mugs, loaves and the like as their own small props, to pick up, drink from and use.
 
+## Reflections with a gap of sky
+
+Wish list (00-requirements.md, Wish list): sky seen under a bridge, an overhang or a branch, and the thing itself above it.
+
+- [ ] **One gap a direction, the biggest,** as two more heights beside the skyline's: 2 bytes more a texel, so half as much again (about 20 to 30 MB before compression, 4 to 6 MB on disk, by estimate), and more texture reads a water pixel. The bake must first learn of things with air under them: it marches a height map, which holds no bridges or overhangs.
+
 ## If needed: a marionette for far trees
 
 After the wish list, and only if the far cards' five views still look stale or break from a high cliff (00-requirements.md, If needed).
@@ -157,9 +163,9 @@ After the wish list, and only if the far cards' five views still look stale or b
 
 ## If needed: tighter far clump cards
 
-Not a priority: it shows mostly from high up, where nobody will be in play. What matters is that far cards look real enough not to break immersion, and so far they do.
+Not a priority. A tree on a clump card shows a middling 5 to 10 headset pixels from where it really stands, and one in twenty about 30 or more, from any height ([flora/ragged-trees.md](flora/ragged-trees.md) "What the game draws").
 
-- [ ] **Revisit the clump cards that spread too wide.** From high up some scatter their trees too far, so that a few stand out over the water's edge. The view from straight above keeps to the line the real trees stand in; what is left is that a card wears the nearest of a few ready-made pictures, not its own trees' exact spots.
+- [ ] **Bring that down.** What is left is mostly that a card wears the nearest of a few ready-made pictures, not its own trees' exact spots.
 
 ## If needed: pebbles in handfuls
 

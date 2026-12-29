@@ -3,7 +3,7 @@ const ITEM = 20 // x, y, z and size as Float32, then kind, biome, moss with GIAN
 const GIANT = 128, TURN = 256 / (Math.PI * 2)
 
 /** The bake is out of step with a pack, or there is none: what to run. */
-export const REBAKE = 'node scripts/bake-content.mjs'
+export const REBAKE = 'node scripts/bake-content.mjs && node scripts/v19-skyline.mjs --content'
 
 /** A number for a pack's ground and water as its index.json lists them, so content baked on other ground is caught. */
 export function stampOf({ map, tiles, water }) {

@@ -278,11 +278,11 @@ function sampleTrack(tr, t) {
 }
 
 /** The clips each state plays, first the one it is named for: `{ idle: ['idle'], attack: ['oh_attack', 'oh_attack2'] }`. */
-function stateClips(id, plan, have, { clips: slots, ships, extraClips }) {
+function stateClips(id, plan, have, { clips: slots, ships, candidates, extraClips }) {
   for (const k of Object.keys(ships ?? {})) if (!CANON[k]) throw new Error(`${id}: ships.${k} is not a state`)
   const out = {}
   for (const [name, { slot, from, loop, optional, or }] of Object.entries(CANON)) {
-    const mine = slots.filter((s) => s.replace(/^oh_|\d+$/g, '') === slot && (ships || !from || APPROVED.has(extraClips[s].as))).sort()
+    const mine = slots.filter((s) => !candidates.includes(s) && s.replace(/^oh_|\d+$/g, '') === slot && (ships || !from || APPROVED.has(extraClips[s].as))).sort()
     const list = ships?.[name] ?? (mine.length ? mine : (from ?? []).filter((c) => have.has(c)).slice(0, 1))
     if (!list.length && or) { out[name] = out[or]; continue }
     if (!list.length && optional) continue

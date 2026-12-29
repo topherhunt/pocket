@@ -1,9 +1,13 @@
 // The ground as live cover (cover.js) reads it: a coarse baked mask of biomes and distances (public/world-v19/cover.bin, written by scripts/bake-content.mjs) and exact heights off the nearest tiles' own triangles. Three-free. Design: design/pocket/27-placing-content.md "Where to look at it".
+import { smoothstep } from '../v16/noise.js'
+import { BLEND, REACH } from '../v19/edges.js'
 
 /** A mask's planes are, in order, the biome (NOWHERE where none) and the metres to a way, to the foot of a wall and to open water, up to `far`, in `unit`ths of a metre, one cell every `res` metres. */
 export const MASK = { res: 2, far: 8, unit: 20 }
 export const NOWHERE = 255
 const BIN = 2, KEPT = 160 // metres a side of a tile's triangle bins, and how many tiles stay decoded
+const RIM = [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]]
+const PAINT = 6 // numbers a corner's paint takes
 
 /** `packs` each `{ name, stamp, x0, z0, w, h, bytes }`, `bytes` its planes deflated, to the file's bytes: a Uint32 header length, the header as JSON, then each pack's bytes. */
 export function encodeCover(packs) {
@@ -28,7 +32,7 @@ export async function decodeCover(buffer) {
 }
 
 export class CoverGround {
-  /** `packs` each `{ index, land, mask, owns(x, z), floor }`: a pack's index.json, its land.bin's ArrayBuffer, its mask, whether it draws a place, and its floor's colour a mask cell to a pixel, as RGBA bytes. */
+  /** `packs` each `{ index, land, mask, owns(x, z), floor }`: a pack's index.json, its land.bin's ArrayBuffer, its mask, whether it draws a place, and `floor(x, z)` its floor map's colour there, sRGB from 0 to 1. */
   constructor(packs) {
     this.packs = packs.map((p) => {
       const fine = p.index.tiles.filter((t) => t.l === 0), side = fine[0].s
@@ -49,44 +53,56 @@ export class CoverGround {
     return { biome, way: near(1), wall: near(2), pool: near(3), pack }
   }
 
-  /** The ground's own colour at (x, z), linear. */
-  colour({ mask: { x0, z0, w, h }, floor }, x, z) {
-    const o = 4 * (Math.min(h - 1, Math.floor((z - z0) / MASK.res)) * w + Math.min(w - 1, Math.floor((x - x0) / MASK.res)))
-    return [0, 1, 2].map((k) => (floor[o + k] / 255) ** 2.2)
+  /** The ground's own colour, linear, at the (x, z) that `surface` gave `s` for: mixed as the viewer's ground shader (src/v19/view.js) mixes it, or a tuft on a ledge takes the colour of what lies under it. */
+  colour({ floor }, x, z, s) {
+    const f = s[4] < 1 ? floor(x, z) : s
+    return [0, 1, 2].map((k) => (f === s ? s[5 + k] : f[k] + (s[5 + k] - f[k]) * s[4]) ** 2.2)
   }
 
-  /** The highest surface over (x, z) as `out` = [y, nx, ny, nz], its normal upward; false where there is none. */
+  /** What grass at (x, z) takes as its ground's: the greenest of the floor there and 2 m round (RIM), for the floor map holds one colour a place, and at a ledge's lip that is half the sand's below. */
+  turf({ floor }, x, z) {
+    let best = null, most = -Infinity
+    for (const [a, b] of RIM) { const c = floor(x + a, z + b), green = c[1] - (c[0] + c[2]) / 2; if (green > most) { most = green; best = [...c] } }
+    return best.map((c) => c ** 2.2)
+  }
+
+  /** The highest surface over (x, z) as `out` = [y, nx, ny, nz, bare, r, g, b]: its normal upward, how far it is bare rock, 0 to 1, and that rock's sRGB; false where there is none. */
   surface(pack, x, z, out) {
     const t = pack.tiles.get(`${Math.floor(x / pack.side)},${Math.floor(z / pack.side)}`)
     if (!t) return false
-    const { v, bins, across } = this.#decode(pack, t), bin = bins[Math.floor((z - t.z) / BIN) * across + Math.floor((x - t.x) / BIN)]
-    let best = -Infinity, of = null
+    const { v, paint, bins, across } = this.#decode(pack, t), bin = bins[Math.floor((z - t.z) / BIN) * across + Math.floor((x - t.x) / BIN)]
+    let best = -Infinity, of = null, k1 = 0, k2 = 0
     for (const tri of bin) {
       const [a, b, c] = tri, ax = v[a], az = v[a + 2], bx = v[b], bz = v[b + 2], cx = v[c], cz = v[c + 2], d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz)
       const l1 = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d, l2 = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d
       if (l1 < -1e-4 || l2 < -1e-4 || l1 + l2 > 1.0001) continue
       const y = l1 * v[a + 1] + l2 * v[b + 1] + (1 - l1 - l2) * v[c + 1]
-      if (y > best) { best = y; of = tri }
+      if (y > best) { best = y; of = tri; k1 = l1; k2 = l2 }
     }
     if (!of) return false
     const [a, b, c] = of, ux = v[b] - v[a], uy = v[b + 1] - v[a + 1], uz = v[b + 2] - v[a + 2], wx = v[c] - v[a], wy = v[c + 1] - v[a + 1], wz = v[c + 2] - v[a + 2]
     const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx, l = Math.hypot(nx, ny, nz) * Math.sign(ny)
     out[0] = best; out[1] = nx / l; out[2] = ny / l; out[3] = nz / l
+    const mix = (k) => k1 * paint[(a / 3) * PAINT + k] + k2 * paint[(b / 3) * PAINT + k] + (1 - k1 - k2) * paint[(c / 3) * PAINT + k]
+    out[4] = mix(5) >= 0.5 ? 0 : Math.min(smoothstep(0, BLEND[0], mix(3)), smoothstep(0, BLEND[1], mix(4)))
+    for (let k = 0; k < 3; k++) out[5 + k] = mix(k)
     return true
   }
 
   #decode(pack, t) {
     let got = this.decoded.get(t)
     if (got) return got
-    const raw = new Uint16Array(pack.land, t.at, t.nv * 4), ix = new Uint16Array(pack.land, t.at + t.nv * 20 + t.is[1] * 2, t.is[2] - t.is[1]), v = new Float32Array(t.nv * 3), wide = t.s * 1.25, across = Math.ceil(t.s / BIN), bins = Array.from({ length: across * across }, () => [])
+    const raw = new Uint16Array(pack.land, t.at, t.nv * 4), ix = new Uint16Array(pack.land, t.at + t.nv * 20 + t.is[1] * 2, t.is[2] - t.is[1]), v = new Float32Array(t.nv * 3), tint = new Uint8Array(pack.land, t.at + t.nv * 12, t.nv * 4), aux = new Uint8Array(pack.land, t.at + t.nv * 16, t.nv * 4), paint = new Float32Array(t.nv * PAINT), wide = t.s * 1.25, across = Math.ceil(t.s / BIN), bins = Array.from({ length: across * across }, () => [])
     for (let i = 0; i < t.nv; i++) { v[i * 3] = t.x - t.s / 8 + (raw[i * 4] / 65535) * wide; v[i * 3 + 1] = t.y0 + (raw[i * 4 + 1] / 65535) * (t.y1 - t.y0); v[i * 3 + 2] = t.z - t.s / 8 + (raw[i * 4 + 2] / 65535) * wide }
+    // Per corner: the rock's colour, the metres to the top of its wall and to its foot, and whether it is floor.
+    for (let i = 0; i < t.nv; i++) paint.set([tint[i * 4] / 255, tint[i * 4 + 1] / 255, tint[i * 4 + 2] / 255, REACH * (tint[i * 4 + 3] / 255) ** 2, REACH * (aux[i * 4 + 2] / 255) ** 2, aux[i * 4 + 3] / 255], i * PAINT)
     const cell = (m) => Math.min(across - 1, Math.max(0, Math.floor(m / BIN)))
     for (let i = 0; i < ix.length; i += 3) {
       const [a, b, c] = [ix[i] * 3, ix[i + 1] * 3, ix[i + 2] * 3], xs = [v[a] - t.x, v[b] - t.x, v[c] - t.x], zs = [v[a + 2] - t.z, v[b + 2] - t.z, v[c + 2] - t.z]
       if (Math.abs((zs[1] - zs[2]) * (xs[0] - xs[2]) + (xs[2] - xs[1]) * (zs[0] - zs[2])) < 1e-6) continue // upright: nothing stands on it
       for (let q = cell(Math.min(...zs)); q <= cell(Math.max(...zs)); q++) for (let p = cell(Math.min(...xs)); p <= cell(Math.max(...xs)); p++) bins[q * across + p].push([a, b, c])
     }
-    got = { v, bins, across }
+    got = { v, paint, bins, across }
     this.decoded.set(t, got)
     if (this.decoded.size > KEPT) this.decoded.delete(this.decoded.keys().next().value)
     return got

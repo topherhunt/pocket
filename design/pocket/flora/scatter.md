@@ -26,7 +26,7 @@ Topher's tuning asks behind these: oaks at least 4x sparser, forests and swamps 
 
 ## Card budget
 
-Topher, 2026-10-22: no more than about 1,000 foliage cards on screen at once; more is a bug in the law or the cull, not a pool to grow. Read as: tree and flora cards (singles and clumps) in any 110° view. Fern and grass cards are not counted (unconfirmed with Topher). `scripts/check-flora-island.mjs` (in `npm run check`) grows the whole 1.5 km scatter at up to three hearts per biome (14 sites) and fails over 1,000.
+No more than about 1,000 cards of small plants on screen at once (Topher, 2026-10-22); more is a bug in the law or the cull, not a pool to grow. Trees are free of it since 2026-12-29, and have a limit of 5,000 drawn instead ([ragged-trees.md](ragged-trees.md)). This older scatter still keeps trees and plants together under 1,000 in any 110° view, which is stricter than asked. `scripts/check-flora-island.mjs` (in `npm run check`) grows the whole 1.5 km scatter at up to three hearts per biome (14 sites) and fails over 1,000.
 
 To meet it, the island thins at `ISLAND.falloff` 1.3 instead of FALLOFF 1. At 1, the far ring holds about twice as many cards, which would put the forest near the limit. At the tuning above, the worst view is 388 (snow heart at (-235, 236)); the jungle's worst is 375 in view and 1,012 around, the forest's 277 in view. The gate counts lakes as dry ground, and its canyon heart at (1178, -549) is in fact a lake.
 

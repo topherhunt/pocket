@@ -5,7 +5,8 @@ import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
 import { makePick, OVER } from './pick.js'
 import { refine } from './refine.js'
-import { REACH } from './edges.js'
+import { AIR_FALL } from '../lighting.js'
+import { BLEND, REACH } from './edges.js'
 import { HALF } from './world.js'
 import { makeFlight } from '../world/fly.js'
 import { loadGroundArray } from '../game/world/terrain.js'
@@ -31,7 +32,7 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(Number(q.g
 
 const sun = new THREE.Vector3(-0.52, 0.6, 0.61).normalize()
 const SKY = { zenith: new THREE.Color(0.2, 0.42, 0.78), horizon: new THREE.Color(0.72, 0.84, 0.94), haze: new THREE.Color(0.66, 0.78, 0.9) }
-const tint = { uTint: { value: 0 } }, shared = { uSun: { value: sun }, uZenith: { value: SKY.zenith }, uHorizon: { value: SKY.horizon }, uHaze: { value: SKY.haze }, uUnder: { value: 0 } } // uUnder: 1 while the camera is under water
+const tint = { uTint: { value: 0 } }, shared = { uSun: { value: sun }, uZenith: { value: SKY.zenith }, uHorizon: { value: SKY.horizon }, uHaze: { value: SKY.haze }, uUnder: { value: 0 }, uAurora: { value: new THREE.Vector2() }, uAuroraNear: { value: new THREE.Vector3() }, uAuroraFar: { value: new THREE.Vector3() }, uAuroraSky: { value: new THREE.Vector3() } } // uUnder: 1 while the camera is under water. uAurora..: Aurora's haze (src/content/aurora-air.js) in place of this page's own, off while uAurora.x is 0
 
 const NOISE = /* glsl */ `
   float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -61,12 +62,24 @@ const NOISE = /* glsl */ `
   }
   const vec3 DEEP = vec3(0.015, 0.11, 0.2); // the sea bed out of sight
   vec3 tone(vec3 c) { c *= 1.05; c = (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14); return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)); }
+  vec3 untone(vec3 c) { c = pow(c, vec3(2.2)); vec3 a = 2.51 - 2.43 * c, b = 0.59 * c - 0.03; return (b + sqrt(b * b + 0.56 * a * c)) / (2.1 * a); }
+  uniform vec2 uAurora; uniform vec3 uAuroraNear, uAuroraFar, uAuroraSky; // haze per metre and the metres of it overhead; display colours: the near air, the far, and the sky's near air
+  // Display colour c through Aurora's air (src/lighting.js AERIAL_GLSL): depth metres into the view.
+  vec3 aurora(vec3 c, float depth, vec3 near) { float t = depth * uAurora.x; return mix(mix(near, uAuroraFar, 1.0 - exp(-depth * ${AIR_FALL.toExponential()})), c, exp(-t * t)); }
+  // Linear light to display colour, through the air between: the one way out of every shader above water.
+  vec3 finish(vec3 c, vec3 pos, vec3 cam, vec3 hazeCol, float depth) { return uAurora.x > 0.0 ? aurora(tone(c), depth, uAuroraNear) : tone(haze(c, pos, cam, hazeCol)); }
+  // The sky along d likewise (src/sky-glsl.js skyRadiance, which mixes in linear light).
+  vec3 finishSky(vec3 c, vec3 d) {
+    c = tone(c);
+    if (uAurora.x <= 0.0) return c;
+    float l = uAurora.y / max(d.y, 0.004), t = l * uAurora.x;
+    return pow(mix(mix(pow(uAuroraSky, vec3(2.2)), pow(uAuroraFar, vec3(2.2)), 1.0 - exp(-l * ${AIR_FALL.toExponential()})), pow(c, vec3(2.2)), exp(-t * t)), vec3(1.0 / 2.2));
+  }
 `
 
 const LEVEL_TINT = [[0.2, 0.9, 0.3], [0.2, 0.85, 1.0], [1.0, 0.95, 0.2], [1.0, 0.6, 0.1], [1.0, 0.25, 0.2], [0.8, 0.35, 1.0]] // the tile overlay's colour of each level, finest first
 // Tile positions are quantised to [0, 1] per tile (the mesh matrix carries corner and size), so world position is modelMatrix * position and the normal goes through untouched.
 // Each pack has its own floor maps. Where packs are drawn side by side, each stops OVER m (pick.js) past its own sector's border (uOwn; -1: alone, drawn whole).
-const BLEND = [3, 1.5] // a floor is its biome's ground tile alone and any other face bare rock alone, but for rock this near (m) the ground at the top of its wall or at its foot, which blends from the one to the other
 const SEAM = [0.3, 0.5] // two grounds' tiles run into each other where the lesser's share of the colour (paint.js) lies in this range, about 2 m to either side of their border: all other ground reads one tile
 const BOULDER = 4 // the rock tile (m) on the finest level; each level up doubles it, so it changes only where a tile's mesh does
 // The canyon's walls (paint.js beds 1: rock where beds > 0.88): BANDS m thick on average, wobbling up to WOBBLE m over the island, and the sandstone (design/pocket/art/cliff-tiles, FLUX 3.1, made to tile) STRATA m square.
@@ -86,6 +99,7 @@ async function meanTile(file) {
 // uCanyon: bands and sandstone, each on or off.
 const [[uStrata, uStrataMean], [uGrass, uGrassMean]] = await Promise.all(['strata.webp', 'woodland-grass.webp'].map(meanTile))
 const canyonWalls = { uStrata, uStrataMean, uCanyon: { value: new THREE.Vector2(1, 1) } }
+const TURF = 3
 const GRASS = 4 // the metres of one repeat of the short woodland grass (design/pocket/art/grass-tiles.html, Forest 1), the ground of forest, jungle and swamp
 const SOIL = ['grass', 'sand', 'grass', 'sand', 'grass', 'snow', 'sand', 'swamp'].map((n) => (n === 'grass' ? -1 : LAYER[n])) // the ground tile of each biome, in world.js order (-1: the grass); a beach is sand, and so is the canyon's floor), then of a lake's bed, and of a swamp's, whose browns are painted under the plain mottle
 const sectorMap = { uOwners: { value: null } }, tiles = { uTiles: { value: await loadGroundArray() } }
@@ -122,7 +136,14 @@ const landOf = () => new THREE.ShaderMaterial({
     vec3 tile(vec2 p, float m, float layer) { return 2.0 * textureGrad(uTiles, vec3(p / m, layer), dFdx(p) / m, dFdy(p) / m).rgb; }
     // A soil's tile (-1: the grass) and its metres, and that tile as worn at p.
     vec2 soilOf(float b) { return ${SOIL.map((l, b) => `b < ${b}.5 ? vec2(${l}.0, ${(l < 0 ? GRASS : layerMetres(TILES[l])).toFixed(1)}) : `).join('')}vec2(${LAYER.sand}.0, ${layerMetres('sand').toFixed(1)}); }
-    vec3 worn(vec2 p, vec2 kind) { return kind.x < 0.0 ? textureGrad(uGrass, p / kind.y, dFdx(p) / kind.y, dFdy(p) / kind.y).rgb / uGrassMean : tile(p, kind.y, kind.x); }
+    // The grass is turned and shifted at random in each triangle of a net TURF m a side, laid on the world so that it holds still while the ground's own triangles are refined, its edges wavy so that none shows as a line.
+    vec3 turf(vec2 p, float m) {
+      vec2 w = p + 0.07 * sin(p.yx * 17.0) + 0.035 * sin(p.yx * 41.0 + p * 13.0), s = vec2(w.x - 0.57735 * w.y, 1.1547 * w.y) / ${TURF.toFixed(1)}, i = floor(s), f = s - i;
+      float h = 6.28319 * hash(vec3(i, f.x + f.y > 1.0 ? 5.0 : 2.0)); // h turns it, and shifts it too
+      mat2 r = mat2(cos(h), sin(h), -sin(h), cos(h)) / m;
+      return textureGrad(uGrass, r * p + h * vec2(3.7, 5.3), r * dFdx(p), r * dFdy(p)).rgb / uGrassMean;
+    }
+    vec3 worn(vec2 p, vec2 kind) { return kind.x < 0.0 ? turf(p, kind.y) : tile(p, kind.y, kind.x); }
     // A canyon bed's colour (sRGB): cream, ochre, rust, deep red or pale pink.
     vec3 bed(float i) { float h = hash(vec3(i, 7.0, 3.0)); return h < 0.2 ? vec3(0.92, 0.8, 0.62) : h < 0.45 ? vec3(0.85, 0.58, 0.3) : h < 0.7 ? vec3(0.72, 0.36, 0.2) : h < 0.85 ? vec3(0.55, 0.22, 0.15) : vec3(0.88, 0.62, 0.55); }
     // Snow's lit and shaded ramp (as src/snow-light.js, per fragment here); color is sRGB, ao and sun 1 for open and lit.
@@ -182,8 +203,7 @@ const landOf = () => new THREE.ShaderMaterial({
       vec3 bounce = vec3(0.5, 0.42, 0.26) * (0.5 - 0.5 * n.y) * 0.5 * ao;
       vec3 c = albedo * (vec3(1.0, 0.9, 0.72) * 1.5 * direct * (0.6 + 0.4 * ao) + sky * 0.6 + bounce);
       c = mix(c, snowLight(n, srgb, ao, lit) * grain, snow);
-      if (uUnder > 0.5) c = sunk(c, vRel); else c = haze(mix(c, DEEP, smoothstep(-1.5, -12.0, vPos.y)), vPos, cameraPosition, uHaze);
-      gl_FragColor = vec4(tone(c), 1.0);
+      gl_FragColor = vec4(uUnder > 0.5 ? tone(sunk(c, vRel)) : finish(mix(c, DEEP, smoothstep(-1.5, -12.0, vPos.y)), vPos, cameraPosition, uHaze, 1.0 / gl_FragCoord.w), 1.0);
       if (uTint > 0.0) {
         vec2 e = min(vTile.xy, 1.0 - vTile.xy) / max(fwidth(vTile.xy), 1e-6);
         gl_FragColor.rgb = mix(gl_FragColor.rgb * mix(vec3(1.0), levelTint(vTile.z), 0.65), levelTint(vTile.z), 1.0 - smoothstep(1.0, 2.0, min(e.x, e.y)));
@@ -192,12 +212,12 @@ const landOf = () => new THREE.ShaderMaterial({
   `,
 })
 
-const water = await makeWater({ sky: shared, glsl: NOISE, url: `/world-v19/${q.get('skyline') ?? 'skyline'}.bin` })
+const water = await makeWater({ sky: shared, glsl: NOISE, url: `/world-v19/${q.get('skyline') ?? guests.skyline}.bin` })
 
 const sky = new THREE.Mesh(new THREE.SphereGeometry(8000, 32, 16), new THREE.ShaderMaterial({
   uniforms: shared, side: THREE.BackSide, depthWrite: false,
   vertexShader: /* glsl */ `varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragmentShader: /* glsl */ `uniform vec3 uSun, uZenith, uHorizon; uniform float uUnder; varying vec3 vDir; ${NOISE} ${MURK} void main() { vec3 d = normalize(vDir); gl_FragColor = vec4(tone(uUnder > 0.5 ? murk(d) : skyColor(d, uSun, uZenith, uHorizon)), 1.0); }`,
+  fragmentShader: /* glsl */ `uniform vec3 uSun, uZenith, uHorizon; uniform float uUnder; varying vec3 vDir; ${NOISE} ${MURK} void main() { vec3 d = normalize(vDir); gl_FragColor = vec4(uUnder > 0.5 ? tone(murk(d)) : finishSky(skyColor(d, uSun, uZenith, uHorizon), d), 1.0); }`,
 }))
 scene.add(sky)
 
@@ -470,7 +490,7 @@ const treeMat = new THREE.ShaderMaterial({
       vec3 n = normalize(vNor), albedo = mix(vec3(0.07, 0.045, 0.03), pow(vTint, vec3(2.2)) * (0.55 + 0.6 * vLeaf.y), vLeaf.x);
       float direct = smoothstep(-0.35, 0.7, dot(n, uSun));
       vec3 c = albedo * (vec3(1.0, 0.9, 0.72) * 1.5 * direct + mix(vec3(0.3, 0.36, 0.5), vec3(0.5, 0.64, 0.9), n.y * 0.5 + 0.5) * 0.55);
-      gl_FragColor = vec4(tone(haze(c, vPos, cameraPosition, uHaze)), 1.0);
+      gl_FragColor = vec4(finish(c, vPos, cameraPosition, uHaze, 1.0 / gl_FragCoord.w), 1.0);
     }
   `,
 })
@@ -598,7 +618,7 @@ function pathLines(positions, color) {
 // Where the water's reflections are captured (scripts/v19-skyline.mjs): a green cube a metre over each probe, a small one for what stands near it and a large one for the land far off.
 let probes = null
 async function makeProbes() {
-  const url = `/world-v19/${q.get('skyline') ?? 'skyline'}-probes.bin`, r = await fetch(url)
+  const url = `/world-v19/${q.get('skyline') ?? guests.skyline}-probes.bin`, r = await fetch(url)
   if (!r.ok || r.headers.get('Content-Type') === 'text/html') throw new Error(`no ${url}. Bake it: node scripts/v19-skyline.mjs`)
   const at = new Float32Array(await r.arrayBuffer()), box = new THREE.BoxGeometry(1, 1, 1), n = at.length / 4, seen = new THREE.InstancedMesh(box, new THREE.MeshBasicMaterial({ color: 0x18d848 }), n), hidden = new THREE.InstancedMesh(box, behind(0x18d848), n), m = new THREE.Matrix4()
   for (let i = 0; i < n; i++) { const [x, y, z, far] = at.subarray(i * 4, i * 4 + 4), s = far ? 2 : 0.8; seen.setMatrixAt(i, m.makeScale(s, s, s).setPosition(x, y + 1, z)) }

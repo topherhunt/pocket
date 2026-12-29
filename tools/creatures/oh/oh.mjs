@@ -10,7 +10,8 @@
  * creatures/<id>.json: { clips: { oh_idle: "<plan>/<clip>" }, tweaks: { oh_idle: {shallow overrides} },
  * own: { oh_attack: {a whole spec} }, touches: [...] }. A slot is named in `clips` or in `own`, not both.
  * `ships: { fly: ["fly"] }` marks the creature approved: the game plays its slots, and each state named here
- * plays the clips listed instead, a current clip or a slot (../ship-roster.mjs).
+ * plays the clips listed instead, a current clip or a slot (../ship-roster.mjs). `candidates: ["oh_attack2"]` names
+ * the slots still to be chosen between, which models.html shows and the game leaves out.
  */
 import fs from 'node:fs'
 import os from 'node:os'
@@ -45,12 +46,13 @@ export function candidateMap(id) {
   const map = JSON.parse(fs.readFileSync(path.join(WORK, id, 'rig-map.json'), 'utf8'))
   if (!fs.existsSync(recipeFile(id))) throw new Error(`no ${recipeFile(id)}`)
   const recipe = JSON.parse(fs.readFileSync(recipeFile(id), 'utf8'))
-  for (const k of Object.keys(recipe)) if (!['clips', 'tweaks', 'own', 'touches', 'ships'].includes(k)) throw new Error(`${id}: unknown key "${k}"`)
-  const { clips = {}, tweaks = {}, own = {}, touches = [], ships = null } = recipe
+  for (const k of Object.keys(recipe)) if (!['clips', 'tweaks', 'own', 'touches', 'ships', 'candidates'].includes(k)) throw new Error(`${id}: unknown key "${k}"`)
+  const { clips = {}, tweaks = {}, own = {}, touches = [], ships = null, candidates = [] } = recipe
   const slots = [...Object.keys(clips), ...Object.keys(own)]
   for (const s of slots) if (!/^oh_[a-z]+\d*$/.test(s)) throw new Error(`${id}: slot "${s}" is not oh_<name>`)
   for (const s of Object.keys(own)) if (clips[s]) throw new Error(`${id}: ${s} is in both clips and own`)
   for (const s of Object.keys(tweaks)) if (!clips[s]) throw new Error(`${id}: tweaks.${s} tunes no library clip`)
+  for (const s of candidates) if (!slots.includes(s)) throw new Error(`${id}: candidates names ${s}, which it has no clip for`)
   const missing = REQUIRED.filter((s) => !slots.includes(s))
   if (missing.length) throw new Error(`${id}: no ${missing.join(', ')}`)
   const idle = map.wings && map.clips.includes('idle') ? currentSpec('idle', map) : {}
@@ -65,6 +67,7 @@ export function candidateMap(id) {
     clipTweaks: tweaks,
     touches,
     ships,
+    candidates,
     ...(map.wings && !map.wings.some((w) => w.fold) ? { wingRest } : {}),
   }
 }

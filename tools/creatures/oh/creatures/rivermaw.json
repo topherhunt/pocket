@@ -2,7 +2,6 @@
  "clips": {
   "oh_idle": "quadruped/low-idle-reptile",
   "oh_walk": "quadruped/low-walk-sprawl",
-  "oh_attack": "quadruped/low-attack-death-roll",
   "oh_flinch": "quadruped/low-flinch",
   "oh_knockdown": "quadruped/low-knockdown-slam",
   "oh_sleep": "quadruped/low-sleep",
@@ -24,7 +23,7 @@
   }
  },
  "own": {
-  "oh_attack2": {
+  "oh_attack": {
    "kind": "pose",
    "note": "Ambush lunge: rocks far back with jaws cocked, holds, hurls itself a third of its length forward, clamps and thrashes the prey side to side, then hops back.",
    "crouch": 0.03,

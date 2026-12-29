@@ -7,7 +7,6 @@
   "oh_sleep": "quadruped/low-sleep",
   "oh_run": "quadruped/low-run-scuttle",
   "oh_knockdown2": "quadruped/low-knockdown-slam",
-  "oh_attack": "quadruped/low-attack-death-roll",
   "oh_alert": "quadruped/lookout",
   "oh_swim": "quadruped/low-swim",
   "oh_swimidle": "quadruped/swim-idle",
@@ -27,7 +26,7 @@
   }
  },
  "own": {
-  "oh_attack2": {
+  "oh_attack": {
    "kind": "pose",
    "note": "Ambush lunge: rocks far back with jaws cocked, holds, hurls itself a third of its length forward, clamps and thrashes the prey side to side, then hops back.",
    "crouch": 0.03,
@@ -735,9 +734,5 @@
    "floor": false
   }
  },
- "ships": {
-  "attack": [
-   "oh_attack2"
-  ]
- }
+ "ships": {}
 }

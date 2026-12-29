@@ -1,4 +1,6 @@
 // How far each point of v19's rock lies from the walkable ground at the top of its wall and at its foot, for the viewer to blend the two textures over (design/pocket/23-terrain-v17.md, The ground's texture). Three-free.
+/** A floor is its biome's ground tile alone and any other face bare rock alone, but for rock this near (m) the ground at the top of its wall or at its foot, which blends from the one to the other. */
+export const BLEND = [3, 1.5]
 export const REACH = 16 // the furthest told (m), packed as a byte b: REACH * (b / 255)^2
 const CELL = 4 // the grid the edges are looked up by (m)
 const BESIDE = 0.5 // an edge within this height (m) of a point is level with it

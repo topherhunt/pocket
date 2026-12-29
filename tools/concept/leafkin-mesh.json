@@ -6,7 +6,7 @@
   "images": [
     {
       "id": "leafkin-hat-house",
-      "heightM": 3.5,
+      "heightM": 4.1,
       "from": [
         {
           "image": "villages-leafkin/leafkin-houses-a.jpg",
@@ -27,11 +27,27 @@
           ]
         }
       ],
-      "prompt": "The first reference picture shows the design of a building in a village of small forest people. The second shows the art style. Draw the building of the first picture by itself, in exactly the art style of the second: the same smooth surfaces, the same simple bark with a few wide grooves, the same giant, thick, plain orange leaves laid like shingles, the same clear colours. The building: a small, low, fat stump house 3.5 m tall, wearing one gigantic battered beige felt hat with a dark brown band as its roof, pulled down at a tilt, with a few leaves poking out under the brim. Two round amber windows. The round-topped plank door is 1.2 m tall, with its sill at ground level. A few fat, blunt roots. The bark is bare and smooth, with two or three small pads of moss."
+      "prompt": "The first reference picture shows the design of a building in a village of small forest people. The second shows the art style. Draw the building of the first picture by itself, in exactly the art style of the second: the same smooth surfaces, the same simple bark with a few wide grooves, the same giant, thick, plain orange leaves laid like shingles, the same clear colours. The building: a small, low, fat stump house 3.5 m tall, wearing one gigantic battered beige felt hat with a dark brown band as its roof, pulled down at a tilt, with a few leaves poking out under the brim. Two round amber windows. The round-topped plank door is 1.2 m tall, with its sill at ground level. A few fat, blunt roots. The bark is bare and smooth, with two or three small pads of moss.",
+      "doors": [
+        {
+          "x": [
+            -0.51,
+            0.58
+          ],
+          "y": [
+            0,
+            1.51
+          ],
+          "z": [
+            0.61,
+            1.19
+          ]
+        }
+      ]
     },
     {
       "id": "leafkin-shield-house",
-      "heightM": 4,
+      "heightM": 4.0,
       "from": [
         {
           "image": "villages-leafkin/leafkin-houses-a.jpg",
@@ -52,11 +68,27 @@
           ]
         }
       ],
-      "prompt": "The first reference picture shows the design of a building in a village of small forest people. The second shows the art style. Draw the building of the first picture by itself, in exactly the art style of the second: the same smooth surfaces, the same simple bark with a few wide grooves, the same giant, thick, plain orange leaves laid like shingles, the same clear colours. The building: a squat, wide, pumpkin-shaped stump house 4 m tall, whose roof of leaves slumps almost to the ground on the left side. Its door is one big, dented, oval, polished brass shield, 1.2 m tall, in a round-topped wooden frame at ground level. Three round amber windows of different sizes, and a short, thick wooden chimney. A few fat, blunt roots. The bark is bare and smooth, with two or three small pads of moss."
+      "prompt": "The first reference picture shows the design of a building in a village of small forest people. The second shows the art style. Draw the building of the first picture by itself, in exactly the art style of the second: the same smooth surfaces, the same simple bark with a few wide grooves, the same giant, thick, plain orange leaves laid like shingles, the same clear colours. The building: a squat, wide, pumpkin-shaped stump house 4 m tall, whose roof of leaves slumps almost to the ground on the left side. Its door is one big, dented, oval, polished brass shield, 1.2 m tall, in a round-topped wooden frame at ground level. Three round amber windows of different sizes, and a short, thick wooden chimney. A few fat, blunt roots. The bark is bare and smooth, with two or three small pads of moss.",
+      "doors": [
+        {
+          "x": [
+            -0.52,
+            0.94
+          ],
+          "y": [
+            0,
+            1.58
+          ],
+          "z": [
+            0.99,
+            1.71
+          ]
+        }
+      ]
     },
     {
       "id": "leafkin-spoon-house",
-      "heightM": 4.2,
+      "heightM": 6.1,
       "from": [
         {
           "image": "villages-leafkin/leafkin-houses-b-clean.jpg",
@@ -77,11 +109,27 @@
           ]
         }
       ],
-      "prompt": "The first reference picture shows the design of a building in a village of small forest people. The second shows the art style. Draw the building of the first picture by itself, in exactly the art style of the second: the same smooth surfaces, the same simple bark with a few wide grooves, the same giant, thick, plain orange leaves laid like shingles, the same clear colours. The building: a fat stump house 4.2 m tall that leans heavily to the left, propped up on that side by one gigantic, thick wooden spoon standing on the ground, its bowl at the top. A big wooden wagon wheel with thick spokes and glowing amber panes is its round window above the door. A roof of giant leaves. The round-topped plank door is 1.2 m tall, with its sill at ground level. A few fat, blunt roots. The bark is bare and smooth, with two or three small pads of moss."
+      "prompt": "The first reference picture shows the design of a building in a village of small forest people. The second shows the art style. Draw the building of the first picture by itself, in exactly the art style of the second: the same smooth surfaces, the same simple bark with a few wide grooves, the same giant, thick, plain orange leaves laid like shingles, the same clear colours. The building: a fat stump house 4.2 m tall that leans heavily to the left, propped up on that side by one gigantic, thick wooden spoon standing on the ground, its bowl at the top. A big wooden wagon wheel with thick spokes and glowing amber panes is its round window above the door. A roof of giant leaves. The round-topped plank door is 1.2 m tall, with its sill at ground level. A few fat, blunt roots. The bark is bare and smooth, with two or three small pads of moss.",
+      "doors": [
+        {
+          "x": [
+            -0.49,
+            0.76
+          ],
+          "y": [
+            0,
+            1.59
+          ],
+          "z": [
+            1.15,
+            1.71
+          ]
+        }
+      ]
     },
     {
       "id": "leafkin-face-house",
-      "heightM": 3.5,
+      "heightM": 5.4,
       "from": [
         {
           "image": "villages-leafkin/leafkin-houses-b-clean.jpg",
@@ -102,11 +150,27 @@
           ]
         }
       ],
-      "prompt": "The first reference picture shows the design of a building in a village of small forest people. The second shows the art style. Draw the building of the first picture by itself, in exactly the art style of the second: the same smooth surfaces, the same simple bark with a few wide grooves, the same giant, thick, plain orange leaves laid like shingles, the same clear colours. The building: a small stump house 3.5 m tall that looks like a surprised face: two big round amber windows side by side for eyes, a little door below them for a mouth, and a floppy fringe of giant leaves for hair. The round-topped plank door is 1.2 m tall, with its sill at ground level. A few fat, blunt roots. The bark is bare and smooth, with two or three small pads of moss."
+      "prompt": "The first reference picture shows the design of a building in a village of small forest people. The second shows the art style. Draw the building of the first picture by itself, in exactly the art style of the second: the same smooth surfaces, the same simple bark with a few wide grooves, the same giant, thick, plain orange leaves laid like shingles, the same clear colours. The building: a small stump house 3.5 m tall that looks like a surprised face: two big round amber windows side by side for eyes, a little door below them for a mouth, and a floppy fringe of giant leaves for hair. The round-topped plank door is 1.2 m tall, with its sill at ground level. A few fat, blunt roots. The bark is bare and smooth, with two or three small pads of moss.",
+      "doors": [
+        {
+          "x": [
+            -0.56,
+            0.73
+          ],
+          "y": [
+            0,
+            1.58
+          ],
+          "z": [
+            1.5,
+            2.1
+          ]
+        }
+      ]
     },
     {
       "id": "leafkin-log-house",
-      "heightM": 2.8,
+      "heightM": 3.6,
       "from": [
         {
           "image": "villages-leafkin/leafkin-houses-b-clean.jpg",
@@ -127,11 +191,27 @@
           ]
         }
       ],
-      "prompt": "The first reference picture shows the design of a building in a village of small forest people. The second shows the art style. Draw the building of the first picture by itself, in exactly the art style of the second: the same smooth surfaces, the same simple bark with a few wide grooves, the same giant, thick, plain orange leaves laid like shingles, the same clear colours. The building: one fat, hollow log lying on its side, 2.8 m tall, resting on four short, thick root stubs, with the round-topped plank door, 1.2 m tall, in its round cut end, its sill almost at the ground. A blanket of giant leaves lies over its back, with one enormous acorn cap on top as a second little roof. One round amber window in its long side, and one big polished brass pan fixed flat against the wall. A few fat, blunt roots. The bark is bare and smooth, with two or three small pads of moss."
+      "prompt": "The first reference picture shows the design of a building in a village of small forest people. The second shows the art style. Draw the building of the first picture by itself, in exactly the art style of the second: the same smooth surfaces, the same simple bark with a few wide grooves, the same giant, thick, plain orange leaves laid like shingles, the same clear colours. The building: one fat, hollow log lying on its side, 2.8 m tall, resting on four short, thick root stubs, with the round-topped plank door, 1.2 m tall, in its round cut end, its sill almost at the ground. A blanket of giant leaves lies over its back, with one enormous acorn cap on top as a second little roof. One round amber window in its long side, and one big polished brass pan fixed flat against the wall. A few fat, blunt roots. The bark is bare and smooth, with two or three small pads of moss.",
+      "doors": [
+        {
+          "x": [
+            -0.55,
+            0.56
+          ],
+          "y": [
+            0.3,
+            1.7
+          ],
+          "z": [
+            1.5,
+            1.98
+          ]
+        }
+      ]
     },
     {
       "id": "leafkin-barrel-house",
-      "heightM": 4.5,
+      "heightM": 6.1,
       "from": [
         {
           "image": "villages-leafkin/leafkin-houses-b-clean.jpg",
@@ -152,11 +232,49 @@
           ]
         }
       ],
-      "prompt": "The first reference picture shows the design of a building in a village of small forest people. The second shows the art style. Draw the building of the first picture by itself, in exactly the art style of the second: the same smooth surfaces, the same simple bark with a few wide grooves, the same giant, thick, plain orange leaves laid like shingles, the same clear colours. The building: a stump house 4.5 m tall with one huge old wooden barrel with two thick iron hoops jammed upright and crooked on top as its upper room, one round amber window in the barrel. A skirt of giant leaves lies where the barrel meets the stump, and a small pointed roof of giant leaves is on top. The round-topped plank door is 1.2 m tall, with its sill at ground level. A few fat, blunt roots. The bark is bare and smooth, with two or three small pads of moss."
+      "prompt": "The first reference picture shows the design of a building in a village of small forest people. The second shows the art style. Draw the building of the first picture by itself, in exactly the art style of the second: the same smooth surfaces, the same simple bark with a few wide grooves, the same giant, thick, plain orange leaves laid like shingles, the same clear colours. The building: a stump house 4.5 m tall with one huge old wooden barrel with two thick iron hoops jammed upright and crooked on top as its upper room, one round amber window in the barrel. A skirt of giant leaves lies where the barrel meets the stump, and a small pointed roof of giant leaves is on top. The round-topped plank door is 1.2 m tall, with its sill at ground level. A few fat, blunt roots. The bark is bare and smooth, with two or three small pads of moss.",
+      "doors": [
+        {
+          "x": [
+            -0.59,
+            0.59
+          ],
+          "y": [
+            0,
+            1.54
+          ],
+          "z": [
+            1.23,
+            1.73
+          ]
+        }
+      ]
+    },
+    {
+      "id": "leafkin-kettle-house",
+      "heightM": 6.2,
+      "model": "google/gemini-nano-banana-3",
+      "prompt": "A small, comical home about 5 m tall in a village of small forest people, made from one single tall tree stump: one unbroken trunk of bark running from the roots right up to the roof, bending gently to one side like an elbow, with the grooves of the bark flowing continuously the whole way up. A single thick skirt of giant leaves wraps round the middle of the trunk, tight against it, with the same trunk plainly carrying on above and below it, just as wide. On top is a floppy roof of giant leaves. A big round copper kettle is fixed firmly to the upper wall, and a short fat copper chimney stands in the roof. A round-topped plank door with its sill at ground level, one round window beside it and one round window above the skirt of leaves. A few fat, blunt roots.",
+      "doors": [
+        {
+          "x": [
+            -0.38,
+            0.81
+          ],
+          "y": [
+            0,
+            1.46
+          ],
+          "z": [
+            1.22,
+            1.73
+          ]
+        }
+      ]
     },
     {
       "id": "leafkin-trading-post",
-      "heightM": 6,
+      "heightM": 4.6,
       "from": {
         "image": "villages-leafkin/leafkin-kettle-house.jpg",
         "crop": [
@@ -166,7 +284,23 @@
           1376
         ]
       },
-      "prompt": "The reference picture shows a home in a village of small forest people. Draw a different building of the same village in exactly the same art style: the same smooth surfaces, the same simple bark with a few wide grooves, the same giant, thick, plain orange leaves laid like shingles, the same clear colours. The building: a fat, leaning stump 6 m tall, the village trading post, under a big floppy roof of giant leaves. Beside its door is a wide serving opening with a thick wooden counter, under one big, thick, sagging red-and-white striped awning whose two posts are short and fat; the back of the opening is closed by solid shelves. One huge polished brass bell is fixed against the wall under the eaves, and one giant silver spoon is fixed flat on the bark. Two round amber windows. The round-topped plank door is 1.2 m tall, with its sill at ground level. A few fat, blunt roots. The bark is bare and smooth, with two or three small pads of moss."
+      "prompt": "The reference picture shows a home in a village of small forest people. Draw a different building of the same village in exactly the same art style: the same smooth surfaces, the same simple bark with a few wide grooves, the same giant, thick, plain orange leaves laid like shingles, the same clear colours. The building: a fat, leaning stump 6 m tall, the village trading post, under a big floppy roof of giant leaves. Beside its door is a wide serving opening with a thick wooden counter, under one big, thick, sagging red-and-white striped awning whose two posts are short and fat; the back of the opening is closed by solid shelves. One huge polished brass bell is fixed against the wall under the eaves, and one giant silver spoon is fixed flat on the bark. Two round amber windows. The round-topped plank door is 1.2 m tall, with its sill at ground level. A few fat, blunt roots. The bark is bare and smooth, with two or three small pads of moss.",
+      "doors": [
+        {
+          "x": [
+            -0.79,
+            0.53
+          ],
+          "y": [
+            0,
+            1.47
+          ],
+          "z": [
+            1.19,
+            1.69
+          ]
+        }
+      ]
     },
     {
       "id": "leafkin-alchemist",
@@ -200,7 +334,7 @@
     },
     {
       "id": "leafkin-elder-hall",
-      "heightM": 8,
+      "heightM": 6.9,
       "from": {
         "image": "villages-leafkin/leafkin-kettle-house.jpg",
         "crop": [
@@ -210,11 +344,27 @@
           1376
         ]
       },
-      "prompt": "The reference picture shows a home in a village of small forest people. Draw a different building of the same village in exactly the same art style: the same smooth surfaces, the same simple bark with a few wide grooves, the same giant, thick, plain orange leaves laid like shingles, the same clear colours. The building: the elder's great hall, 8 m tall: a massive stump under a broad skirt of giant leaves, with two very fat, blunt upper branches that grip one enormous old bronze church bell, plain and green with age, and hold it up like a crown, its rim resting on the roof. The branches press tight against the bell. The bell is smooth and undecorated. A round copper arch frames the door, and there are three round amber windows. The round-topped plank door is 1.2 m tall, with its sill at ground level. A few fat, blunt roots. The bark is bare and smooth, with two or three small pads of moss."
+      "prompt": "The reference picture shows a home in a village of small forest people. Draw a different building of the same village in exactly the same art style: the same smooth surfaces, the same simple bark with a few wide grooves, the same giant, thick, plain orange leaves laid like shingles, the same clear colours. The building: the elder's great hall, 8 m tall: a massive stump under a broad skirt of giant leaves, with two very fat, blunt upper branches that grip one enormous old bronze church bell, plain and green with age, and hold it up like a crown, its rim resting on the roof. The branches press tight against the bell. The bell is smooth and undecorated. A round copper arch frames the door, and there are three round amber windows. The round-topped plank door is 1.2 m tall, with its sill at ground level. A few fat, blunt roots. The bark is bare and smooth, with two or three small pads of moss.",
+      "doors": [
+        {
+          "x": [
+            -0.42,
+            0.64
+          ],
+          "y": [
+            0,
+            1.48
+          ],
+          "z": [
+            1.39,
+            1.81
+          ]
+        }
+      ]
     },
     {
       "id": "leafkin-inn",
-      "heightM": 10,
+      "heightM": 8.9,
       "from": [
         {
           "image": "villages-leafkin/leafkin-inns.jpg",
@@ -235,7 +385,23 @@
           ]
         }
       ],
-      "prompt": "The first reference picture shows the design of a building in a village of small forest people. The second shows the art style. Draw the building of the first picture by itself, in exactly the art style of the second: the same smooth surfaces, the same simple bark with a few wide grooves, the same giant, thick, plain orange leaves laid like shingles, the same clear colours. The building: the village's grand inn, 10 m tall: a colossal stump twisting upward in three swelling tiers, each with its own skirt of giant leaves. A giant, round, polished copper kettle with one round amber window sits firmly on a thick wooden ledge against the upper tier. A short, crooked tower on the roof carries one big lit golden lantern standing on its very top. Round amber windows on every storey. A round-topped double plank door only 1.2 m tall, very small against the great trunk, with its sill at ground level. A few fat, blunt roots. The bark is bare and smooth, with two or three small pads of moss."
+      "prompt": "The first reference picture shows the design of a building in a village of small forest people. The second shows the art style. Draw the building of the first picture by itself, in exactly the art style of the second: the same smooth surfaces, the same simple bark with a few wide grooves, the same giant, thick, plain orange leaves laid like shingles, the same clear colours. The building: the village's grand inn, 10 m tall: a colossal stump twisting upward in three swelling tiers, each with its own skirt of giant leaves. A giant, round, polished copper kettle with one round amber window sits firmly on a thick wooden ledge against the upper tier. A short, crooked tower on the roof carries one big lit golden lantern standing on its very top. Round amber windows on every storey. A round-topped double plank door only 1.2 m tall, very small against the great trunk, with its sill at ground level. A few fat, blunt roots. The bark is bare and smooth, with two or three small pads of moss.",
+      "doors": [
+        {
+          "x": [
+            -0.57,
+            0.68
+          ],
+          "y": [
+            0,
+            1.46
+          ],
+          "z": [
+            1.59,
+            1.97
+          ]
+        }
+      ]
     }
   ]
 }

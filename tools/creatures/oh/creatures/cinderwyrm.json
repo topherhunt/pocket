@@ -37,11 +37,7 @@
    "crouch": 0.12
   }
  },
- "ships": {
-  "attack": [
-   "oh_attack"
-  ]
- },
+ "ships": {},
  "own": {
   "oh_attack2": {
    "kind": "pose",
@@ -3321,5 +3317,13 @@
     }
    ]
   }
- }
+ },
+ "candidates": [
+  "oh_attack2",
+  "oh_attack3",
+  "oh_attack4",
+  "oh_attack5",
+  "oh_attack6",
+  "oh_attack7"
+ ]
 }

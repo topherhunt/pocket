@@ -10,8 +10,8 @@ export const COVER = {
   fern: { step: 1.6, side: 16, full: 26, reach: 65, mesh: 24 },
   bush: { step: 4.5, side: 32, full: 170, reach: 170, mesh: 34 },
 }
-/** Numbers a thing takes in a square's list: its 3 x 3 turn and scale by columns, its place, its colour and how far off it is last drawn. */
-export const STRIDE = 16
+/** Numbers a thing takes in a square's list: its 3 x 3 turn and scale by columns, its place, its colour, how far off it is last drawn and how much lighter or darker than its foot a grass blade's tip is (1 for the rest). */
+export const STRIDE = 17
 const PEBBLE_M = [0.06, 0.3], PEBBLE_SEEN = 90 // metres across, and how many of its own widths off one still shows
 const PEBBLES = { canyon: 0.8, forest: 0.8, jungle: 0.8, desert: 0.12, snow: 0.09, swamp: 0.13 } // the share of places that hold one where they gather
 const GRASS = { forest: 0.85, jungle: 0.9, swamp: 0.75 }, FERNS = { forest: 0.4, jungle: 0.65, swamp: 0.4 }, BUSHES = { desert: 0.4, canyon: 0.45 }
@@ -36,9 +36,9 @@ export function share(kind, x, z, g, shade) {
   return off(0.7, 1.6) * Math.max(0.85 * wall * patch(x, z, 7, 507, -0.25, 0.1), 0.8 * smoothstep(0.25, 0.6, shade) * patch(x, z, 4, 508, -0.5, 0), 0.8 * patch(x, z, biome === 'snow' ? 7 : 5, 509, 0.34, 0.5))
 }
 
-/** The square (i, j) of `kind`: a Float32Array of STRIDE numbers for each thing on it. `ground` is a CoverGround, `stands` a Stands, `scales` a bush's [least, most] size and `tones` `{ grass, pebble }`, biome name to the colours one may be; grass with none there takes the ground's. */
-export function coverSquare(kind, i, j, { ground, stands, scales, tones }) {
-  const { step, side, full, reach } = COVER[kind], salt = 600 + 20 * Object.keys(COVER).indexOf(kind), out = [], s = [0, 0, 0, 0]
+/** The square (i, j) of `kind`: a Float32Array of STRIDE numbers for each thing on it. `ground` is a CoverGround, `stands` a Stands, `scales` a bush's [least, most] size and `tones` `{ grass, pebble }`, biome name to the colours one may be; grass with none there takes the ground's; `tip(rand)` gives a tuft's tips. */
+export function coverSquare(kind, i, j, { ground, stands, scales, tones, tip }) {
+  const { step, side, full, reach } = COVER[kind], salt = 600 + 20 * Object.keys(COVER).indexOf(kind), out = [], s = []
   const first = (v) => Math.ceil((v * side) / step - 1), last = (v) => Math.floor(((v + 1) * side) / step)
   for (let b = first(j); b <= last(j); b++) for (let a = first(i); a <= last(i); a++) {
     const x = (a + rand2(a, b, salt)) * step, z = (b + rand2(a, b, salt + 1)) * step, roll = (k) => rand2(a, b, salt + 2 + k)
@@ -48,22 +48,24 @@ export function coverSquare(kind, i, j, { ground, stands, scales, tones }) {
     const { shade, blocked } = stands.at(x, z, kind === 'bush' ? 1.2 : 0)
     if (blocked || roll(0) >= share(kind, x, z, g, shade)) continue
     if (!ground.surface(g.pack, x, z, s) || s[2] < (kind === 'bush' ? 0.86 : 0.8) || (kind !== 'pebble' && (s[0] < 1.6 || g.pool < DRY)) || s[0] < 0.2) continue
-    const name = NAMES[g.biome], yaw = roll(1) * Math.PI * 2, tone = (list, k) => (list ? list[Math.floor(roll(k) * list.length)] : ground.colour(g.pack, x, z))
-    let size = [1, 1, 1], sunk = 0, colour = [1, 1, 1], lean = 1, seen = Math.min(reach, full / (1e-6 + roll(2)))
+    const name = NAMES[g.biome], yaw = roll(1) * Math.PI * 2, tone = (list, k) => (list ? list[Math.floor(roll(k) * list.length)] : ground.colour(g.pack, x, z, s))
+    let size = [1, 1, 1], sunk = 0, colour = [1, 1, 1], lean = 1, tips = 1, seen = Math.min(reach, full / (1e-6 + roll(2)))
     if (kind === 'grass') {
       const k = 0.8 + 0.55 * roll(3), light = 0.85 + 0.3 * roll(4)
-      size = [k, k, k]; sunk = 0.03; lean = 0.6; colour = tone(tones.grass[name], 5).map((c) => c * light)
+      size = [k, k, k]; sunk = 0.03; lean = 0.6; colour = (EVEN.has(name) ? ground.turf(g.pack, x, z) : tone(tones.grass[name], 5)).map((c) => c * light)
+      let n = 6
+      tips = tip(() => roll(n++))
     } else if (kind === 'fern') { const k = 0.9 + 0.9 * roll(3); size = [k, k, k]; sunk = 0.02; lean = 0.4 }
     else if (kind === 'bush') { const k = between(scales, roll(3)); size = [k, k, k]; lean = 0.8 }
     else {
       const m = between(PEBBLE_M, roll(3) ** 2), long = 0.75 + 0.5 * roll(4), light = 0.8 + 0.4 * roll(6)
-      size = [m * long, m * (0.55 + 0.55 * roll(5)), m / long]; sunk = 0.06 * size[1]; colour = cued(tone(tones.pebble[name], 7), roll(8) < 0.5 ? 0.6 + 0.4 * roll(8) : 0, ground.colour(g.pack, x, z)).map((c) => c * light); seen = Math.min(seen, m * PEBBLE_SEEN)
+      size = [m * long, m * (0.55 + 0.55 * roll(5)), m / long]; sunk = 0.06 * size[1]; colour = cued(tone(tones.pebble[name], 7), roll(8) < 0.5 ? 0.6 + 0.4 * roll(8) : 0, ground.colour(g.pack, x, z, s)).map((c) => c * light); seen = Math.min(seen, m * PEBBLE_SEEN)
     }
     // Its up leans from upright toward the ground's normal by `lean`; then it is turned about that.
     let [ux, uy, uz] = [s[1] * lean, 1 + (s[2] - 1) * lean, s[3] * lean]
     const l = Math.hypot(ux, uy, uz); ux /= l; uy /= l; uz /= l
     const c = Math.cos(yaw), q = Math.sin(yaw), t = -(c * ux + q * uz) / uy, m = Math.hypot(c, t, q), xx = c / m, xy = t / m, xz = q / m
-    out.push(xx * size[0], xy * size[0], xz * size[0], ux * size[1], uy * size[1], uz * size[1], (xy * uz - xz * uy) * size[2], (xz * ux - xx * uz) * size[2], (xx * uy - xy * ux) * size[2], x, s[0] - sunk, z, ...colour, seen)
+    out.push(xx * size[0], xy * size[0], xz * size[0], ux * size[1], uy * size[1], uz * size[1], (xy * uz - xz * uy) * size[2], (xz * ux - xx * uz) * size[2], (xx * uy - xy * ux) * size[2], x, s[0] - sunk, z, ...colour, seen, tips)
   }
   return new Float32Array(out)
 }

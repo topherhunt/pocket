@@ -17,7 +17,7 @@ import { TEX_SIZE } from './textures.js'
 import { applyGlow, glowTime } from './creature-glow.js'
 import { SPOTS } from './pocket/eggs.js'
 import { SKIN_PX, eggShape, eggSkin, eggWear } from './pocket/egg-look.js'
-import { creatureMarionette, personMarionette } from './models-marionette.js'
+import { creatureMarionette, personMarionette, turnOf } from './models-marionette.js'
 import { mossStates, natureCard, natureMesh } from './models-nature.js'
 import { commentButton } from './models-comments.js'
 
@@ -135,7 +135,7 @@ function vatBody(kit, key, clipName) {
     A.setXYZW(0, clip.start, clip.loop ? clip.frames : -clip.frames, at, body.joints)
     A.needsUpdate = true
   }
-  return { root: mesh, tick, frame: vatFrame(body), stats: vatStats(kit, key), dispose: () => g.dispose() }
+  return { root: mesh, tick, turn: turnOf(clip.dur, clip.loop) / clip.rate, frame: vatFrame(body), stats: vatStats(kit, key), dispose: () => g.dispose() }
 }
 
 // A GLB is loaded once and cloned per view; its materials become the game's matte Lambert, which also keeps TRELLIS's guessed metalness from
@@ -196,7 +196,8 @@ function glbBody(gltf, clipName, hold = null) {
     if (hold !== null && at > clip.duration + hold) { at = 0; action.reset() }
     mixer?.update(dt)
   }
-  return { root, tick, frame: gltf.frame, stats: gltf.stats, dispose: () => mixer?.stopAllAction() }
+  const restart = () => { at = 0; action.reset() }
+  return { root, tick, ...(clip && { turn: turnOf(clip.duration, hold === null), restart }), frame: gltf.frame, stats: gltf.stats, dispose: () => mixer?.stopAllAction() }
 }
 
 /** How a body in `box` is framed, the height of its `floor`, and how far from its middle the sheet under a tree reaches. */
@@ -247,7 +248,7 @@ async function clipsOf(a) {
   if (a.view.code === 'egg') return EGGS.map((e) => `${eggLabel(e)} ${e.seed}`)
   if (a.view.vat) {
     const { clips } = (await rosterKit()).roster.forms[a.view.vat], names = Object.keys(clips)
-    const own = a.oh ? names.filter((c) => !clips[c].src.startsWith('oh_')) : names // a candidate slot shows the rest
+    const own = a.oh && !a.oh.only ? names.filter((c) => !clips[c].src.startsWith('oh_')) : names // a candidate slot shows the rest
     return own.filter((c) => !names.some((o) => o !== c && !(o === 'run' || o === 'sleep') && (c === 'run' || c === 'sleep') && clips[o].src === clips[c].src && clips[o].rate === clips[c].rate))
   }
   const names = (await loadGlb(a.view.glb)).animations.map((c) => c.name)
@@ -261,12 +262,13 @@ async function makeBody(a, clip) {
   return glbBody(await loadGlb(a.view.glb), clip)
 }
 
-// Candidate clips (tools/creatures/oh), each shown after the clip it would replace.
-const BESIDE = { idle: ['idle'], walk: ['walk'], run: ['run'], fly: ['fly'], swim: ['swim'], 'swim-idle': ['swimidle'], attack: ['attack'], hit: ['flinch', 'knockdown'], alert: ['alert'], sleep: ['sleep'], graze: ['eat'] }
+// The slots of a moving being in page order; its other clips come after, each a slot of its own but for a trailing number.
+const SLOTS = ['idle', 'walk', 'run', 'fly', 'swim', 'swim-idle', 'attack', 'hit', 'knockdown', 'alert', 'sleep', 'graze']
+const OH_SLOT = { swimidle: 'swim-idle', flinch: 'hit', eat: 'graze' } // where a candidate's name is not its slot's
 const OH_LOOPS = ['idle', 'walk', 'run', 'fly', 'swim', 'swimidle', 'alert', 'sleep', 'eat']
 const ohKind = (clip) => /^oh_([a-z]+)\d*$/.exec(clip)[1]
 const ohBody = async (a, clip) => {
-  const gltf = await loadGlb(a.oh)
+  const gltf = await loadGlb(a.oh.glb)
   const body = glbBody(gltf, clip, OH_LOOPS.includes(ohKind(clip)) ? null : 0.8)
   return { ...body, stats: vatStats(await rosterKit(), a.view.vat), frame: travelFrame(gltf, clip) }
 }
@@ -281,17 +283,27 @@ function travelFrame(gltf, clipName) {
   return frameOf(box, floor)
 }
 
-/** A creature's current clips, each followed by its candidates. */
-async function withCandidates(a, clips) {
-  const left = (await loadGlb(a.oh)).animations.map((c) => c.name)
-  const placed = Object.entries(BESIDE).flatMap(([was, kinds]) => {
-    const mine = left.filter((c) => kinds.includes(ohKind(c))).sort((x, y) => kinds.indexOf(ohKind(x)) - kinds.indexOf(ohKind(y)) || x.localeCompare(y))
-    return [...clips.filter((c) => c === was), ...mine]
-  })
-  const rest = clips.filter((c) => !(c in BESIDE))
-  const stray = left.filter((c) => !placed.includes(c))
-  if (stray.length) throw new Error(`${a.id}: no place for ${stray.join(', ')}`)
-  return [...placed, ...rest]
+/** The candidate clips (tools/creatures/oh) that wait for a choice. */
+async function candidatesOf(a) {
+  const names = (await loadGlb(a.oh.glb)).animations.map((c) => c.name)
+  if (!a.oh.only) return names
+  const unbuilt = a.oh.only.filter((c) => !names.includes(c))
+  if (unbuilt.length) throw new Error(`${a.id}: ${unbuilt.join(', ')} not built: run node tools/creatures/oh/oh.mjs build ${a.id}`)
+  return a.oh.only
+}
+
+/** `clips` by the slot they fill, `[[slot, clips]]`: a moving being's versions of one move together, the ones in the game first. */
+function bySlot(a, clips) {
+  if (a.kind !== 'creature' && a.kind !== 'npc') return clips.map((c) => [c, [c]])
+  const slots = new Map()
+  for (const c of clips) {
+    const slot = c.startsWith('oh_') ? OH_SLOT[ohKind(c)] ?? ohKind(c) : c.replace(/\d+$/, '')
+    if (c.startsWith('oh_') && !SLOTS.includes(slot)) throw new Error(`${a.id}: no place for ${c}`)
+    if (!slots.has(slot)) slots.set(slot, [])
+    slots.get(slot).push(c)
+  }
+  const rank = (slot) => (SLOTS.includes(slot) ? SLOTS.indexOf(slot) : SLOTS.length)
+  return [...slots].sort(([x], [y]) => rank(x) - rank(y))
 }
 
 /** The marionette of a creature or person: `{ clips, make( clip ) }`, photographed once a visit. */
@@ -523,7 +535,7 @@ applyFilters()
 
 // A moving being is drawn in the world as its LOD0, then its marionette; its card is a still for menus and runes. All else is its LOD0, then its card (design/05-rendering.md).
 const MODES = { lod0: 'LOD0', lod1: 'LOD1', lod2: 'LOD2', marionette: 'marionette', card: 'far card', dense: 'source mesh' }
-const modesOf = (a) => [...Array.from({ length: a.lods }, (_, i) => `lod${i}`), ...(a.marionette ? ['marionette'] : []), ...(a.card ? ['card'] : []), ...(a.dense ? ['dense'] : [])]
+const modesOf = (a, slot = null) => slot ? ['lod0', ...(a.marionette ? ['marionette'] : [])] : [...Array.from({ length: a.lods }, (_, i) => `lod${i}`), ...(a.marionette ? ['marionette'] : []), ...(a.card ? ['card'] : []), ...(a.dense ? ['dense'] : [])]
 let mode = 'lod0'
 
 const detailOrbit = { ...START_ORBIT }
@@ -532,11 +544,17 @@ let focused = null // the detail cell clicked last
 let detailOpen = false
 let openToken = 0
 let listY = 0, lastId = null // where the list was scrolled when a detail opened, and the asset seen last
+let settled = false // whether every view of the detail on show is up
+let opened = null, detailY = 0 // the { id, slot } on show, and where its asset's page was scrolled when a slot's page opened
+
+/** The hash as `{ id, slot }`: `#<id>` an asset's page, `#<id>/<slot>` every version of one of its moves. */
+const here = () => { const [id, slot = null] = decodeURIComponent(location.hash.slice(1)).split('/'); return { id, slot } }
 const WIRE = new THREE.MeshBasicMaterial({ color: 0x000000, wireframe: true, transparent: true, opacity: 0.35 })
 
-// A view: one body in its own scene, drawn into `el`'s rectangle by `orbit`.
-function makeView(el, a, body, orbit) {
-  return { el, scene: makeScene(a, body), body, orbit, face: faceOf(a), camera: new THREE.PerspectiveCamera(30, 1, 0.01, 100) }
+// A view, drawn into `el`'s rectangle by `orbit`: `bodies` each in its own scene, played in turn with `onTurn` told which starts.
+function makeView(el, a, bodies, orbit, onTurn = null) {
+  const takes = bodies.map((body) => ({ body, scene: makeScene(a, body) }))
+  return { el, takes, now: 0, at: 0, get body() { return takes[this.now].body }, get scene() { return takes[this.now].scene }, orbit, onTurn, face: faceOf(a), camera: new THREE.PerspectiveCamera(30, 1, 0.01, 100) }
 }
 
 // The triangles over a static mesh; a skinned or VAT body moves out from under a still overlay, so it gets none.
@@ -568,10 +586,14 @@ function sharedBadge({ name, with: others }) {
 }
 const hideTip = () => $('#tip')?.remove()
 
-/** Open `id`, or swap the open detail to it: only opening from the list starts the orbit afresh. The orbit is in units of the asset's own
+/** Open `id`, or the page of one `slot` of it, or swap the open detail to it: only opening from the list starts the orbit afresh. The orbit is in units of the asset's own
  * framing, so a hut and an inn held at one orbit fill the view alike. */
-async function openDetail(id, keepScroll = false) {
+async function openDetail(id, slot, keepScroll = false) {
   const token = ++openToken
+  settled = false
+  const same = opened?.id === id, returning = same && opened.slot && !slot
+  if (same && !opened.slot && slot) detailY = $('#detail').scrollTop
+  opened = { id, slot }
   closeDetail(false)
   if (!detailOpen) { listY = scrollY; Object.assign(detailOrbit, START_ORBIT) }
   lastId = id
@@ -581,6 +603,7 @@ async function openDetail(id, keepScroll = false) {
   if (!keepScroll) $('#detail').scrollTop = 0
   const a = byId.get(id)
   if (!a) throw new Error(`assets: no asset "${id}"`)
+  $('.qa-back').textContent = slot ? `Back to ${a.name}` : 'Back to all'
 
   const head = $('.qa-head')
   if (a.image) { const img = h('img'); img.src = a.image; head.append(img) }
@@ -588,7 +611,7 @@ async function openDetail(id, keepScroll = false) {
   const batch = BATCHES.find((b) => b.n === a.batch)
   const facts = [kindName(a.kind), a.biome, a.plan, ...Object.entries(a.info).map(([k, v]) => `${k} ${v}`), `stage: ${a.stage}`, batch && `batch ${batch.n} (${batch.date})`, a.remeshed ? `remeshed ${a.remeshed}` : (a.view?.glb || a.view?.vat) && 'not remeshed yet'].filter(Boolean)
   const stats = h('p', 'stats qa-stats')
-  text.append(h('h2', '', a.name), h('div', 'dim', `${a.id} -- ${facts.join(' / ')}`), stats)
+  text.append(h('h2', '', slot ? `${a.name}: ${slot}` : a.name), h('div', 'dim', `${a.id} -- ${facts.join(' / ')}`), stats)
   if (a.prompt) text.append(h('p', 'dim', a.prompt))
   if (a.view?.glb) text.append(h('p', 'dim', a.view.glb))
   head.append(text)
@@ -596,34 +619,58 @@ async function openDetail(id, keepScroll = false) {
   const lods = $('.qa-lods')
   const box = $('#clips')
   if (!a.view) { box.append(h('div', 'dim', a.stage === 'slot' ? 'A slot: nothing generated yet.' : 'Concept art only: no mesh yet.')); return }
-  const modes = modesOf(a)
+  const modes = modesOf(a, slot)
   if (!modes.includes(mode)) mode = 'lod0'
   for (const m of modes) {
     const b = h('button', `qa-lod-${m}${m === mode ? ' on' : ''}`, MODES[m])
-    b.addEventListener('click', () => { mode = m; openDetail(id, true) })
+    b.addEventListener('click', () => { mode = m; route(true) })
     lods.append(b)
   }
 
-  const show = (body, label, clip) => {
+  const show = (body, label, clip, note) => {
     const cell = h('div', clip ? `cell qa-cell-${clip}` : 'cell')
     const view = h('div', 'view qa-clip')
     view.append(commentButton({ asset: id, ...(clip && { clip }) }, clip ? `${a.name}: ${clip}` : a.name))
     if (clip && a.shared?.[clip]) view.append(sharedBadge(a.shared[clip]))
-    cell.append(view, h('div', 'label', label))
+    const chin = h('div', 'label')
+    chin.append(h('span', 'qa-name', label))
+    if (note) chin.append(h('span', 'dim qa-standing', note))
+    cell.append(view, chin)
     box.append(cell)
-    detailViews.push(makeView(view, a, body, detailOrbit))
+    detailViews.push(makeView(view, a, [body], detailOrbit))
+  }
+  /** One cell for a slot with several versions, which plays them in turn and opens the page of them. */
+  const showVersions = (name, clips, bodies) => {
+    const cell = h('div', `cell versions qa-versions qa-cell-${name}`)
+    const view = h('div', 'view qa-clip')
+    view.append(commentButton({ asset: id, clip: `${name} (all versions)` }, `${a.name}: every ${name}`))
+    const chin = h('a', 'label qa-open-versions'), playing = h('span', 'dim', clips[0])
+    chin.href = cell.dataset.href = `#${id}/${name}`
+    chin.append(h('span', 'qa-name', `${name}: ${clips.length} versions ›`), playing)
+    cell.append(view, chin)
+    box.append(cell)
+    detailViews.push(makeView(view, a, bodies, detailOrbit, (i) => { playing.textContent = clips[i] }))
   }
   if (mode === 'lod0' || mode === 'marionette' || (mode === 'card' && a.view.nature)) {
     const puppet = mode === 'marionette' ? await marionetteOf(a) : null
-    const current = puppet ? puppet.clips : await clipsOf(a), clips = mode === 'lod0' && a.oh ? await withCandidates(a, current) : current
+    const current = puppet ? puppet.clips : await clipsOf(a), clips = mode === 'lod0' && a.oh ? [...current, ...await candidatesOf(a)] : current
     if (token !== openToken) return
-    box.classList.toggle('one', clips.length <= 1)
-    for (const clip of clips.length ? clips : [null]) {
-      const body = puppet ? puppet.make(clip) : clip?.startsWith('oh_') ? await ohBody(a, clip) : mode === 'card' ? await cardOf(a, clip) : await makeBody(a, clip)
-      if (token !== openToken) { body.dispose(); return }
+    const slots = bySlot(a, clips), versions = slot && slots.find(([name]) => name === slot)?.[1]
+    if (slot && !versions) throw new Error(`${a.name} has no "${slot}": it has ${slots.map(([name]) => name).join(', ')}`)
+    const cells = versions ? versions.map((clip) => [clip, [clip]]) : slots.length ? slots : [[null, [null]]]
+    box.classList.toggle('one', cells.length === 1)
+    for (const [name, takes] of cells) {
+      const bodies = []
+      for (const clip of takes) {
+        bodies.push(puppet ? puppet.make(clip) : clip?.startsWith('oh_') ? await ohBody(a, clip) : mode === 'card' ? await cardOf(a, clip) : await makeBody(a, clip))
+        if (token !== openToken) { for (const b of bodies) b.dispose(); return }
+      }
+      const [body] = bodies, [clip] = takes
       stats.textContent = mode !== 'lod0' ? body.stats : `LOD0: ${body.stats}${a.bytes ? ` · ${Math.round(a.bytes / 1024)} KB on disk` : ''}`
-      show(body, clip ?? (mode === 'card' ? MODES.card : 'static mesh'), clip)
+      if (takes.length > 1) showVersions(name, takes, bodies)
+      else show(body, clip ?? (mode === 'card' ? MODES.card : 'static mesh'), clip, versions && a.kind === 'creature' && (clip.startsWith('oh_') ? 'candidate' : 'in the game'))
     }
+    if (returning) $('#detail').scrollTo({ top: detailY, behavior: 'instant' })
   } else {
     const mesh = mode.startsWith('lod'), body = mesh ? await natureBody(a.view.nature, Number(mode[3])) : mode === 'card' ? await cardOf(a) : glbBody(await loadGlb(a.dense), null)
     if (token !== openToken) { body.dispose(); return }
@@ -632,10 +679,11 @@ async function openDetail(id, keepScroll = false) {
     show(body, MODES[mode])
   }
   showWire($('.qa-wire').checked)
+  settled = true
 }
 
 function closeDetail(leave = true) {
-  for (const v of detailViews) { v.body.dispose(); disposeFloor(v.scene) }
+  for (const { body, scene } of detailViews.flatMap((v) => v.takes)) { body.dispose(); disposeFloor(scene) }
   detailViews = []
   focused = null
   hideTip()
@@ -646,6 +694,7 @@ function closeDetail(leave = true) {
   if (!leave) return
   openToken++
   detailOpen = false
+  opened = null
   $('#detail').classList.remove('open')
   document.body.style.overflow = ''
   // Leaving through '#' jumps the list to its top; put it back, and bring the asset seen last into view if Prev/Next moved off it.
@@ -670,7 +719,14 @@ function draw(nowMs) {
   for (const v of detailViews) {
     const r = v.el.getBoundingClientRect()
     if (r.bottom <= top || r.top >= H || r.right <= 0 || r.left >= W) continue
-    v.body.tick(t, dt)
+    v.at += dt
+    if (v.takes.length > 1 && v.at >= v.body.turn) {
+      v.at = 0
+      v.now = (v.now + 1) % v.takes.length
+      v.body.restart?.()
+      v.onTurn(v.now)
+    }
+    v.body.tick(v.takes.length > 1 ? v.at : t, dt)
     aim(v.camera, v.body.frame, v.orbit, v.face, r.width / r.height)
     v.body.face?.(v.camera)
     const clipTop = Math.max(r.top, top)
@@ -682,7 +738,7 @@ function draw(nowMs) {
 requestAnimationFrame(draw)
 
 // Every detail view shares one orbit: a drag turns and a shift-drag pans them all. The wheel zooms them only over the cell clicked last; anywhere else it scrolls the page.
-let drag = null
+let drag = null, dragged = false // whether the press last begun has moved far enough to be a turn and not a click
 document.addEventListener('pointerdown', (e) => {
   focused?.classList.remove('focused')
   focused = e.target.closest('#clips .cell')
@@ -691,12 +747,14 @@ document.addEventListener('pointerdown', (e) => {
 $('#clips').addEventListener('pointerdown', (e) => {
   const view = e.target.closest('.view')
   if (!view) return
-  drag = { x: e.clientX, y: e.clientY, pan: e.shiftKey, h: view.getBoundingClientRect().height }
+  dragged = false
+  drag = { x: e.clientX, y: e.clientY, from: [e.clientX, e.clientY], pan: e.shiftKey, h: view.getBoundingClientRect().height }
   view.setPointerCapture(e.pointerId)
 })
 $('#clips').addEventListener('pointermove', (e) => {
   if (!drag) return
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y
+  if (Math.hypot(e.clientX - drag.from[0], e.clientY - drag.from[1]) > 4) dragged = true
   if (drag.pan) { detailOrbit.panX += dx / drag.h; detailOrbit.panY += dy / drag.h }
   else {
     detailOrbit.theta += dx * 0.01
@@ -718,36 +776,41 @@ $('#clips').addEventListener('wheel', (e) => {
   detailOrbit.panX = u - (u - detailOrbit.panX) / k
   detailOrbit.panY = v + (detailOrbit.panY - v) / k
 }, { passive: false })
+$('#clips').addEventListener('click', (e) => {
+  const cell = e.target.closest('.versions')
+  if (cell && !dragged && e.target === cell.querySelector('.view')) location.hash = cell.dataset.href
+})
 $('#clips').addEventListener('dblclick', () => Object.assign(detailOrbit, START_ORBIT))
 $('.qa-wire').addEventListener('change', (e) => showWire(e.target.checked))
 
 const step = (by) => {
-  const at = shown.findIndex((a) => a.id === location.hash.slice(1))
+  const { id } = here(), at = shown.findIndex((a) => a.id === id)
   if (at >= 0 && shown.length) location.hash = shown[(at + by + shown.length) % shown.length].id
 }
-$('.qa-back').addEventListener('click', () => { location.hash = '' })
+const up = () => { const { id, slot } = here(); location.hash = slot ? id : '' }
+$('.qa-back').addEventListener('click', up)
 $('.qa-prev').addEventListener('click', () => step(-1))
 $('.qa-next').addEventListener('click', () => step(1))
 addEventListener('keydown', (e) => {
   if (!detailOpen || e.target.closest?.('input, select, textarea')) return
-  if (e.key === 'Escape') location.hash = ''
+  if (e.key === 'Escape') up()
   if (e.key === 'ArrowLeft') step(-1)
   if (e.key === 'ArrowRight') step(1)
   if (e.key === 'l' || e.key === 'L') {
-    const a = byId.get(decodeURIComponent(location.hash.slice(1)))
+    const { id, slot } = here(), a = byId.get(id)
     if (!a?.view) return
-    const modes = modesOf(a)
+    const modes = modesOf(a, slot)
     mode = modes[(modes.indexOf(mode) + 1) % modes.length]
     route(true)
   }
 })
 
 const route = (keepScroll = false) => {
-  const id = decodeURIComponent(location.hash.slice(1))
+  const { id, slot } = here()
   if (!id) return closeDetail()
-  openDetail(id, keepScroll).catch((err) => { $('.qa-head').append(h('div', 'err', String(err.message ?? err))); console.error(err) })
+  openDetail(id, slot, keepScroll).catch((err) => { $('.qa-head').append(h('div', 'err', String(err.message ?? err))); console.error(err) })
 }
 addEventListener('hashchange', () => route())
 route()
 
-window.__assets = { ASSETS, get detailViews() { return detailViews }, get mode() { return mode }, orbit: detailOrbit, get queued() { return queue.length + drawing } }
+window.__assets = { ASSETS, get detailViews() { return detailViews }, get mode() { return mode }, get settled() { return settled }, orbit: detailOrbit, get queued() { return queue.length + drawing } }

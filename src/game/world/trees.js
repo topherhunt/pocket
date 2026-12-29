@@ -7,7 +7,6 @@ import { MOSS_STATES } from '../../props/ragged/moss.js'
 import { clumpStems, photoClump, photoViews } from '../../props/tree-photo.js'
 import { TEX_SIZE, buildTextureArray, loadImageLayers } from '../../textures.js'
 import { PropArena, PropMeshes } from '../../v2/render/prop-arena.js'
-import { CARD_TILT } from './foliage-art.js'
 import { SHAPES, WOODS, groupTrees, isFar, layPicture, metres, swapDistance, woodOf } from './tree-swap.js'
 
 export const TREE_IDS = [...new Set(Object.values(BIOME_TREES).flat())]
@@ -15,10 +14,10 @@ export const TREE_IDS = [...new Set(Object.values(BIOME_TREES).flat())]
 const CLUMPED = Object.fromEntries(WOODS.map((b) => [b, BIOME_TREES[b].filter((id) => woodOf({ id, biome: b }))]))
 const mid = (id) => (TREE_SCALE[id][0] + TREE_SCALE[id][1]) / 2
 /** A wood's species are this common in its pictures, where they are not all alike. */
-const COMMON = { 'oak-ragged': 0.2 }
-/** `n` species for a picture, as common as COMMON has them; `lead`, if any, is more than half. */
-function mixOf(ids, lead, n) {
-  const sum = (list) => list.reduce((s, id) => s + (COMMON[id] ?? 1), 0), common = (id) => (id === lead ? 1.5 * Math.max(1, sum(ids.filter((o) => o !== lead))) : (COMMON[id] ?? 1))
+const COMMON = { forest: { 'oak-ragged': 0.2 }, desert: { 'dead-claw-mossy': 0.33 } }
+/** `n` species for a picture of `wood`, as common as COMMON has them; `lead`, if any, is more than half. */
+function mixOf(wood, ids, lead, n) {
+  const rate = (id) => COMMON[wood]?.[id] ?? 1, sum = (list) => list.reduce((s, id) => s + rate(id), 0), common = (id) => (id === lead ? 1.5 * Math.max(1, sum(ids.filter((o) => o !== lead))) : rate(id))
   const all = ids.reduce((s, id) => s + common(id), 0), got = new Map(ids.map((id) => [id, 0]))
   return Array.from({ length: n }, (_, k) => {
     const owed = (id) => ((k + 1) * common(id)) / all - got.get(id), id = ids.reduce((a, b) => (owed(b) > owed(a) ? b : a))
@@ -50,8 +49,8 @@ export async function loadTreeArt() {
 }
 
 /** Puts a thing's five pictures (tree-photo.js) into the pool `cards`; returns the first's number, which stands for them all. */
-export function addPhotos(cards, views) {
-  const first = cards.addViews(views.map((v) => v.box), CARD_TILT)
+export function addPhotos(cards, views, spread = false) {
+  const first = cards.addViews(views.map((v) => v.box), spread)
   views.forEach((v, k) => cards.setPixels(first + k, v.pixels))
   return first
 }
@@ -59,19 +58,19 @@ export function addPhotos(cards, views) {
 /** Photographs every tree and clump into `cards`, the one shared pool (card-pool.js), five pictures each (tree-photo.js): `{ cards, picture(id, moss), clumps(level, wood, lead) }`, the last the pictures layPicture picks from, `[{ layer, stems }]`. A wood has a small set led by each of its species and one large set. A load-time hitch, once. */
 export function photographTrees(renderer, { atlas, species }, cards) {
   const singles = new Map(), clumps = new Map()
-  const add = (views) => addPhotos(cards, views)
+  const add = (views, spread) => addPhotos(cards, views, spread)
   for (const s of species.values()) singles.set(s.id, (s.moss ? MOSS_STATES : MOSS_STATES.slice(0, 1)).map(({ hide }) => add(photoViews(renderer, atlas, s.id, s.geometry, hide))))
   const size = (id) => ({ scale: mid(id), crown: species.get(id).crown * mid(id) })
   // The desert's claws have no moss, the swamp's an even mix of its states.
   const hidden = (id, wood, k) => (species.get(id).moss ? (wood === 'desert' ? MOSS_STATES.at(-1) : MOSS_STATES[k % MOSS_STATES.length]).hide : 0)
   const shoot = (wood, mix, shape, seed) => {
     const stems = clumpStems(mix, shape, size, seed)
-    return { layer: add(photoClump(renderer, atlas, stems.map((t, k) => ({ ...t, geometry: species.get(t.id).geometry, hide: hidden(t.id, wood, k) })))), stems: stems.map((t) => ({ x: t.x, z: t.z, r: t.r, tall: t.scale * species.get(t.id).tall })) }
+    return { layer: add(photoClump(renderer, atlas, stems.map((t, k) => ({ ...t, geometry: species.get(t.id).geometry, hide: hidden(t.id, wood, k) }))), true), stems: stems.map((t) => ({ x: t.x, z: t.z, r: t.r, tall: t.scale * species.get(t.id).tall })) }
   }
   const [small, large] = SHAPES
   for (const [wood, ids] of Object.entries(CLUMPED)) {
-    ids.forEach((lead, n) => clumps.set(`0 ${wood} ${lead}`, small.map((shape, k) => shoot(wood, mixOf(ids, lead, shape.n), shape, 2000 + 10 * n + k))))
-    clumps.set(`1 ${wood}`, large.map((shape, k) => shoot(wood, mixOf(ids, null, shape.n), shape, 3000 + k)))
+    ids.forEach((lead, n) => clumps.set(`0 ${wood} ${lead}`, small.map((shape, k) => shoot(wood, mixOf(wood, ids, lead, shape.n), shape, 2000 + 10 * n + k))))
+    clumps.set(`1 ${wood}`, large.map((shape, k) => shoot(wood, mixOf(wood, ids, null, shape.n), shape, 3000 + k)))
   }
   const known = (map, key) => { if (!map.has(key)) throw new Error(`trees: no picture of ${key}`); return map.get(key) }
   return { cards, picture: (id, moss) => known(singles, id)[moss], clumps: (level, wood, lead) => known(clumps, level ? `1 ${wood}` : `0 ${wood} ${lead}`) }

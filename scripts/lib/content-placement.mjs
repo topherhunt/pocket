@@ -17,16 +17,21 @@ const owner = new Uint8Array(file('sectors.bin')), side = Math.sqrt(owner.length
 /** The sector that draws (x, z). */
 export const sectorAt = (x, z) => owner[cell(z) * side + cell(x)]
 
-/** `{ packs, trees, boulders, sizes, peak }`: each pack `{ name, stamp, ground, list }`, `list` its candidates, `trees` and `boulders` what stands of them all, `sizes` each tree's (treeSizes) and `peak` its snowClimb. */
-export async function placeContent() {
+/** Every picked tree at scale 1: a Map id -> `{ geometry, crown, tall }`. */
+export async function treeShapes() {
   globalThis.fetch = async (url) => new Response(bytes(String(url).replace(/^\//, '')))
   const flora = await loadFloraBank(), ids = [...new Set(Object.values(BIOME_TREES).flat())]
-  const sizes = treeSizes(new Map(ids.map((id) => {
+  return new Map(ids.map((id) => {
     const geometry = flora.find((s) => s.id === id)?.geometry ?? buildNature(id)
     geometry.computeBoundingBox()
     const { min, max } = geometry.boundingBox
-    return [id, { geometry, crown: (max.x - min.x + max.z - min.z) / 2 }]
-  })))
+    return [id, { geometry, crown: (max.x - min.x + max.z - min.z) / 2, tall: max.y }]
+  }))
+}
+
+/** `{ packs, trees, boulders, sizes, peak }`: each pack `{ name, stamp, ground, list }`, `list` its candidates, `trees` and `boulders` what stands of them all, `sizes` each tree's (treeSizes) and `peak` its snowClimb. */
+export async function placeContent() {
+  const sizes = treeSizes(await treeShapes())
   const owns = Array.from({ length: 10 }, (_, s) => (x, z) => sectorAt(x, z) === s)
   const grounded = owns.map((_, s) => {
     const index = json(`s${s}/index.json`), ground = groundOf({ index, walk: json(`s${s}/walk.json`), land: file(`s${s}/land.bin`), waterBin: file(`s${s}/water.bin`), cells: inflated(`s${s}/walk.bin`), soil: inflated(`s${s}/soil.bin`) })

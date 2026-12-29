@@ -4,6 +4,9 @@ import { Marionettes, PERSON_GONE_M, QUADS, goneM, longestM, swapM } from './v2/
 import { buildSet } from '../tools/creatures/marionette/marionette.js'
 import { loadPerson } from '../tools/creatures/marionette/people.js'
 
+/** Seconds a clip plays before a view that shows several in turn moves on: a one-shot and a beat after it, or whole loops for 3 s or more. */
+export const turnOf = (dur, loop) => (loop ? dur * Math.ceil(3 / dur) : dur + 0.8)
+
 const PX = 32 // a picture's width in the game (design/pocket/wildlife/far-creatures.md "Cost")
 const FPS = 30 // a person's clips are sampled at this
 const POSE_W = 1024
@@ -34,7 +37,7 @@ function puppetOf(renderer, source, atlas, pose, fps, gone = goneM(longestM(sour
       at.setXYZW(0, clip.start, clip.loop ? clip.frames : -clip.frames, clip.loop ? ((u / clip.dur) % 1) * clip.frames : Math.min(clip.frames - 1, (u % (clip.dur + 0.8)) * fps), body.joints)
       at.needsUpdate = true
     }
-    return { root, tick, frame, stats, dispose: () => g.dispose() }
+    return { root, tick, turn: turnOf(clip.dur, clip.loop) / clip.rate, frame, stats, dispose: () => g.dispose() }
   }
   return { clips: Object.keys(body.clips).sort((x, y) => (y === 'idle') - (x === 'idle')), make }
 }
