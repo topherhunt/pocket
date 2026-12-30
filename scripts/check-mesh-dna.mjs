@@ -82,6 +82,7 @@ for (const f of glbs) {
     counts.buildings++
     checkFile(id, file, BUILDING_TEX_PX)
     checkGlow(id, file, BUILDINGS.get(id))
+    check(Boolean(glbJson(file).meshes[0].extras?.insides) === Boolean(BUILDINGS.get(id)?.openings), `${id}: ships a dark inside exactly when its manifest entry has "openings" (design/43-remesh.md "Repairs to the generated mesh")`)
   } else if (f === `creatures/${id}.glb`) {
     if (!OLD_FAUNA.includes(id)) { counts.people++; checkFile(id, file, PEOPLE_PX) }
   } else check(false, `${f}: no rule here says how this mesh was made -- build it with tools/mesh/adaptive/build.mjs and ship it with the tool for its kind`)

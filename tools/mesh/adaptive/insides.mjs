@@ -11,6 +11,8 @@ import { readAccessor } from '../../props/gen/delight.mjs'
 const RINGS = [[0, 1, 0.7], [0.45, 0.96, 0.22], [1, 0.8, 0]]
 /** How far the mouth lies in front of the hole's edge and runs into the rim past it, metres; and how far from a hole's ellipse, as a share of it, and from its plane its edge may lie. */
 const MOUTH = { fore: 0.02, rim: 0.05 }, EDGE = { share: 1.5, off: 0.6 }
+/** The share of a hole's ellipse inside which nothing of the outside belongs. */
+const SCRAP = 0.92
 /** Sides of a tunnel `r` metres wide: even, for the mirrored tiles to meet. */
 const sidesOf = (r) => (r > 0.8 ? 12 : 8)
 /** The patch's side in texels, and the texels it stays clear of a chart's edge. */
@@ -41,7 +43,7 @@ function plainPatch(uv, idx, { pam, start }, px, pages) {
     if (Math.floor(x / page) !== Math.floor((x + PATCH - 1) / page) || Math.floor(y / page) !== Math.floor((y + PATCH - 1) / page)) continue
     const id = chart[y * px + x]
     let sum = 0
-    for (let j = y; sum < Infinity && j < y + PATCH; j++) for (let i = x; i < x + PATCH; i++) { if (id < 0 || chart[j * px + i] !== id) { sum = Infinity; break } sum += off[j * px + i] }
+    for (let j = y; sum < Infinity && j < y + PATCH; j++) for (let i = x; i < x + PATCH; i++) { if (id < 0 || chart[j * px + i] !== id) { sum = Infinity; break } sum += off[j * px + i] ** 2 }
     if (sum < (best?.sum ?? Infinity)) best = { sum, box: [x + CLEAR, y + CLEAR, x + PATCH - CLEAR, y + PATCH - CLEAR] }
   }
   if (!best) throw new Error(`insides: no chart holds a ${PATCH} texel patch`)
@@ -58,22 +60,40 @@ function bareEdges(pos, idx) {
   return [...edges.values()].flatMap(([a, b]) => [0, 0.25, 0.5, 0.75].map((s) => [0, 1, 2].map((d) => pos[3 * a + d] * (1 - s) + pos[3 * b + d] * s)))
 }
 
+/** An opening's middle and axes: across, up and out of the wall. */
+function frameOf({ at, to }) {
+  const l = Math.hypot(...to), z = to.map((v) => v / l), w = Math.hypot(z[2], z[0]), x = [z[2] / w, 0, -z[0] / w]
+  return { at, x, y: [z[1] * x[2], z[2] * x[0] - z[0] * x[2], -z[1] * x[0]], z }
+}
+const dot = (p, q) => p.reduce((s, v, d) => s + v * q[d], 0)
+
+/** The triangles without the scraps of what hung in a doorway, which the plug left joined to its rim: those centred well inside a hole that has no perch. */
+function withoutScraps(game, idx, openings) {
+  const frames = openings.filter((o) => !o.perch).map((o) => ({ ...frameOf(o), r: o.r }))
+  const scrap = (t) => {
+    const middle = [0, 1, 2].map((d) => (game[idx[t]][d] + game[idx[t + 1]][d] + game[idx[t + 2]][d]) / 3)
+    return frames.some(({ at, x, y, z, r }) => { const p = middle.map((v, d) => v - at[d]); return Math.hypot(dot(p, x) / r[0], dot(p, y) / r[1]) < SCRAP && Math.abs(dot(p, z)) < EDGE.off })
+  }
+  return idx.filter((_, i) => !scrap(i - i % 3))
+}
+
 /** Writes the built `file` to `dest` with an inside behind each of `openings`; `frame` { unit, origin } takes the manifest's game metres into the file (still.py), and the map is `pages` x `pages` texture-array layers. */
 export function insides(file, dest, openings, { unit, origin }, pages) {
   const { json, bin } = readGlbChunks(file)
   if (json.meshes[0].extras?.insides) throw new Error(`insides: ${file} has its insides already`)
   const prim = json.meshes[0].primitives[0], read = (k) => Array.from(readAccessor(json, bin, k))
   const out = { pos: read(prim.attributes.POSITION), nrm: read(prim.attributes.NORMAL), uv: read(prim.attributes.TEXCOORD_0), idx: read(prim.indices) }
+  const game = Array.from({ length: out.pos.length / 3 }, (_, i) => origin.map((o, d) => (out.pos[3 * i + d] - o) / unit)), whole = out.idx.length
+  out.idx = withoutScraps(game, out.idx, openings)
   out.shade = Array(out.pos.length / 3).fill(1)
   const map = decodeMap(viewOf(json, bin, json.images[0].bufferView)), px = Math.sqrt((map.pam.length - map.start) / 4)
   const [u0, v0, u1, v1] = plainPatch(out.uv, out.idx, map, px, pages), from = out.idx.length
   const bare = bareEdges(out.pos, out.idx).map((p) => p.map((v, d) => (v - origin[d]) / unit))
   const tile = (a, b) => [(u0 + (u1 - u0) * a) / px, (v0 + (v1 - v0) * b) / px]
   const push = (p, n, uv, shade) => { out.pos.push(...p.map((v, d) => origin[d] + v * unit)); out.nrm.push(...n); out.uv.push(...uv); out.shade.push(shade); return out.pos.length / 3 - 1 }
-  for (const { at, to, r, deep } of openings) {
-    const l = Math.hypot(...to), z = to.map((v) => v / l), w = Math.hypot(z[2], z[0]), x = [z[2] / w, 0, -z[0] / w], y = [z[1] * x[2], z[2] * x[0] - z[0] * x[2], -z[1] * x[0]]
+  for (const opening of openings) {
+    const { r, deep } = opening, { at, x, y, z } = frameOf(opening)
     const n = sidesOf(r[0]), point = (a, b, c) => at.map((v, d) => v + x[d] * a + y[d] * b + z[d] * c)
-    const dot = (p, q) => p.reduce((s, v, d) => s + v * q[d], 0)
     // The hole's edge as [angle, radius, depth], the radius in units of its ellipse: the mouth follows it and clears it on every side.
     const edge = bare.map((p) => p.map((v, d) => v - at[d])).filter((p) => Math.abs(dot(p, z)) < EDGE.off).map((p) => [dot(p, x) / r[0], dot(p, y) / r[1], dot(p, z)]).map(([a, b, c]) => [Math.atan2(b, a), Math.hypot(a, b), c]).filter(([, far]) => far < EDGE.share)
     if (!edge.length) throw new Error(`insides: ${file} has no hole at ${at}`)
@@ -82,8 +102,9 @@ export function insides(file, dest, openings, { unit, origin }, pages) {
       if (!near.length) throw new Error(`insides: ${file}'s hole at ${at} has a side with no edge`)
       return { reach: Math.max(1, ...near.map(([, far]) => far)) / Math.cos(Math.PI / n), c: near.reduce((s, [, , c]) => s + c, 0) / near.length + MOUTH.fore }
     })
+    const even = mouth.reduce((s, m) => s + m.reach, 0) / n
     const rings = RINGS.map(([share, wide, shade], k) => Array.from({ length: n }, (_, i) => {
-      const t = (i + 0.5) / n * 2 * Math.PI, c = Math.cos(t), s = Math.sin(t), [rx, ry] = r.map((v) => (v * mouth[i].reach + MOUTH.rim) * wide), e = Math.hypot(c / rx, s / ry)
+      const t = (i + 0.5) / n * 2 * Math.PI, c = Math.cos(t), s = Math.sin(t), [rx, ry] = r.map((v) => (v * (k ? even : mouth[i].reach) + MOUTH.rim) * wide), e = Math.hypot(c / rx, s / ry)
       return push(point(c * rx, s * ry, mouth[i].c * (1 - share) - share * deep), x.map((v, d) => -(v * c / rx + y[d] * s / ry) / e), tile(i % 2, k % 2), shade)
     }))
     for (let k = 1; k < rings.length; k++) for (let i = 0; i < n; i++) {
@@ -94,5 +115,5 @@ export function insides(file, dest, openings, { unit, origin }, pages) {
     for (let i = 2; i < n; i++) out.idx.push(back[0], back[i - 1], back[i])
   }
   writeShaded(dest, { json, bin }, out, { insides: [from, out.idx.length - from] })
-  return { tris: (out.idx.length - from) / 3, patch: [u0, v0, u1, v1] }
+  return { tris: (out.idx.length - from) / 3, scraps: (whole - from) / 3, patch: [u0, v0, u1, v1] }
 }
