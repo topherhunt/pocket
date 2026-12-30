@@ -8,10 +8,10 @@ export const STILL_S = 60 // she standing still this long leans such a follower 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v)
 
 export const flies = (body) => 'fly' in body.clips
-/** Never on the ground: a floater, or a flyer whose walk is its fly clip. */
+/** Never on its feet: a floater, or a flyer whose walk is its fly clip. */
 export const flyOnly = (body) => body.plan === 'floater' || (flies(body) && body.clips.walk.src === body.clips.fly.src)
-/** Whether a creature fights in the air: its one stance, every round, and every combat clip it has starts and ends in it. It still lands to sleep, and where a knockdown drops it. */
-export const hovers = (body) => body.plan === 'fish' || flyOnly(body) || body.hover === true
+/** Whether a creature holds itself in the air: its one stance, in a fight and out of one, and every clip it has starts and ends in it. A flyer still lands to sleep, and where a knockdown drops it. */
+export const hovers = (body) => body.plan === 'fish' || flyOnly(body)
 /** Metres above the ground a body of drawn length `sizeM` hovers at in a fight or at her side. */
 export const hoverM = (sizeM) => clamp(0.6 * sizeM, 0.8, 2.5)
 /** Eases `a.air` toward `want` over `dt` seconds. */
@@ -33,12 +33,12 @@ export const idleClip = (body, id, since) => pickClip(body, 'idle', (hash32(idHa
 
 /**
  * A follower that both flies and walks, in its spell `k`: whether it is aloft and for how many seconds, seeded on id and k.
- * Its roster `hover` preference leans it one way; she having stood still `stillS` seconds leans it to land.
+ * She having stood still `stillS` seconds leans it to land.
  */
 export function followSpell(body, id, k, stillS) {
-  if (typeof body.hover !== 'boolean') throw new Error('followSpell: a flying form with no hover preference')
+  if (!flies(body) || flyOnly(body)) throw new Error('followSpell: a form that cannot both fly and walk')
   const h = idHash(id)
-  const wish = (body.hover ? 0.65 : 0.35) * clamp(1 - stillS / STILL_S, 0.25, 1)
+  const wish = 0.35 * clamp(1 - stillS / STILL_S, 0.25, 1)
   const roll = (hash32(h, k, 0x5f3a) >>> 0) / 4294967296, len = (hash32(h, k, 0x91c7) >>> 0) / 4294967296
   return { aloft: roll < wish, holdS: SPELL_S[0] + (SPELL_S[1] - SPELL_S[0]) * len }
 }

@@ -50,7 +50,7 @@ export function coverSquare(kind, i, j, { ground, stands, scales, tones, tips: [
     if (!g) continue
     const { shade, blocked } = stands.at(x, z, kind === 'bush' ? 1.2 : 0)
     if (blocked || roll(0) >= share(kind, x, z, g, shade)) continue
-    if (!ground.surface(g.pack, x, z, s) || s[2] < (kind === 'bush' ? 0.86 : 0.8) || (kind !== 'pebble' && (s[0] < 1.6 || g.pool < DRY)) || s[0] < 0.2) continue
+    if (!ground.surface(g.pack, x, z, s) || s[2] < (kind === 'bush' ? 0.86 : 0.8) || (kind !== 'pebble' && (s[0] < 1.6 || g.pool < DRY)) || s[0] < 0.2 || (kind === 'pebble' && ground.paved(x, s[0], z))) continue
     const name = NAMES[g.biome], yaw = roll(1) * Math.PI * 2, tone = (list, k) => (list ? list[Math.floor(roll(k) * list.length)] : ground.colour(g.pack, x, z, s))
     let size = [1, 1, 1], sunk = 0, colour = [1, 1, 1], lean = 1, tips = 1, seen = Math.min(reach, full / (1e-6 + roll(2)) ** (1 / thin))
     if (kind === 'grass') {

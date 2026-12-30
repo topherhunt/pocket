@@ -1643,6 +1643,7 @@
     },
     {
       "id": "leafkin-stump-well",
+      "brimful": true,
       "tris": 500,
       "group": "Water",
       "scope": "leafkin",

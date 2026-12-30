@@ -157,12 +157,12 @@ The new set, in dark logs, red trim, slate and snow (`tools/concept/town-props-m
 
 ## Leafkin (giant stumps)
 
-For the Leafkin's villages of giant stumps, sized for people 1 m tall (`tools/concept/town-props-mesh.json`). All are meshed, and all but the stump well are shipped. None is placed yet: no Leafkin village stands in the world.
+For the Leafkin's villages of giant stumps, sized for people 1 m tall (`tools/concept/town-props-mesh.json`). All are meshed and shipped. None is placed yet: no Leafkin village stands in the world.
 
 | Prop | Size | Notes |
 |---|---|---|
 | Mushroom lamp (`leafkin-mushroom-lamp`) | 1.6 | The bulb under the cap glows at night. |
-| Stump well (`leafkin-stump-well`) | 1.6 | Not shipped: it holds water, and wells go dark (00 "Open conflicts" C120). |
+| Stump well (`leafkin-stump-well`) | 1.6 | Full of water to the brim, the one well that is not dark (00 "Wells go dark"). |
 | Root fence (`leafkin-root-fence`) | 1.8 | Its length runs along z. |
 | Toadstool seat (`leafkin-toadstool-seat`) | 0.6 | |
 | Mushroom drying rack (`leafkin-mushroom-rack`) | 1.6 | |

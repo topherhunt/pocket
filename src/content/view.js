@@ -1,4 +1,4 @@
-// The content planning page (content-planning.html): the v19 viewer with the game's own content on its ground. Everything the viewer's URL takes works here; w= is the whole island unless given, survey= colours the floors by the land survey (survey.js VIEWS) and leaves the plants and boulders out meanwhile, villages=0 hides the villages' sites, trees=0 leaves all the content out, cover=0 the grass, ferns, bushes and pebbles, and air=plain gives the viewer's own thin haze for the thick one. Design: design/pocket/27-placing-content.md "Where to look at it".
+// The content planning page (content-planning.html): the v19 viewer with the game's own content on its ground. Everything the viewer's URL takes works here; w= is the whole island unless given, survey= colours the floors by the land survey (survey.js VIEWS) and leaves the plants and boulders out meanwhile, villages=0 leaves the villages out, roads=0 the roads (their cyan lines show with the paths), markers=1 marks them from afar, trees=0 leaves all the content out, cover=0 the grass, ferns, bushes and pebbles, and air=plain gives the viewer's own thin haze for the thick one. Design: design/pocket/27-placing-content.md "Where to look at it".
 import THREE from '../three-instance.js'
 import { sharedCardsFor } from '../game/world/card-pool.js'
 import { Boulders } from '../game/world/boulders.js'
@@ -10,11 +10,14 @@ import { guests } from '../v19/guests.js'
 import { HALF } from '../v19/world.js'
 import { setAurora } from './aurora-air.js'
 import { CoverLand } from './cover-brief.js'
-import { decodeCover } from './cover-ground.js'
+import { CoverGround, decodeCover } from './cover-ground.js'
 import { Cover } from './cover-view.js'
 import { standsOf } from './cover.js'
+import { RoadLines } from './road-lines.js'
+import { pave, reachOn, roadAt } from './road-mesh.js'
 import { SurveyView } from './survey-view.js'
 import { treeSizes } from './tree-sizes.js'
+import { Villages } from './villages.js'
 import { REBAKE, decodePlaced, stampOf } from './placed.js'
 import shell from '../../v19.html?raw'
 
@@ -66,7 +69,7 @@ guests.sees = (point) => survey.sees(point)
 let surveyed = false
 guests.frame = (view) => { if (!surveyed && !view.loading) { surveyed = true; survey.start(view) } }
 
-let trees = null, boulders = null, cover = null, told = 0, planted = 0 // planted: how many packs' trees stand
+let trees = null, boulders = null, cover = null, villages = null, roads = null, told = 0, planted = 0 // planted: how many packs' trees stand
 setAir()
 
 if (q.get('trees') !== '0') {
@@ -75,7 +78,17 @@ if (q.get('trees') !== '0') {
   line.textContent = 'trees: loading'
   const art = await loadTreeArt()
   const baked = async (name) => { const r = await fetch(`/world-v19/${name}`); if (!r.ok) fail(`no ${name} is baked (${r.status})`); return r.arrayBuffer() }
-  const [placed, masks, relief] = await Promise.all([baked('content.bin').then(decodePlaced), baked('cover.bin').then(decodeCover), baked('relief.bin').then((b) => new Relief(new Int16Array(b), HALF))]), sizes = treeSizes(art.species)
+  const [placed, masks, relief, towns, laid] = await Promise.all([baked('content.bin').then(decodePlaced), baked('cover.bin').then(decodeCover), baked('relief.bin').then((b) => new Relief(new Int16Array(b), HALF)), ...['towns.json', 'roads.json'].map((n) => baked(n).then((b) => JSON.parse(new TextDecoder().decode(b))))]), sizes = treeSizes(art.species)
+  const lines = q.get('roads') === '0' ? null : new RoadLines(laid)
+  if (lines) {
+    const segments = laid.roads.flatMap(({ pts }) => pts.flatMap((v, i) => (i < 3 ? [] : i % 3 ? [] : [pts[i - 3], pts[i - 2] + 0.6, pts[i - 1], v, pts[i + 1] + 0.6, pts[i + 2]])))
+    roads = { km: laid.roads.reduce((s, r) => s + r.long, 0) / 1000, signs: laid.signs.length, tiles: 0, ms: 0, most: 0, triangles: 0 }
+    guests.roads = {
+      lines: segments,
+      at: (xyz, level) => roadAt(lines, xyz, reachOn(level)),
+      pave: (t) => { const from = performance.now(), out = pave(lines, t, t.land), ms = performance.now() - from; if (out) { roads.tiles++; roads.ms += ms; roads.most = Math.max(roads.most, ms); roads.triangles += out.more / 3 } return out },
+    }
+  }
   /** Cuts squares out of one of a pack's maps, its `image`, for CoverLand. */
   const desk = new OffscreenCanvas(96, 96).getContext('2d', { willReadFrequently: true })
   const cutter = (image, { x0, z0, w, h, res }) => (x, z, side) => {
@@ -93,7 +106,18 @@ if (q.get('trees') !== '0') {
     })
     trees.plant(own.flatMap((p) => p.trees))
     boulders.place(own.flatMap((p) => p.boulders))
-    cover?.settle(new CoverLand(packs.map((k) => ({ index: k.index, land: k.land, mask: masks.get(k.name), floor: cutter(k.floor, k.index.map), light: cutter(k.light, k.index.map), owns: (x, z) => owns(k, x, z) })), standsOf(own.flatMap((p) => p.trees), own.flatMap((p) => p.boulders), sizes)))
+    cover?.settle(new CoverLand(packs.map((k) => ({ index: k.index, land: k.land, mask: masks.get(k.name), floor: cutter(k.floor, k.index.map), light: cutter(k.light, k.index.map), owns: (x, z) => owns(k, x, z) })), standsOf(own.flatMap((p) => p.trees), own.flatMap((p) => p.boulders), sizes), lines))
+  }
+  /** Stands the villages, on the ground of `packs`, once every pack is loaded. */
+  const settle = async ({ packs, owns, scene, renderer, sky, glsl }) => {
+    if (packs.some((k) => towns.stamps[k.name] !== stampOf(k.index))) fail('the villages were not laid out on the ground as it is now')
+    if (packs.some((k) => laid.stamps[k.name] !== stampOf(k.index))) fail('the roads were not laid on the ground as it is now')
+    const ground = new CoverGround(packs.map((k) => ({ index: k.index, land: k.land, owns: (x, z) => owns(k, x, z) }))), out = []
+    const surface = (x, z) => { const pack = ground.packs.find((p) => p.owns(x, z)); if (!pack || !ground.surface(pack, x, z, out)) throw new Error(`content: a village's prop at ${x}, ${z} has no ground`); return out[0] }
+    const made = await Villages.create({ scene, renderer, cards: sharedCardsFor(scene), towns: towns.towns, signs: roads ? laid.signs : [], surface })
+    for (const m of made.materials) toned(m, { sky, glsl })
+    scene.add(made.group)
+    villages = made
   }
   const surveying = guests.frame
   guests.frame = (view) => {
@@ -116,17 +140,18 @@ if (q.get('trees') !== '0') {
       for (const m of new Set([...trees.meshes.meshes, ...boulders.meshes.meshes, ...(cover?.group.children ?? [])].map((mesh) => mesh.material))) toned(m, view)
       scene.add(trees.group, boulders.group)
     }
-    if (packs.length > planted && !view.loading) { planted = packs.length; plant(view) }
+    if (packs.length > planted && !view.loading) { planted = packs.length; plant(view); if (q.get('villages') !== '0' && planted === placed.size) settle(view).catch((e) => fail(e.message)) }
     trees.group.visible = boulders.group.visible = trees.photos.cards.group.visible = view.finished && !survey.on
     trees.update(camera.position)
     boulders.update(camera.position)
+    if (villages) { villages.visible = view.finished && !survey.on; villages.update(camera.position, now) }
     if (cover) { cover.group.visible = view.finished && !survey.on; cover.update(camera) }
     if (now - told < 500) return
     told = now
     const n = trees.stats, b = boulders.stats
-    line.textContent = `trees: ${n.trees} planted, ${n.meshes + n.cards + n.clumps} drawn: ${n.meshes} meshes, ${n.cards} cards, ${n.clumps} clump cards, ${n.culled} far cards left out; boulders: ${b.boulders} placed, ${b.meshes} meshes, ${b.cards} cards${cover ? `; ${Object.entries(cover.stats).map(([k, s]) => `${k}: ${s.meshes}${s.cards ? ` and ${s.cards} cards` : ''}`).join(', ')}` : ''}`
+    line.textContent = `trees: ${n.trees} planted, ${n.meshes + n.cards + n.clumps} drawn: ${n.meshes} meshes, ${n.cards} cards, ${n.clumps} clump cards, ${n.culled} far cards left out; boulders: ${b.boulders} placed, ${b.meshes} meshes, ${b.cards} cards${cover ? `; ${Object.entries(cover.stats).map(([k, s]) => `${k}: ${s.meshes}${s.cards ? ` and ${s.cards} cards` : ''}`).join(', ')}` : ''}${villages ? `; villages: ${villages.stats.villages}, ${villages.stats.houses} houses` : ''}${roads ? `; roads: ${roads.km.toFixed(1)} km, ${roads.signs} signposts` : ''}`
   }
 }
 
 await import('../v19/view.js')
-window.__content = { survey, get trees() { return trees }, get boulders() { return boulders }, get cover() { return cover }, get planted() { return planted } }
+window.__content = { survey, get trees() { return trees }, get boulders() { return boulders }, get cover() { return cover }, get villages() { return villages }, get roads() { return roads }, get planted() { return planted } }

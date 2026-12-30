@@ -28,6 +28,7 @@ import { shippedMarionettes } from './lib/shipped-marionettes.mjs'
 import { SENSE_M, notices, senseM } from '../src/pocket/encounter.js'
 import { mulberry32 } from '../src/sim/mathx.js'
 import { WILD } from '../src/pocket/wild-world.js'
+import { offHover } from './lib/hover-ends.mjs'
 import { LIE_S, flies, flyOnly, hoverM, idleClip, knockdownAt, pickClip } from '../src/pocket/posture.js'
 
 let failures = 0
@@ -536,19 +537,19 @@ for (const [family, names, least, most] of [['Weirwright', 'Brookrunners and Wei
 
 // Life on the schedule: flyers perch at varied heights and also land, herds hold together, idle beats vary.
 {
-  const flyers = [], neverLand = [], herds = new Map(), sleeps = [], anims = new Set(), speeds = new Map()
+  const flyers = [], hoverers = [], herds = new Map(), sleeps = [], anims = new Set(), speeds = new Map()
   for (const spot of spots(14, 51, wild)) {
     const w = WI.newWorld(), you = { ...spot, yaw: 0 }
     w.warm(you, T(0))
     const far = w.creatures.filter((c) => c.mode === 'wander' && Math.hypot(c.x - spot.x, c.z - spot.z) > 100 && !c.guard)
-    const track = new Map(far.map((c) => [c.id, { c, air: [], lastAnim: null, since: 0 }]))
+    const track = new Map(far.map((c) => [c.id, { c, air: [], poses: [], lastAnim: null, since: 0 }]))
     for (const c of far) if (c.herd) { if (!herds.has(c.group)) herds.set(c.group, { ids: [], worst: 0 }); herds.get(c.group).ids.push(c.id) }
     for (let t = 0.5; t <= 400; t += 0.5) {
       w.update(you, T(t), 0.5)
       for (const [id, tr] of track) {
         const c = tr.c
         if (c.mode !== 'wander') continue
-        if (c.flies) tr.air.push(c.y - WI.height(c.x, c.z))
+        if (c.flies) { tr.air.push(c.y - WI.height(c.x, c.z)); tr.poses.push({ anim: c.anim, air: c.air }) }
         anims.add(c.anim)
         if (c.anim !== tr.lastAnim) {
           if (tr.lastAnim === 'sleep' && tr.since > 0) sleeps.push(t - tr.since)
@@ -563,12 +564,12 @@ for (const [family, names, least, most] of [['Weirwright', 'Brookrunners and Wei
     }
     for (const tr of track.values()) {
       if (tr.c.flies && tr.air.length) flyers.push(tr.air)
-      if (tr.c.flies && !tr.c.lands && tr.air.length) neverLand.push(tr.air)
+      if (flyOnly(w.bodies[tr.c.key]) && tr.c.flies) hoverers.push(...tr.poses)
       if (!speeds.has(tr.c.form)) speeds.set(tr.c.form, tr.c.tempo)
     }
   }
-  const lowest = neverLand.flat().reduce((m, h) => Math.min(m, h), Infinity)
-  check(neverLand.length >= 1 && lowest > 0.5, 'a fly-only form never lands', `${neverLand.length} fly-only creatures, lowest ${lowest.toFixed(2)} m`)
+  const low = hoverers.filter((p) => p.air <= 0.3).length / hoverers.length, fed = hoverers.filter((p) => p.anim === 'graze')
+  check(low >= 0.05 && low <= 0.5 && fed.length > 0 && fed.every((p) => p.air <= 0.3), 'a flyer that hovers comes down low for some of its time, and feeds only there', `${hoverers.length} samples, ${(100 * low).toFixed(0)}% low, ${fed.length} feeding`)
   const all = flyers.flat(), aloft = all.filter((h) => h > 0.3)
   const share = (f) => all.filter(f).length / all.length
   const climbing = aloft.filter((h) => h < 0.5).length / aloft.length
@@ -581,7 +582,7 @@ for (const [family, names, least, most] of [['Weirwright', 'Brookrunners and Wei
     for (const spot of spots(80, 23, wild)) {
       w = WI.newWorld(); at = { ...spot, yaw: 0 }
       w.warm(at, T(0)); w.update(at, T(0.1), 0.1)
-      c = w.creatures.find((o) => o.flies && o.lands && !o.dying)
+      c = w.creatures.find((o) => o.flies && !o.dying)
       if (c) break
     }
     if (!c) throw new Error('no flyer found to pin')
@@ -601,7 +602,7 @@ for (const [family, names, least, most] of [['Weirwright', 'Brookrunners and Wei
     let c = null, t = 0.1
     for (const spot of spots(80, 23, wild)) {
       Object.assign(at, spot); w.warm(at, T(t)); w.update(at, T(t), 0.1)
-      c = w.creatures.find((o) => o.flies && o.lands && !o.dying)
+      c = w.creatures.find((o) => o.flies && !o.dying)
       if (c) break
     }
     w.freeze([c.id])
@@ -652,7 +653,8 @@ for (const [family, names, least, most] of [['Weirwright', 'Brookrunners and Wei
     const forms = JSON.parse(readFileSync(new URL('../public/creatures/roster/roster.json', import.meta.url), 'utf8')).forms
     const bad = Object.values(forms).filter((b) => !b.clips.knockdown || 'faint' in b.clips || Object.entries(b.pools).some(([s, vs]) => vs.length < 2 || vs.some((v, i) => pickClip(b, s, (i + 0.5) / vs.length) !== v || !b.clips[v])) || Object.entries(b.clips).some(([n, c]) => n.startsWith('knockdown') !== (c.lies > 0 && c.lies < c.dur)))
     check(bad.length === 0 && Object.keys(forms).length === 149, 'every form ships a knockdown with its lying moment, no faint, and pools whose every clip can come up', bad.map((b) => b.id).join(', ') || `${Object.values(forms).filter((b) => Object.keys(b.pools).length).length} forms with pools`)
-    check(flyOnly(forms.sandray) && !flyOnly(forms.nightvane) && !flyOnly(forms.fogwing), 'sandray, whose walk is its flight, never lands, and nightvane and fogwing, which have walks of their own, do', ['sandray', 'nightvane', 'fogwing'].map((id) => forms[id].clips.walk.src).join(', '))
+    const off = offHover({ forms }, readFileSync(new URL('../public/creatures/roster/geo.bin', import.meta.url)), readFileSync(new URL('../public/creatures/roster/anim.bin', import.meta.url)))
+    check(off.length === 0, 'every attack, flinch, knockdown and feeding clip of a hoverer starts and ends in its hover, and it travels at that height', off.join('; '))
     for (const id of ['dripfang', 'geodeclaw']) {
       const seen = Array.from({ length: 200 }, (_, i) => idleClip(forms[id], `c${i % 5}`, i * 7.3)), first = seen.filter((c) => c === 'idle').length
       check(new Set(seen).size === 2 && first > 60 && first < 140 && seen.every((c, i) => c === idleClip(forms[id], `c${i % 5}`, i * 7.3)), `${id} stands in either of its two idles, drawn afresh each time and the same for everyone`, `${first} of 200 in the first`)
@@ -753,8 +755,8 @@ for (const [family, names, least, most] of [['Weirwright', 'Brookrunners and Wei
   const step = (secs, t0) => { for (let k = 0; k < secs * 10; k++) wcX.update({ ...you, yaw: 0 }, T(t0 + k * 0.1), 0.1) }
   step(1, 0)
   const fa = wcX.pseudo.get('lp:x0'), wa = wcX.pseudo.get('lp:x1'), ground = (a) => wcX.world.height(a.x, a.z)
-  const hover = hoverM(wcX.sizeOf('lp:x0'))
-  check(Math.abs(fa.air - hover) < 0.01 && Math.abs(fa.y - ground(fa) - hover) < 0.01 && wa.air === 0, 'an extras fly-only form hovers and a walker stands', `${floater.id} ${fa.air.toFixed(2)} m, ${walker.id} ${wa.air} m`)
+  const scale = wcX.sizeOf('lp:x0') / floater.sizeM, hover = Math.max(0, hoverM(floater.sizeM * scale) - (floater.rise ?? 0) * scale)
+  check(Math.abs(fa.air - hover) < 0.01 && Math.abs(fa.y - ground(fa) - hover) < 0.01 && wa.air === 0, 'an extras fly-only form is raised to its hover height, less what its own clip lifts it, and a walker stands', `${floater.id} ${fa.air.toFixed(2)} m, ${walker.id} ${wa.air} m`)
   wcX.pinPseudo('lp:x1', wa.x, wa.z, 0, 'alert', 1, 1.5)
   step(0.1, 1)
   const first = wa.air

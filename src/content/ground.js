@@ -76,15 +76,15 @@ export function groundOf({ index, walk, land, waterBin, cells, soil }) {
     }
     return best
   }
-  /** What live cover needs to know of the ground (cover-ground.js), its MASK planes one after another. */
-  const mask = () => {
+  /** What live cover needs to know of the ground (cover-ground.js), its MASK planes one after another; `trodden(x, z)` is metres to ground worn bare besides the ways. */
+  const mask = (trodden) => {
     const step = MASK.res / res, mw = Math.ceil(w / step), mh = Math.ceil(h / step), out = new Uint8Array(4 * mw * mh), rise = Math.round(1 / res)
     // The foot of a wall: ground with other ground over WALL m higher a metre away.
     const foot = distances(top.map((y, k) => { const i = k % w; return [i >= rise ? k - rise : -1, i < w - rise ? k + rise : -1, k - rise * w, k + rise * w].some((o) => o >= 0 && o < n && top[o] > y + WALL) ? 1 : 0 }), w, h).d
     for (let j = 0; j < mh; j++) for (let i = 0; i < mw; i++) {
       const k = Math.min(h - 1, j * step) * w + Math.min(w - 1, i * step), o = j * mw + i, biome = soilAt(k)
       out[o] = biome > 5 || !Number.isFinite(top[k]) ? NOWHERE : biome;
-      [way, foot, pool].forEach((d, p) => { out[(p + 1) * mw * mh + o] = Math.round(Math.min(MASK.far, Math.sqrt(d[k]) * res) * MASK.unit) })
+      [Math.min(Math.sqrt(way[k]) * res, trodden(x0 + i * MASK.res, z0 + j * MASK.res)), Math.sqrt(foot[k]) * res, Math.sqrt(pool[k]) * res].forEach((d, p) => { out[(p + 1) * mw * mh + o] = Math.round(Math.min(MASK.far, d) * MASK.unit) })
     }
     return { x0, z0, w: mw, h: mh, bytes: out }
   }

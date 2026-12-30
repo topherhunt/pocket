@@ -144,8 +144,7 @@ function vatBody(kit, key, clipName) {
 
 // A GLB is loaded once and cloned per view; its materials become the game's matte Lambert, which also keeps TRELLIS's guessed metalness from
 // rendering black without an environment map. A classic creature or the baked stone bridge carries its LOD tiers as extra meshes: only LOD0 stays.
-// Backfaces are culled as the game culls them; the one model the game draws from both sides is the open-dished lamp post (v2/render/lamps.js).
-const BOTH_SIDES = /\/lamp-post-leafkin[/.]/
+// Backfaces are culled as the game culls them.
 const gltfs = new Map()
 const loader = new GLTFLoader()
 const loadGlb = (url) => {
@@ -156,7 +155,7 @@ const loadGlb = (url) => {
       if (!o.isMesh) return
       if (/-lod\d+-mesh$|^lod[1-9]$/.test(o.name)) { tiers.push(o); return }
       const m = o.material
-      o.material = new THREE.MeshLambertMaterial({ map: m.map, color: m.map ? 0xffffff : m.color, side: BOTH_SIDES.test(url) ? THREE.DoubleSide : m.side, transparent: m.transparent, alphaTest: m.alphaTest })
+      o.material = new THREE.MeshLambertMaterial({ map: m.map, color: m.map ? 0xffffff : m.color, side: m.side, transparent: m.transparent, alphaTest: m.alphaTest })
       if (m.userData.windowGlow) { lightWindows(o.material); gltf.windowGlow = true }
     })
     for (const o of tiers) o.removeFromParent()
@@ -252,14 +251,14 @@ async function natureBody(id, lod = 0, state = null) {
   return { root, tick() {}, ...(lod === 2 && { face: facer(root, mesh) }), frame: frameOf(box, 0), stats: `${tris.toLocaleString()} triangles · ${TEX_SIZE} px tiles of the shared texture array`, dispose: () => root.children.forEach((o) => o.geometry.dispose()) }
 }
 
-/** The one stance a creature fights in, filled in once the roster has loaded. */
+/** The one stance a creature holds, filled in once the roster has loaded. */
 function stanceLabel(form) {
   const p = h('p')
   rosterKit().then(({ roster }) => p.append(h('span', 'stage stance qa-stance', hovers(roster.forms[form]) ? 'hovers' : 'stands')))
   return p
 }
 
-const BORROWS = ['run', 'sleep', 'hover'] // states that often play another state's clip, which is then shown once
+const BORROWS = ['run', 'sleep', 'alert'] // states that often play another state's clip, which is then shown once
 
 /** The clips an asset can show, idle first, or a code-made one's variants; [] for a static mesh. */
 async function clipsOf(a) {
@@ -283,9 +282,9 @@ async function makeBody(a, clip) {
 }
 
 // The slots of a moving being in page order; its other clips come after, each a slot of its own but for a trailing number.
-const SLOTS = ['idle', 'walk', 'run', 'fly', 'hover', 'swim', 'swim-idle', 'attack', 'hit', 'knockdown', 'alert', 'sleep', 'graze']
+const SLOTS = ['idle', 'walk', 'run', 'fly', 'swim', 'swim-idle', 'attack', 'hit', 'knockdown', 'alert', 'sleep', 'graze']
 const OH_SLOT = { swimidle: 'swim-idle', flinch: 'hit', eat: 'graze' } // where a candidate's name is not its slot's
-const OH_LOOPS = ['idle', 'walk', 'run', 'fly', 'hover', 'swim', 'swimidle', 'alert', 'sleep', 'eat']
+const OH_LOOPS = ['idle', 'walk', 'run', 'fly', 'swim', 'swimidle', 'alert', 'sleep', 'eat']
 const ohKind = (clip) => /^oh_([a-z]+)\d*$/.exec(clip)[1]
 const ohBody = async (a, clip) => {
   const gltf = await loadGlb(a.oh.glb)

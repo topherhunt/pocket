@@ -1,36 +1,14 @@
 {
  "clips": {
+  "oh_idle": "insect/insect-hover",
   "oh_fly": "insect/insect-fly-fast",
   "oh_attack": "insect/insect-fly-attack-stoop",
   "oh_flinch": "insect/insect-fly-flinch",
   "oh_knockdown": "insect/insect-fly-knockdown",
   "oh_sleep": "insect/sleep",
-  "oh_eat": "insect/eat",
-  "oh_hover": "insect/insect-hover"
+  "oh_eat": "insect/insect-hover-eat"
  },
  "own": {
-  "oh_idle": {
-   "note": "Standing. Zero stride with duty 1 keeps all six feet planted while the body breathes over them, and the head does the living: a slow bob and a sway side to side, as if the blank eyes were following something. Two breaths per loop.",
-   "duration": 3.6,
-   "samples": 36,
-   "stride": 0,
-   "duty": 1,
-   "stepHeight": 0,
-   "toeOff": 0,
-   "crouch": 0.02,
-   "phases": {
-    "leg1Left": 0,
-    "leg1Right": 0,
-    "leg2Left": 0,
-    "leg2Right": 0,
-    "leg3Left": 0,
-    "leg3Right": 0
-   },
-   "bodyBob": 0.01,
-   "bobFreq": 2,
-   "headBob": 0.05,
-   "headYaw": 0.2
-  },
   "oh_flinch2": {
    "kind": "pose",
    "note": "Battle flinch: struck, the body is shoved back with its feet skidding (`skids`) and winces -- drops belly-low, every leg drawn in toward the body, head tucked, wings buzzing open. It holds the cringe, then pushes back up and the feet return to their rest spots.",
@@ -327,26 +305,6 @@
     "leg1Left",
     "leg1Right"
    ]
-  },
-  "oh_walk": {
-   "note": "Walks on its two forelegs with its wings folded, the hindquarters and tail trailing.",
-   "duration": 1,
-   "samples": 32,
-   "stride": 0.2,
-   "stepHeight": 0.09,
-   "duty": 0.6,
-   "toeOff": 0.2,
-   "crouch": 0.03,
-   "phases": {
-    "leg1Left": 0,
-    "leg1Right": 0.5
-   },
-   "bodyBob": 0.015,
-   "bobFreq": 2,
-   "bodySway": 0.02,
-   "headBob": 0.05,
-   "spineFlex": 0,
-   "tailSway": 0.12
   }
  },
  "ships": {}

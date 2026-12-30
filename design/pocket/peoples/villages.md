@@ -14,7 +14,7 @@ One small step at a time, each waiting for Topher: ideas in text, then concept a
 | Human, jungle | picked from its own concept art; the inn, the four shops and the nine houses are meshed and approved (2026-12-20) |
 | Human, desert | picked from its own concept art; the inn, the four shops and the nine houses are meshed and approved (2026-12-20) |
 | Human, canyon | picked from its own concept art; the inn, the four shops and the nine houses are meshed and approved (2026-12-20) |
-| Leafkin | all eleven buildings picked, each with its own picture to mesh from ("The Leafkin picks" below); all eleven are meshed, built and shipped, windows lit; eleven of their twelve props are shipped (`props/list.md` "Leafkin") |
+| Leafkin | all eleven buildings picked, each with its own picture to mesh from ("The Leafkin picks" below); all eleven are meshed, built and shipped, windows lit; their twelve props are shipped (`props/list.md` "Leafkin") |
 | Bonewardens | three looks drawn from its own concept art, awaiting Topher's pick ("The Bonewardens" below) |
 | Windsworn | woven teardrop nests: the 13 buildings and the buttress are picked and meshed; no placer yet ("The Windsworn" below) |
 | Rememberers | five looks drawn from its own concept art, awaiting Topher's pick ("The Rememberers" below) |
@@ -234,7 +234,7 @@ Ruled: their villages stand deep in caverns (00 "The Rememberers' villages are d
 
 ## Town props
 
-Every prop is remade in the new style (00 "Town props are all remade in the new style"). The roster, each prop's purpose and the intent behind it are in `tools/concept/town-props-mesh.json`; review the art with comments at `/design/pocket/art/town-props.html` on the dev server (`#canyon`, `#snow` and so on show one biome's own). Every set is meshed; the canyon's, snow's, desert's, jungle's and swamp's are shipped and in their villages' kits, and the Leafkin's are shipped except the stump well, with no village to stand in yet (`props/list.md`).
+Every prop is remade in the new style (00 "Town props are all remade in the new style"). The roster, each prop's purpose and the intent behind it are in `tools/concept/town-props-mesh.json`; review the art with comments at `/design/pocket/art/town-props.html` on the dev server (`#canyon`, `#snow` and so on show one biome's own). Every set is meshed; the canyon's, snow's, desert's, jungle's and swamp's are shipped and in their villages' kits, and the Leafkin's are shipped, with no village to stand in yet (`props/list.md`).
 
 - **Shared or not:** a prop is shared when it is a shop's signature (signs, the handler's trough and hay, the alchemist's herb pots, the enchanter's crystals), a sign every road uses, or everyday clutter in painted wood that fits any village. It belongs to a biome when it is built in the village's own materials (well, stall, fence, gate, woodpile, lantern post) or tells that village's own story (the forest's bear statue, beehives, cider press).
 - **Shop signs:** one post and board for all five shops. The board's ground colour is the shop's: inn red, trading post cream framed in the awning's red-and-white stripes, alchemist green, enchanter midnight blue, handler ochre. The board hangs along the path, so both faces show.

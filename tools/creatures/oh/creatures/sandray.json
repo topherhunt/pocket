@@ -1,5 +1,4 @@
 {
- "clips": {},
  "own": {
   "oh_idle": {
    "airborne": true,
@@ -21,27 +20,6 @@
    "tailSway": 0.35,
    "tailLift": 0.1,
    "headYaw": 0.06
-  },
-  "oh_walk": {
-   "airborne": true,
-   "stride": 0,
-   "duty": 1,
-   "stepHeight": 0,
-   "toeOff": 0,
-   "wingOpen": 1,
-   "note": "Flying fast: deep strokes of both fins with the tail streaming and whipping behind.",
-   "duration": 0.9,
-   "samples": 36,
-   "crouch": -4,
-   "bodyBob": 0.17500000000000002,
-   "bobFreq": 1,
-   "bobPhase": 1.57,
-   "wingFreq": 1,
-   "wingBeat": 0.75,
-   "wingTwist": 0.35,
-   "tailSway": 0.3,
-   "tailLift": 0.15,
-   "headPitch": -0.05
   },
   "oh_attack": {
    "kind": "pose",
@@ -542,6 +520,366 @@
     }
    ],
    "wingOpen": 1
+  },
+  "oh_eat": {
+   "kind": "pose",
+   "flow": true,
+   "crouch": -4,
+   "note": "Feeding on the wing: sinks out of its hover until its mouth is on the food, sips to one side and then the other over quick shallow beats, and rises back into the hover.",
+   "samples": 128,
+   "fit": {
+    "eats": true
+   },
+   "keys": [
+    {
+     "t": 0,
+     "pose": {
+      "root": {
+       "lat": 0,
+       "yaw": 0,
+       "roll": 0,
+       "fore": 0,
+       "pitch": 0,
+       "lift": 0
+      },
+      "spine": {
+       "pitch": 0
+      },
+      "head": {
+       "pitch": 0,
+       "yaw": 0
+      },
+      "tail": {
+       "pitch": 0
+      },
+      "wings": {
+       "spread": 0
+      }
+     }
+    },
+    {
+     "t": 0.3,
+     "pose": {
+      "root": {
+       "lat": 0,
+       "yaw": 0,
+       "roll": 0,
+       "fore": 0,
+       "pitch": -0.06,
+       "lift": 0.18
+      },
+      "spine": {
+       "pitch": 0.12
+      },
+      "head": {
+       "pitch": 0.1,
+       "yaw": 0
+      },
+      "tail": {
+       "pitch": 0.12
+      }
+     }
+    },
+    {
+     "t": 0.333,
+     "pose": {
+      "wings": {
+       "spread": 0.4
+      }
+     }
+    },
+    {
+     "t": 0.667,
+     "pose": {
+      "wings": {
+       "spread": -0.185
+      }
+     }
+    },
+    {
+     "t": 0.95,
+     "pose": {
+      "root": {
+       "lat": 0,
+       "yaw": 0,
+       "roll": 0,
+       "fore": 0,
+       "pitch": 0.3,
+       "lift": -3
+      },
+      "spine": {
+       "pitch": 0.12
+      },
+      "head": {
+       "pitch": 0.4,
+       "yaw": 0
+      },
+      "tail": {
+       "pitch": 0.12
+      }
+     }
+    },
+    {
+     "t": 1,
+     "pose": {
+      "wings": {
+       "spread": 0.4
+      }
+     }
+    },
+    {
+     "t": 1.25,
+     "pose": {
+      "root": {
+       "lat": 0,
+       "yaw": 0,
+       "roll": 0,
+       "fore": 0,
+       "pitch": 0.27,
+       "lift": -2.91
+      },
+      "spine": {
+       "pitch": 0.12
+      },
+      "head": {
+       "pitch": 0.32,
+       "yaw": 0.08
+      },
+      "tail": {
+       "pitch": 0.12
+      }
+     }
+    },
+    {
+     "t": 1.333,
+     "pose": {
+      "wings": {
+       "spread": -0.008
+      }
+     }
+    },
+    {
+     "t": 1.5,
+     "pose": {
+      "root": {
+       "lat": 0,
+       "yaw": 0,
+       "roll": 0,
+       "fore": 0,
+       "pitch": 0.3,
+       "lift": -3
+      },
+      "spine": {
+       "pitch": 0.12
+      },
+      "head": {
+       "pitch": 0.4,
+       "yaw": 0.1
+      },
+      "tail": {
+       "pitch": 0.12
+      }
+     }
+    },
+    {
+     "t": 1.667,
+     "pose": {
+      "wings": {
+       "spread": 0.4
+      }
+     }
+    },
+    {
+     "t": 1.85,
+     "pose": {
+      "root": {
+       "lat": 0,
+       "yaw": 0,
+       "roll": 0,
+       "fore": 0,
+       "pitch": 0.15,
+       "lift": -2.34
+      },
+      "spine": {
+       "pitch": 0.12
+      },
+      "head": {
+       "pitch": 0.14,
+       "yaw": 0
+      },
+      "tail": {
+       "pitch": 0.12
+      }
+     }
+    },
+    {
+     "t": 2,
+     "pose": {
+      "wings": {
+       "spread": -0.05
+      }
+     }
+    },
+    {
+     "t": 2.2,
+     "pose": {
+      "root": {
+       "lat": 0,
+       "yaw": 0,
+       "roll": 0,
+       "fore": 0,
+       "pitch": 0.3,
+       "lift": -3
+      },
+      "spine": {
+       "pitch": 0.12
+      },
+      "head": {
+       "pitch": 0.4,
+       "yaw": -0.1
+      },
+      "tail": {
+       "pitch": 0.12
+      }
+     }
+    },
+    {
+     "t": 2.333,
+     "pose": {
+      "wings": {
+       "spread": 0.4
+      }
+     }
+    },
+    {
+     "t": 2.5,
+     "pose": {
+      "root": {
+       "lat": 0,
+       "yaw": 0,
+       "roll": 0,
+       "fore": 0,
+       "pitch": 0.27,
+       "lift": -2.91
+      },
+      "spine": {
+       "pitch": 0.12
+      },
+      "head": {
+       "pitch": 0.32,
+       "yaw": -0.08
+      },
+      "tail": {
+       "pitch": 0.12
+      }
+     }
+    },
+    {
+     "t": 2.667,
+     "pose": {
+      "wings": {
+       "spread": -0.004
+      }
+     }
+    },
+    {
+     "t": 2.75,
+     "pose": {
+      "root": {
+       "lat": 0,
+       "yaw": 0,
+       "roll": 0,
+       "fore": 0,
+       "pitch": 0.3,
+       "lift": -3
+      },
+      "spine": {
+       "pitch": 0.12
+      },
+      "head": {
+       "pitch": 0.4,
+       "yaw": -0.05
+      },
+      "tail": {
+       "pitch": 0.12
+      }
+     }
+    },
+    {
+     "t": 3,
+     "pose": {
+      "wings": {
+       "spread": 0.4
+      }
+     }
+    },
+    {
+     "t": 3.333,
+     "pose": {
+      "wings": {
+       "spread": -0.346
+      }
+     }
+    },
+    {
+     "t": 3.45,
+     "pose": {
+      "root": {
+       "lat": 0,
+       "yaw": 0,
+       "roll": 0,
+       "fore": 0,
+       "pitch": -0.04,
+       "lift": 0.12
+      },
+      "spine": {
+       "pitch": 0.12
+      },
+      "head": {
+       "pitch": 0,
+       "yaw": 0
+      },
+      "tail": {
+       "pitch": 0.12
+      }
+     }
+    },
+    {
+     "t": 3.667,
+     "pose": {
+      "wings": {
+       "spread": 0.4
+      }
+     }
+    },
+    {
+     "t": 4,
+     "pose": {
+      "root": {
+       "lat": 0,
+       "yaw": 0,
+       "roll": 0,
+       "fore": 0,
+       "pitch": 0,
+       "lift": 0
+      },
+      "spine": {
+       "pitch": 0
+      },
+      "head": {
+       "pitch": 0,
+       "yaw": 0
+      },
+      "tail": {
+       "pitch": 0
+      },
+      "wings": {
+       "spread": 0
+      }
+     }
+    }
+   ]
   }
- }
+ },
+ "ships": {}
 }

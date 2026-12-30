@@ -2,7 +2,7 @@
 import THREE from '../three-instance.js'
 import { loadRoster, lodGeometry, makeMaterial } from '../v2/render/wild-creatures.js'
 import { levelScale } from '../pocket/stats.js'
-import { flyOnly, hoverM, hovers, knockdownAt, pickClip } from '../pocket/posture.js'
+import { hoverM, hovers, knockdownAt, pickClip } from '../pocket/posture.js'
 
 const BLEND_S = 0.18
 const SWIM_M = 1 // a fish out of water swims this high off the ground
@@ -36,7 +36,7 @@ export class Actor {
     this.tall = body.bounds.max[1] * this.full
     this.long = (body.bounds.max[0] - body.bounds.min[0]) * this.full
     this.swims = body.plan === 'fish'
-    this.fights(false)
+    this.floats = this.swims ? SWIM_M : hovers(body) ? Math.max(hoverM(body.sizeM), this.rise) : 0 // metres up it holds itself
     this.aloft = this.floats // eased, so a flyer knocked down sinks
     const base = bodies.geometry(key), g = new THREE.BufferGeometry()
     for (const [n, a] of Object.entries(base.attributes)) g.setAttribute(n, a)
@@ -51,21 +51,16 @@ export class Actor {
     this.play('idle')
   }
 
-  /** Takes up its fighting stance, rising off the ground if it hovers, or goes back to walking. */
-  fights(on) { this.floats = this.swims ? SWIM_M : flyOnly(this.body) || (on && hovers(this.body)) ? Math.max(hoverM(this.body.sizeM), this.rise) : 0 }
-  /** Metres of its height that its hover clip gives it, and every combat clip with it, so the mesh is raised only by the rest. */
+  /** Metres of its height that its own clips give a hoverer, so the mesh is raised only by the rest. */
   get rise() { return (this.body.rise ?? 0) * this.full }
-  /** The state whose clip it plays for `name`: aloft, a creature with a hover clip holds it, and flies where it would walk or run. */
-  stateOf(name) { return (this.floats && 'hover' in this.body.clips && { idle: 'hover', alert: 'hover', walk: 'fly', run: 'fly' }[name]) || name }
 
   /** Starts a clip, one of the state's pool, blending over from the last; `rate` multiplies its own, and a knockdown stays down `lieS` seconds. Returns how long a one-shot lasts (s). */
   play(name, rate = 1, lieS = 0) {
-    const state = this.stateOf(name)
-    if (this.now?.state === state && this.now.clip.loop) { this.now.name = name; this.now.rate = rate; return Infinity }
-    const clip = this.body.clips[pickClip(this.body, state)]
+    if (this.now?.name === name && this.now.clip.loop) { this.now.rate = rate; return Infinity }
+    const clip = this.body.clips[pickClip(this.body, name)]
     if (!clip) throw new Error(`${this.form} has no ${name} clip`)
     this.was = this.now
-    this.now = { name, state, clip, rate, lieS, t: 0 }
+    this.now = { name, clip, rate, lieS, t: 0 }
     return clip.loop ? Infinity : clip.dur / (clip.rate * rate) + lieS
   }
 
@@ -93,7 +88,7 @@ export class Actor {
     if (this.was) this.b.setXYZW(0, this.was.clip.start, this.was.clip.loop ? this.was.clip.frames : -this.was.clip.frames, at(this.was), mix)
     else this.b.setXYZW(0, 0, 0, 0, 0)
     this.a.needsUpdate = this.b.needsUpdate = true
-    this.aloft += ((n.name === 'sleep' || (n.name === 'knockdown' && n.t < n.clip.lies + n.lieS) ? 0 : this.floats) - this.aloft) * Math.min(1, dt * 2.5)
+    this.aloft += ((n.name === 'sleep' || (n.name === 'graze' && !this.swims) || (n.name === 'knockdown' && n.t < n.clip.lies + n.lieS) ? 0 : this.floats) - this.aloft) * Math.min(1, dt * 2.5)
     this.flash = Math.max(0, this.flash - dt * 4)
     const s = this.full * this.grow, bob = this.swims ? 0.06 * Math.sin(n.t * 2.4) : 0
     _p.set(this.x + this.push.x, this.y + this.lift + this.raised + bob, this.z + this.push.z)
@@ -115,6 +110,7 @@ const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quatern
 export function portrait(renderer, bodies, form, px = 192) {
   const actor = new Actor(bodies, form, 1), scene = new THREE.Scene(), { min, max } = actor.body.bounds
   actor.floats = actor.aloft = 0
+  actor.y = -actor.rise
   actor.update(0.6)
   scene.add(actor.mesh, new THREE.HemisphereLight(0xffffff, 0x8a7a60, 2.2))
   const sun = new THREE.DirectionalLight(0xffffff, 2.4)

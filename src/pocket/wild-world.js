@@ -6,7 +6,7 @@
 // (seed, ids, the room's `seconds`), never of local time or Math.random. Reactions (`off`, `mode`) are local to the client
 // that provoked them; a fight, own or a peer's, is read off the engaged creatures (`fx`).
 
-import { LIE_S, easeAir, flyOnly, pickClip } from './posture.js'
+import { LIE_S, easeAir, pickClip } from './posture.js'
 import { mulberry32 } from '../sim/mathx.js'
 import { cellGroup, SPAWN } from './spawn.js'
 import { HABITATS, TIER_ORDER, WATER, reactionOf, swimShareOf } from './habitat.js'
@@ -53,7 +53,7 @@ export const WILD = {
   hunger: 1.5, // reward multiplier per unit of danger
 }
 
-// Perch height ranges (m); a flyer that can walk also lands (HOP_M of ground wander, in 4 s beats).
+// Perch height ranges (m); a flyer also comes down (HOP_M of wander there, in 4 s beats), to stand, or to its clip's own low hover.
 const AIR = { flyer: [0.6, 3.9], floater: [0.6, 2.4] }
 const HOP_M = 2.5
 const DRAFT = 0.4 // the deepest water (m) any amphibious creature needs to float
@@ -91,7 +91,7 @@ export const timeOf = (clock) => {
 }
 
 /**
- * `bodies` is roster.json's `forms`, keyed by lowercase form: { plan, sizeM, speeds, clips }; a form with a `fly` clip flies, and one whose walk is that clip never lands. `site`, `roadM`, `coastM`,
+ * `bodies` is roster.json's `forms`, keyed by lowercase form: { plan, sizeM, speeds, clips }; a form with a `fly` clip flies. `site`, `roadM`, `coastM`,
  * `height` and `waterLevel` are the island's queries (see siteQuery); `waterLevel` is null off the lakes.
  * `groups(i, j, time)` is the group source: the groups (spawn.js's shape, each with a `danger`) whose cell is (i, j) of `cell` metres at `time` { day, hour }. Default: spawn.js's one cellGroup of `site`.
  */
@@ -380,7 +380,7 @@ export class WildWorld {
       roadM: this.roadM(g.x, g.z), rewardMul: 1 + WILD.hunger * g.danger,
       resting: guard && !g.active, rests: guard && !g.active, guard, marked: !!m.blocks, home: { x: hx, z: hz }, seedKey, hid: hash(...seedKey, 0x11)() * 4294967296 | 0,
       herd: g.members.length > 1 && !guard, gseed: [this.seed, gi, gj, gday, night ? 1 : 0], anchor: den, beats, tempo,
-      drinkP: H.diet === 'herb' ? 0.14 : 0.07, flies: 'fly' in body.clips, lands: 'fly' in body.clips && !flyOnly(body), floats: body.plan === 'floater',
+      drinkP: H.diet === 'herb' ? 0.14 : 0.07, flies: 'fly' in body.clips, floats: body.plan === 'floater',
       leash: leashOf(size), restless: clamp((reaction === 'ignore' ? 0.35 : 0.7) * tempo, 0.1, 0.95),
       walkV: clamp((0.7 + 0.35 * Math.sqrt(size)) * (0.75 + 0.25 * tempo), 0.5, 1.7), runV: clamp(2.6 + 0.5 * tierIndex + 0.4 * Math.sqrt(size), 2.5, 6),
       sense: senseM(reaction, tierIndex), attackM: clamp(1.4 + 0.35 * size, 1.4, 4),
@@ -431,7 +431,7 @@ export class WildWorld {
     const roll = rand()
     const dir = rand() * 2 * Math.PI
     const [lo, hi] = c.flies ? AIR.flyer : c.floats ? AIR.floater : [0, 0]
-    const wp = { x: c.home.x, z: c.home.z, kind: 'stand', graze: false, dir, h: lo + (hi - lo) * rand(), land: c.lands && rand() < 0.3, rs: 10 + 20 * rand(), lp: rand() * 2 * Math.PI, face: dir }
+    const wp = { x: c.home.x, z: c.home.z, kind: 'stand', graze: false, dir, h: lo + (hi - lo) * rand(), land: c.flies && rand() < 0.3, rs: 10 + 20 * rand(), lp: rand() * 2 * Math.PI, face: dir }
     wp.kind = c.flies ? (wp.land ? 'ground' : roll < 0.35 ? 'look' : 'stand') : roll < c.beats[0] ? 'graze' : roll < c.beats[1] ? 'look' : roll < c.beats[2] ? 'rest' : 'stand'
     // A herd moves as one: a drifting centre, each member roaming a few metres round it (or the group drinks).
     let cx = c.home.x, cz = c.home.z, reach = c.leash * (roam && wp.kind !== 'rest' ? 1 : 0.15)

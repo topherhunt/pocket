@@ -36,7 +36,7 @@ import { tunedSpec as currentSpec } from '../anim/build.mjs'
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const WORK = path.join(HERE, '../work')
 export const REQUIRED = ['oh_idle', 'oh_attack', 'oh_flinch', 'oh_knockdown']
-const LOOPS = /^oh_(idle|walk|run|fly|hover|swim|swimidle|sleep|eat|alert)\d*$/
+const LOOPS = /^oh_(idle|walk|run|fly|swim|swimidle|sleep|eat|alert)\d*$/
 
 const rigOf = (id) => path.join(WORK, id, 'rig-fixed.glb')
 const recipeFile = (id) => path.join(HERE, 'creatures', `${id}.json`)
@@ -125,12 +125,11 @@ function frozenIn(id, solved, height, { slow, most }) {
   return worst
 }
 
-/** The loop a creature fights in, which its combat clips leave from and come back to: its hover, or its idle. */
+/** A creature's idle, standing or hovering, which its combat clips leave from and come back to. */
 const stances = new Map()
 function stanceOf(id, map) {
   if (!stances.has(id)) {
-    const slot = !map.hover ? 'oh_idle' : map.clips.includes('oh_hover') ? 'oh_hover' : map.ships?.hover?.[0] ?? 'oh_idle'
-    stances.set(id, { slot, solved: solveSlot(id, slot, map).solved })
+    stances.set(id, solveSlot(id, 'oh_idle', map).solved)
   }
   return stances.get(id)
 }
@@ -141,10 +140,10 @@ const OFF_STANCE = 0.12
 /** How far a combat clip's first and last frames are from its creature's stance, in heights. */
 export function stanceGap(id, map, solved) {
   const skin = readSkin(rigOf(id)), pose = (s, i) => { const w = worldsAt(s, i); return Float32Array.from(skinned(skin, (j) => w.get(j))) }
-  const { slot, solved: loop } = stanceOf(id, map)
+  const loop = stanceOf(id, map)
   const frames = loop.times.map((_, i) => pose(loop, i))
   const gap = (a) => Math.min(...frames.map((b) => { let d = 0; for (let k = 0; k < a.length; k += 3) d += Math.hypot(a[k] - b[k], a[k + 1] - b[k + 1], a[k + 2] - b[k + 2]); return d / (a.length / 3) / map.height }))
-  return { slot, start: gap(pose(solved, 0)), end: gap(pose(solved, solved.times.length - 1)) }
+  return { start: gap(pose(solved, 0)), end: gap(pose(solved, solved.times.length - 1)) }
 }
 
 function faultsOf(id, slot, map, { spec, solved, ending, ragdoll }) {
@@ -162,8 +161,8 @@ function faultsOf(id, slot, map, { spec, solved, ending, ragdoll }) {
     if (off > 0.1) bad.push(`ENDS ${off.toFixed(2)} rad off the pose it began in`)
   }
   if (COMBAT.test(slot)) {
-    const { slot: stance, start, end } = stanceGap(id, map, solved)
-    if (Math.max(start, end) > OFF_STANCE) bad.push(`STANCE begins ${start.toFixed(2)} and ends ${end.toFixed(2)} heights off ${stance}`)
+    const { start, end } = stanceGap(id, map, solved)
+    if (Math.max(start, end) > OFF_STANCE) bad.push(`STANCE begins ${start.toFixed(2)} and ends ${end.toFixed(2)} heights off oh_idle`)
   }
   const still = frozenIn(id, solved, map.height, slot === 'oh_sleep' ? FREEZE_ASLEEP : FREEZE)
   if (still) bad.push(`FROZEN ${still.long.toFixed(2)}s from ${still.t.toFixed(2)}s`)

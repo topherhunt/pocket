@@ -14,6 +14,7 @@ import { makeWater } from './water.js'
 import { makeBed, MURK } from './bed.js'
 import { makeOver, seaGeometry } from './surface.js'
 import { guests } from './guests.js'
+import { HALF_WIDTH } from '../content/road-lines.js'
 
 const q = new URLSearchParams(location.search), first = q.get('w') ?? 's0'
 const hud = document.querySelector('#hud'), hudText = hud.querySelector('.qa-hud-text'), copyCam = hud.querySelector('.qa-copy-cam'), spinner = hud.querySelector('.qa-loading')
@@ -97,6 +98,7 @@ async function meanTile(file) {
 }
 // uCanyon: bands and sandstone, each on or off.
 const [[uStrata, uStrataMean], [uGrass, uGrassMean]] = await Promise.all(['strata.webp', 'woodland-grass.webp'].map(meanTile))
+const cobble = guests.roads ? Object.fromEntries((await meanTile('cobble.webp')).map((u, i) => [['uCobble', 'uCobbleMean'][i], u])) : {}
 const canyonWalls = { uStrata, uStrataMean, uCanyon: { value: new THREE.Vector2(1, 1) } }
 const TURF = 3
 const GRASS = 4 // the metres of one repeat of the short woodland grass (design/pocket/art/grass-tiles.html, Forest 1), the ground of forest, jungle and swamp
@@ -104,12 +106,19 @@ const SOIL = ['grass', 'sand', 'grass', 'sand', 'grass', 'snow', 'sand', 'swamp'
 const sectorMap = { uOwners: { value: null } }, tiles = { uTiles: { value: await loadGroundArray() } }
 // uMaps: 1 where the floor maps hold the ground's colour, 0 where the vertices do (a layer under the finished ground, where color.a is how bare the rock is), -1 on the rest of the island, which has no biome map either: only its rock is tiled; -2 on the sea's bed (bed.js), rock and sand. SWAP: half of a dithered change between two meshes, uSwap the share of pixels drawn, or if negative the share left out.
 const landOf = () => new THREE.ShaderMaterial({
-  uniforms: { ...shared, ...sectorMap, ...tint, ...tiles, ...canyonWalls, uGrass, uGrassMean, uFloor: { value: null }, uLight: { value: null }, uSoil: { value: null }, uSnow: { value: null }, uMaps: { value: 1 }, uMap: { value: new THREE.Vector4() }, uRes: { value: 1 }, uOwn: { value: -1 } },
+  defines: guests.roads ? { ROADS: '' } : {}, defaultAttributeValues: { road: [0, 0, 0, 0] },
+  uniforms: { ...shared, ...cobble, ...sectorMap, ...tint, ...tiles, ...canyonWalls, uGrass, uGrassMean, uFloor: { value: null }, uLight: { value: null }, uSoil: { value: null }, uSnow: { value: null }, uMaps: { value: 1 }, uMap: { value: new THREE.Vector4() }, uRes: { value: 1 }, uOwn: { value: -1 } },
   vertexShader: /* glsl */ `
     attribute vec4 color; attribute vec4 aux; attribute float beds;
     varying vec3 vPos; varying vec3 vNor; varying vec4 vCol; varying vec4 vAux; varying vec3 vTile; varying vec3 vRel; varying vec2 vEdge; varying vec2 vCanyon; // vRel: from the camera, as a face's slope read off vPos itself is speckled by rounding. vEdge: how far the ground is (edges.js). vCanyon: how much of the canyon's rock, and the height its beds are laid at
+    #ifdef ROADS
+      attribute vec4 road; varying vec4 vRoad; // road-mesh.js roadAt
+    #endif
     ${NOISE}
     void main() {
+      #ifdef ROADS
+        vRoad = road;
+      #endif
       vec4 w = modelMatrix * vec4(position, 1.0);
       #ifdef FINE
         vTile = vec3(position.xz / 32.0, 0.0);
@@ -124,6 +133,21 @@ const landOf = () => new THREE.ShaderMaterial({
     varying vec3 vPos; varying vec3 vNor; varying vec4 vCol; varying vec4 vAux; varying vec3 vTile; varying vec3 vRel; varying vec2 vEdge; varying vec2 vCanyon;
     #ifdef SWAP
       uniform float uSwap;
+    #endif
+    #ifdef ROADS
+      uniform sampler2D uCobble; uniform vec3 uCobbleMean; varying vec4 vRoad;
+      // How much of the ground is a road's stone here, and that stone over its mean colour: whole along the middle, and thinning through the verge to scattered stones, its edge wavy. After Aurora (terrain-material.js). Where two roads or a plaza meet, their metres do not run on into each other, and the stones are laid on the world instead.
+      vec4 cobbles() {
+        vec2 rx = dFdx(vRoad.yx), ry = dFdy(vRoad.yx), wx = dFdx(vRel.xz), wy = dFdy(vRel.xz);
+        float off = vRoad.w - 1.0, side = abs(vRoad.z);
+        if (off < -0.001 || off > 12.0) return vec4(0.0);
+        if (off - side > max(1.2, 0.3 * exp2(vTile.z))) side = off; // between two roads, each on its own side, not across the middle of one
+        bool torn = max(length(rx), length(ry)) > 2.0 * max(max(length(wx), length(wy)), 1e-5);
+        vec2 p = torn ? vPos.xz : vRoad.yx;
+        vec4 cob = textureGrad(uCobble, p / 3.0, (torn ? wx : rx) / 3.0, (torn ? wy : ry) / 3.0);
+        float hem = (torn ? off : side) / ${HALF_WIDTH.toFixed(1)} + 0.12 * sin(p.y * 0.83 + sign(p.x) * 2.1) + 0.07 * sin(p.y * 2.9), keep = smoothstep(0.75, 1.3, hem);
+        return vec4(cob.rgb / uCobbleMean, max(1.0 - smoothstep(0.7, 0.95, hem), smoothstep(keep, keep + 0.15, cob.a * 2.0 - 1.0) * (1.0 - step(1.3, hem))) * smoothstep(0.5, 0.7, vNor.y));
+      }
     #endif
     ${NOISE}
     ${MURK}
@@ -194,6 +218,10 @@ const landOf = () => new THREE.ShaderMaterial({
       }
       if (uUnder > 0.5) { float k = smoothstep(-8.0, -10.0, vPos.y); srgb = mix(srgb, vec3(0.9, 0.83, 0.62), k * (1.0 - bare)); ao = mix(ao, 0.9, k); lit = mix(lit, 1.0, k); } // the sector's maps end about here
       vec3 albedo = pow(srgb, vec3(2.2)) * grain;
+      #ifdef ROADS
+        vec4 cob = cobbles();
+        albedo = mix(albedo, mix(uCobbleMean * 0.85, albedo, 0.15) * cob.rgb, cob.a); snow *= 1.0 - 0.9 * cob.a;
+      #endif
       albedo = mix(albedo, vec3(0.88, 0.9, 0.95) * grain, snow * 0.6);
       albedo = mix(albedo, albedo * vec3(0.4, 0.85, 0.85), smoothstep(0.2, -1.2, vPos.y));
 
@@ -261,13 +289,19 @@ const FADE = 0.4, IN = { value: 0 }, OUT = { value: 0 }
 let shown = [], settled = [], change = null
 function tileMesh(t) {
   if (t.mesh) return t.mesh
-  const { pack } = t, b = t.land, nv = t.nv, o = t.at, g = new THREE.BufferGeometry()
-  const pos = new THREE.InterleavedBuffer(new Uint16Array(b, o, nv * 4), 4)
-  g.setAttribute('position', new THREE.InterleavedBufferAttribute(pos, 3, 0, true)); g.setAttribute('beds', new THREE.InterleavedBufferAttribute(pos, 1, 3, true))
-  g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(b, o + nv * 8, nv * 4), 4, true))
-  g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(b, o + nv * 12, nv * 4), 4, true))
-  g.setAttribute('aux', new THREE.BufferAttribute(new Uint8Array(b, o + nv * 16, nv * 4), 4, true))
-  g.setIndex(new THREE.BufferAttribute(new Uint16Array(b, o + nv * 20, t.ni), 1))
+  const { pack } = t, b = t.land, nv = t.nv, o = t.at, g = new THREE.BufferGeometry(), r = guests.roads && !pack.layer && !t.back ? guests.roads.pave(t) : null
+  t.paved = r?.more ?? 0
+  if (r) {
+    for (const [name, array, size] of [['position', r.pos, 3], ['beds', r.beds, 1], ['normal', r.nor, 3], ['color', r.color, 4], ['aux', r.aux, 4], ['road', r.road, 4]]) g.setAttribute(name, new THREE.BufferAttribute(array, size))
+    g.setIndex(new THREE.BufferAttribute(r.idx, 1))
+  } else {
+    const pos = new THREE.InterleavedBuffer(new Uint16Array(b, o, nv * 4), 4)
+    g.setAttribute('position', new THREE.InterleavedBufferAttribute(pos, 3, 0, true)); g.setAttribute('beds', new THREE.InterleavedBufferAttribute(pos, 1, 3, true))
+    g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(b, o + nv * 8, nv * 4), 4, true))
+    g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(b, o + nv * 12, nv * 4), 4, true))
+    g.setAttribute('aux', new THREE.BufferAttribute(new Uint8Array(b, o + nv * 16, nv * 4), 4, true))
+    g.setIndex(new THREE.BufferAttribute(new Uint16Array(b, o + nv * 20, t.ni), 1))
+  }
   g.boundingBox = new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(1, 1, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0.5, 0.5, 0.5), Math.sqrt(3) / 2)
   const m = new THREE.Mesh(g, t.back ? pack.backs : pack.material), w = t.s * 1.25
   m.position.set(t.x - t.s / 8, t.y0, t.z - t.s / 8); m.scale.set(w, Math.max(t.y1 - t.y0, 1e-3), w)
@@ -282,12 +316,13 @@ const refined = new Set(), away = (t, p) => Math.hypot(Math.max(t.x - p.x, 0, p.
 /** The pack's land material again with other defines or uniforms of its own; the rest of them stay shared. */
 function variant(pack, defines, uniforms = {}) {
   const m = landOf()
-  m.uniforms = { ...pack.material.uniforms, ...uniforms }; m.defines = defines
+  m.uniforms = { ...pack.material.uniforms, ...uniforms }; m.defines = { ...m.defines, ...defines }
   return m
 }
 function fineMesh(t) {
   const r = refine(t, t.land), g = new THREE.BufferGeometry(), at = (n, a, w, norm) => g.setAttribute(n, new THREE.BufferAttribute(a, w, norm))
   at('position', r.pos, 3); at('normal', r.nor, 3); at('color', r.color, 4, true); at('aux', r.aux, 4, true); at('beds', r.beds, 1)
+  if (guests.roads) at('road', guests.roads.at(r.pos.map((v, i) => v + [t.x, t.y0, t.z][i % 3]), t.l), 4)
   g.setIndex(new THREE.BufferAttribute(r.idx, 1))
   const { pack } = t, m = new THREE.Mesh(g, (pack.fine ??= variant(pack, { FINE: '' })))
   m.position.set(t.x, t.y0, t.z); m.userData.tile = t; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(t.s / 2, (t.y1 - t.y0) / 2, t.s / 2), Math.hypot(t.s, (t.y1 - t.y0) / 2, t.s)); pack.group.add(m); refined.add(t)
@@ -324,7 +359,7 @@ function lod(dt) {
   let still = !due && !change
   for (const s of list) {
     const [t, n, from, way] = s, m = tileMesh(t)
-    m.visible = true; m.geometry.setDrawRange(from, n); m.material = way ? fading(t.pack, t.back ? 'back' : 'ground', way) : t.back ? t.pack.backs : t.pack.material
+    m.visible = true; m.geometry.setDrawRange(from, n + t.paved); s[1] = n + t.paved; m.material = way ? fading(t.pack, t.back ? 'back' : 'ground', way) : t.back ? t.pack.backs : t.pack.material
     if (!t.fine) continue
     // While its set changes a refined tile is one mesh: the refined one only if it was wholly in.
     if (way) {
@@ -340,7 +375,7 @@ function lod(dt) {
     m.material = both ? t.swap[0] : t.pack.material; t.fine.material = both ? t.swap[1] : t.pack.fine
     t.swap[0].uniforms.uSwap.value = -t.part; t.swap[1].uniforms.uSwap.value = t.part
     t.fine.geometry.setDrawRange(from, n + t.more)
-    if (t.part > 0) s[1] = n + t.more + (both ? n : 0)
+    if (t.part > 0) s[1] = n + t.more + (both ? n + t.paved : 0)
   }
   shown = list
   return still
@@ -601,13 +636,13 @@ function behind(color) {
   }
   return mat
 }
-function pathLines(positions, color) {
+function pathLines(positions, color, near = 3, far = 1) {
   const geo = new LineSegmentsGeometry().setPositions(positions), out = []
   for (const hidden of [false, true]) {
-    const mat = new LineMaterial({ color, linewidth: 3, ...(hidden ? { transparent: true, opacity: 0.5, depthFunc: THREE.GreaterDepth, depthWrite: false } : {}) })
+    const mat = new LineMaterial({ color, linewidth: near, ...(hidden ? { transparent: true, opacity: 0.5, depthFunc: THREE.GreaterDepth, depthWrite: false } : {}) })
     const tail = 'gl_FragColor = vec4( diffuseColor.rgb, alpha );'
     if (!mat.vertexShader.includes('offset *= linewidth;') || !mat.fragmentShader.includes(tail)) throw new Error('LineMaterial shader changed: the far 1 px and hidden fade hooks need new anchors')
-    mat.vertexShader = 'varying float vNear;\n' + mat.vertexShader.replace('offset *= linewidth;', FAR_THIN)
+    mat.vertexShader = 'varying float vNear;\n' + mat.vertexShader.replace('offset *= linewidth;', FAR_THIN.replace('1.0,', `${far.toFixed(1)},`))
     mat.fragmentShader = 'varying float vNear;\n' + mat.fragmentShader.replace(tail, hidden ? `gl_FragColor = vec4( diffuseColor.rgb, ${fade('alpha')} );` : tail)
     const lines = new LineSegments2(geo, mat)
     lines.frustumCulled = false
@@ -625,12 +660,14 @@ async function makeProbes() {
   hidden.instanceMatrix = seen.instanceMatrix; seen.frustumCulled = hidden.frustumCulled = false
   probes.add(seen, hidden)
 }
-let pathsOn = false
+let pathsOn = false, roadLines = null // the roads, cyan, over the ways they follow
 function showPaths() {
   pathsOn = !pathsOn; togglePaths.textContent = pathsOn ? 'Hide paths' : 'Show paths'
   for (const p of packs) { if (pathsOn) makePaths(p); if (p.paths) p.paths.visible = pathsOn }
   if (!probes) { scene.add(probes = new THREE.Group()); makeProbes() }
   probes.visible = pathsOn
+  if (guests.roads && !roadLines) scene.add(roadLines = new THREE.Group().add(...pathLines(guests.roads.lines, 0x00d0ff, 6, 3)))
+  if (roadLines) roadLines.visible = pathsOn
 }
 function makePaths(L) {
   if (L.paths) return

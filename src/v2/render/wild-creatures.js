@@ -288,7 +288,7 @@ export class WildCreatures {
         a.x = e.x; a.z = e.z; a.heading = Math.PI / 2 - e.heading
         a.corrupt = e.corrupt === undefined ? null : e.corrupt
         a.scale = levelScale(e.level) * (e.scale === undefined ? 1 : e.scale)
-        this.#air(a, flyOnly(body) ? hoverM(body.sizeM * a.scale) : 0, dt)
+        this.#air(a, flyOnly(body) ? Math.max(0, hoverM(body.sizeM * a.scale) - (body.rise ?? 0) * a.scale) : 0, dt)
       }
     }
     for (const id of this.pseudo.keys()) if (!seen.has(id)) this.pseudo.delete(id)
@@ -398,8 +398,8 @@ export class WildCreatures {
   #place(c, body, e, now) {
     const scale = c.scale === undefined ? 1 : c.scale
     if (c.oneShot && now - c.oneShotAt >= body.clips[c.oneShot].dur) c.oneShot = null
-    // Aloft above a hop's height, a form with a fly clip flies whatever moving or standing loop the world gave it; asleep or knocked down it keeps that clip.
-    const name = c.oneShot ? c.oneShot : c.air > AIR_FLY_M && body.clips.fly && FLOWN.has(c.anim) ? 'fly' : c.swims && body.clips.swim && c.anim in AFLOAT ? AFLOAT[c.anim] : c.anim === 'idle' ? idleClip(body, c.id, c.animAt) : c.anim
+    // Aloft above a hop's height, a form that also stands flies whatever moving or standing loop the world gave it, and a hoverer holds its hover rather than feed; asleep or knocked down each keeps that clip.
+    const name = c.oneShot ? c.oneShot : c.air > AIR_FLY_M && body.clips.fly && (flyOnly(body) ? c.anim === 'graze' : FLOWN.has(c.anim)) ? (flyOnly(body) ? 'idle' : 'fly') : c.swims && body.clips.swim && c.anim in AFLOAT ? AFLOAT[c.anim] : c.anim === 'idle' ? idleClip(body, c.id, c.animAt) : c.anim
     const since = c.oneShot ? c.oneShotAt : c.animAt
     if (e.anim !== name || e.animAt !== since) {
       if (e.anim !== null) { e.prev = e.anim; e.prevAt = e.animAt; e.xfAt = now }

@@ -43,8 +43,9 @@ export async function decodeCover(buffer) {
 }
 
 export class CoverGround {
-  /** `packs` each `{ index, land, mask, owns(x, z), floor, light }`: a pack's index.json, its land.bin's ArrayBuffer, its mask, whether it draws a place, and `floor(x, z)` its floor map's colour there, sRGB from 0 to 1, and `light(x, z)` its light map's: how open to the sky it is and how sunlit. */
-  constructor(packs) {
+  /** `packs` each `{ index, land, mask, owns(x, z), floor, light }`: a pack's index.json, its land.bin's ArrayBuffer, its mask, whether it draws a place, and `floor(x, z)` its floor map's colour there, sRGB from 0 to 1, and `light(x, z)` its light map's: how open to the sky it is and how sunlit. `paved(x, y, z)`: whether a road's cobbles lie there. */
+  constructor(packs, paved = () => false) {
+    this.paved = paved
     this.packs = packs.map((p) => {
       const fine = p.index.tiles.filter((t) => t.l === 0), side = fine[0].s
       return { ...p, side, tiles: new Map(fine.map((t) => [`${Math.floor(t.x / side)},${Math.floor(t.z / side)}`, t])) }

@@ -1,4 +1,4 @@
-// The survey on the content planning page: the floors in the colours of one of its VIEWS, the figures under the cursor, and the villages' trial sites. survey= and villages=0 in the URL.
+// The survey on the content planning page: the floors in the colours of one of its VIEWS, the figures under the cursor, and markers to find the villages by from afar. survey= and markers=1 in the URL.
 import THREE from '../three-instance.js'
 import { BIOMES } from '../v19/world.js'
 import { stampOf } from './placed.js'
@@ -41,12 +41,12 @@ export class SurveyView {
     const bar = document.createElement('div')
     this.view = this.#q.get('survey') ?? ''
     if (this.view && !VIEWS[this.view]) throw new Error(`survey=${this.view}: there are ${Object.keys(VIEWS).join(', ')}`)
-    this.villages = this.#q.get('villages') !== '0'
+    this.marked = this.#q.get('markers') === '1'
     bar.className = 'qa-survey'; this.#pick.className = 'qa-survey-pick'; this.#key.className = 'qa-survey-key'; this.#tell.className = 'qa-survey-tell'; this.#button.className = 'qa-villages'; this.#button.type = 'button'
     this.#pick.append(new Option('off', ''), ...Object.entries(VIEWS).map(([id, v]) => new Option(v.label, id)))
     this.#pick.value = this.view
     this.#pick.addEventListener('change', () => { this.view = this.#pick.value; url('survey', this.view || null); this.#pick.blur(); this.#show() })
-    this.#button.addEventListener('click', () => { this.villages = !this.villages; url('villages', this.villages ? null : '0'); this.#button.blur(); this.#show() })
+    this.#button.addEventListener('click', () => { this.marked = !this.marked; url('markers', this.marked ? '1' : null); this.#button.blur(); this.#show() })
     bar.append('survey: ', this.#pick, this.#button)
     line.after(bar, this.#key, this.#tell)
     this.#show()
@@ -69,11 +69,11 @@ export class SurveyView {
   }
   #fail(why) { this.#tell.textContent = `${why}. Run: ${REBAKE}`; throw new Error(`survey: ${this.#tell.textContent}`) }
   #show() {
-    this.#button.textContent = this.villages ? 'Hide villages' : 'Show villages'
+    this.#button.textContent = this.marked ? 'Hide village markers' : 'Show village markers'
     this.#key.replaceChildren(...(this.on ? VIEWS[this.view].key : []).map(([rgb, words]) => { const row = document.createElement('div'), dot = document.createElement('span'); dot.style.cssText = `display: inline-block; width: 12px; height: 12px; margin-right: 6px; background: rgb(${rgb.map(Math.round).join(',')})`; row.append(dot, words); return row }))
     if (!this.on) this.#tell.textContent = ''
     if (!this.#planes) return
-    this.#group.visible = this.villages
+    this.#group.visible = this.marked
     this.#sky.uSurveyOn.value = this.on ? 1 : 0
     if (!this.on) return
     const data = new Uint8Array(SIDE * SIDE * 4), { colour } = VIEWS[this.view], p = this.#planes

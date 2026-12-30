@@ -210,7 +210,7 @@ const at = (t, s) => { const o = {}; walkAt(t, s, o); return o }
   const a = wc.pseudo.get(ids[0])
   check(a.x === 5 && a.z === 6 && a.heading === 1.5 && a.anim === 'alert', 'a pinned party member stays where the fight put it while its trainer walks on')
   wc.playPseudo(ids[0], 'hit', 103)
-  check(a.oneShot === 'hit' && a.oneShotAt === 103, 'a hit clip plays on a party member')
+  check(['hit', ...(wc.bodies[a.key].pools.hit ?? [])].includes(a.oneShot) && a.oneShotAt === 103, 'a hit clip plays on a party member', a.oneShot)
   wc.pinPseudo(ids[0], 5, 6, 1.5, 'knockdown', 104)
   check(a.anim === 'knockdown' && a.lieS === Infinity, 'a beaten party member stays knocked down')
   wc.unpinPseudo(ids[0])

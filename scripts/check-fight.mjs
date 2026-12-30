@@ -341,22 +341,24 @@ check(threw, 'a second creature cannot be sealed without a free slot')
   check(apexBiome(FORMS.Puffcap) === null, 'a lesser form never counts as an apex')
 }
 
-// --- posture: who hovers and who stands in a fight
+// --- posture: who hovers and who stands
 {
   const body = Object.fromEntries(Object.entries(JSON.parse(readFileSync(new URL('../public/creatures/roster/roster.json', import.meta.url), 'utf8')).forms).map(([k, v]) => [k.toLowerCase(), v]))
   // Topher's list (design/pocket/00-requirements.md): every creature with a fly clip is on it, on one side.
   const HOVER = ['emberwick', 'fevercloud', 'fogwing', 'foxmoth', 'glintbeak', 'icewisp', 'lumenbell', 'lumenmoth', 'nightvane', 'sandray', 'slotbat', 'solarch']
   const STAND = ['ashwing', 'aurorawing', 'bladewing', 'cinderwyrm', 'downling', 'echowing', 'emberkite', 'galecrest', 'gemtyrant', 'gyreking', 'kitefrog', 'petalwyrm', 'reedpiper', 'rimefinch', 'stumpowl', 'sunwake']
   const strays = Object.keys(body).filter((f) => ('fly' in body[f].clips || HOVER.includes(f)) && hovers(body[f]) !== HOVER.includes(f) || ('fly' in body[f].clips && !HOVER.includes(f) && !STAND.includes(f)))
-  check(strays.length === 0 && HOVER.every((f) => hovers(body[f])) && STAND.every((f) => 'fly' in body[f].clips && !hovers(body[f])), 'every creature that flies has the one fighting stance Topher gave it, hovering or standing', strays.join(', '))
-  check(!hovers(body.stridekit) && Object.values(body).every((b) => 'hover' in b.clips === (hovers(b) && 'fly' in b.clips)), 'a form with no fly clip (stridekit) stands, and those that hover, and only they, have a hover clip to fight in')
-  check(Object.values(body).every((b) => ('hover' in b.clips) === ('rise' in b) && (b.rise ?? 0) < b.sizeM), 'each form with a hover clip says how far that clip lifts it, less than its own length')
+  check(strays.length === 0 && HOVER.every((f) => hovers(body[f])) && STAND.every((f) => 'fly' in body[f].clips && !hovers(body[f])), 'every creature that flies has the one stance Topher gave it, hovering or standing', strays.join(', '))
+  check(!hovers(body.stridekit) && Object.values(body).every((b) => !('hover' in b.clips)), 'a form with no fly clip (stridekit) stands, and no form has a hover apart from its idle')
+  const legs = HOVER.filter((f) => 'fly' in body[f].clips && !(body[f].clips.walk.src === body[f].clips.fly.src && body[f].clips.run.src === body[f].clips.fly.src && body[f].clips.alert.src === body[f].clips.idle.src))
+  check(legs.length === 0, 'a hoverer flies where another creature walks or runs, and is alert in its hover', legs.join(', '))
+  check(Object.values(body).every((b) => ('rise' in b) === (hovers(b) && 'fly' in b.clips) && (b.rise ?? 0) < b.sizeM), 'each hoverer with a fly clip, and no other form, says how far its hover lifts it, less than its own length')
   const spells = (form, stillS) => Array.from({ length: 400 }, (_, k) => followSpell(body[form], `f:${form}`, k, stillS))
   const aloft = (a) => a.filter((x) => x.aloft).length / a.length
-  const lens = [...spells('solarch', 0), ...spells('stumpowl', 0)].map((x) => x.holdS)
+  const lens = [...spells('ashwing', 0), ...spells('stumpowl', 0)].map((x) => x.holdS)
   check(Math.min(...lens) >= SPELL_S[0] && Math.max(...lens) <= SPELL_S[1] && Math.max(...lens) - Math.min(...lens) > 60, `a follower that flies and walks holds each posture ${SPELL_S[0]}-${SPELL_S[1]} s`, `${Math.min(...lens).toFixed(0)} to ${Math.max(...lens).toFixed(0)} s`)
-  const [hovM, stdM, hovStill] = [aloft(spells('solarch', 0)), aloft(spells('stumpowl', 0)), aloft(spells('solarch', STILL_S))]
-  check(hovM > stdM + 0.15 && hovStill < hovM * 0.5, 'such a follower leans to its roster preference, and to land once she has stood still a while', `solarch aloft ${(100 * hovM).toFixed(0)}% walking, ${(100 * hovStill).toFixed(0)}% once she stands; stumpowl ${(100 * stdM).toFixed(0)}%`)
+  const [walking, still] = [aloft(spells('stumpowl', 0)), aloft(spells('stumpowl', STILL_S))]
+  check(walking > 0.2 && walking < 0.5 && still < walking * 0.5, 'such a follower is mostly on foot, and more so once she has stood still a while', `stumpowl aloft ${(100 * walking).toFixed(0)}% walking, ${(100 * still).toFixed(0)}% once she stands`)
 }
 
 // --- the save

@@ -23,7 +23,6 @@
 
 import { SharedCards } from '../src/v2/render/shared-cards.js'
 import { readFileSync } from 'node:fs'
-import path from 'node:path'
 import { readFile } from 'node:fs/promises'
 import * as THREE from 'three'
 
@@ -50,14 +49,15 @@ import { Entrances, HOLE, MOUTH_STEP_M, PORTAL, mouthBankFrom } from '../src/v2/
 import { DOOR, HOUSE_BOUNDS, ROOF, RoomProps } from '../src/v2/render/room-props.js'
 import { Boulders } from '../src/v2/render/boulders.js'
 import { CELL as SHELL_CELL, GRAIN, Shell } from '../src/v2/render/shell.js'
-import { LAMP, LAMP_GLB, LAMP_ORIGIN, Lamps, lampBankFrom } from '../src/v2/render/lamps.js'
+import { LAMP, Lamps } from '../src/v2/render/lamps.js'
 import { Stools } from '../src/v2/render/stools.js'
 import { HEARTH, feetGround } from '../src/v2/render/hearth.js'
 import { SEAT_M } from '../src/v2/render/villagers.js'
 import { TRI_LAMP } from '../src/v2/render/fire-tris.js'
 import { WALK, WalkSurface } from '../src/v2/walk.js'
 import { keyHash } from '../src/sim/score.js'
-import { GEN_PROPS_DIR, readShippedAsset, readShippedLadder } from './lib/gen-prop-node.mjs'
+import { standInPost } from './lib/stand-in-post.mjs'
+import { readShippedLadder } from './lib/gen-prop-node.mjs'
 import {
   ARRIVE_M, CLEARING, CLEARING_RELIEF_M, DECOR, DROP, EXIT, FLOOR, GARDEN, GREAT_HUT, HER_SCALE, HUTS, JUNCTION_M, LAKE, LAMPS, OUTLYING, PAST, RIM_WOOD, RIVER, ROAD_GRADE, ROAD_WIDTH, STOOLS, STRAIGHT_M, TEXELS, TILE_TEXELS, WOOD,
   buildVillage, closestNodes, gardenSpots, longestStraight, roadsCross, rollVillage, roofFerns, sharpestTurn, sinuosity, weedGardens,
@@ -101,7 +101,7 @@ const KEYS = ['hollow:-1018.0:-2759.0', 'hollow:160.0:-356.0', 'hollow:3660.0:19
 
 const texArray = buildTextureArray()
 const bank = buildRockBank()
-const lampBank = lampBankFrom(readShippedAsset(path.join(GEN_PROPS_DIR, path.basename(LAMP_GLB)), { origin: LAMP_ORIGIN }))
+const lampBank = standInPost()
 const overworld = new V2Height({
   heightmap: await Heightmap.read({ path: 'public/world/height.png', metaPath: 'public/world/height.json' }),
   layers: Layers.deserialize(validate(JSON.parse(await readFile('public/world/layers.json', 'utf8')))),

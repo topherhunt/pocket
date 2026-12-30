@@ -71,13 +71,12 @@ const CANON = {
   sleep: { slot: 'sleep', from: ['sleep-idle', 'sleep-in'], loop: true, or: 'idle' },
   graze: { slot: 'eat', from: ['eat-loop', 'eat', 'peck', 'dig', 'idle', 'hover', 'pulse', 'drift'], loop: true },
   fly: { slot: 'fly', from: ['fly', 'glide'], loop: true, optional: true },
-  hover: { slot: 'hover', loop: true, optional: true },
   swim: { slot: 'swim', loop: true, optional: true },
   'swim-idle': { slot: 'swimidle', loop: true, optional: true },
 }
 /** Library clips Topher has approved on one creature, so every creature with the clip plays it. */
 const APPROVED = new Set(JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/creatures/oh/approved.json'), 'utf8')))
-/** Ground clips: a form with `fly` and none of these can only fly, so it fights aloft. */
+/** Ground clips: a form with `fly` and none of these can only fly, so it hovers, as does one whose rig map says `hover`. */
 const GROUNDED = ['walk', 'slither', 'trot', 'hop', 'run']
 const RUN_ALIAS_RATE = 1.7
 /** Source clips played off the ground, which the ground clamp leaves alone. */
@@ -279,7 +278,7 @@ function sampleTrack(tr, t) {
 }
 
 /** The clips each state plays, first the one it is named for: `{ idle: ['idle'], attack: ['oh_attack', 'oh_attack2'] }`. */
-function stateClips(id, plan, have, { clips: slots, ships, candidates, extraClips }) {
+function stateClips(id, plan, hovers, have, { clips: slots, ships, candidates, extraClips }) {
   for (const k of Object.keys(ships ?? {})) if (!CANON[k]) throw new Error(`${id}: ships.${k} is not a state`)
   const out = {}
   for (const [name, { slot, from, loop, optional, or }] of Object.entries(CANON)) {
@@ -298,6 +297,9 @@ function stateClips(id, plan, have, { clips: slots, ships, candidates, extraClip
     const lent = out[name][0]
     if (lent !== name && out[lent] && !ships?.[name]) out[name] = out[lent].slice(0, 1)
   }
+  // A hoverer never stands: its idle is its hover, and it flies wherever it would walk or run.
+  if (hovers && !out.fly) throw new Error(`${id}: it hovers, but there is no fly clip`)
+  if (hovers) Object.assign(out, { walk: out.fly, run: out.fly, alert: out.idle.slice(0, 1) })
   return out
 }
 
@@ -488,19 +490,16 @@ function shipOne(id) {
   }
   const slotMap = candidateMap(id)
   const pools = {}
-  const states = stateClips(id, planOf(map), have, slotMap)
-  // `hover`: the form fights aloft; the rig map's `hover` picks it for a form that also walks. Its battle idle is its hover clip, or its idle if that is one.
-  const hover = !!states.fly && (map.hover === true || !GROUNDED.some((c) => have.has(c)))
-  if (map.hover && !states.fly) throw new Error(`${id}: the rig map says hover, but there is no fly clip`)
-  if (hover) states.hover ??= slotMap.ships ? states.idle.slice(0, 1) : states.fly
-  else delete states.hover
-  hoverClip = states.hover?.[0] ?? null
+  const canFly = CANON.fly.from.some((c) => have.has(c)) || slotMap.clips.includes('oh_fly')
+  const hovers = map.hover === true || (canFly && !GROUNDED.some((c) => have.has(c)))
+  const states = stateClips(id, planOf(map), hovers, have, slotMap)
+  hoverClip = hovers ? states.idle[0] : null
   for (const [name, list] of Object.entries(states)) {
     if (name === 'walk' && list[0] === 'idle') console.log(`WARN ${id}: no walk-like clip, so walking plays idle`)
     const names = list.map((_, i) => (i ? `${name}${i + 1}` : name))
     list.forEach((srcClip, i) => {
       const e = bakeClip(srcClip, CANON[name].loop)
-      clips[names[i]] = { ...e, src: srcClip, rate: name === 'run' && srcClip === clips.walk.src ? RUN_ALIAS_RATE : name === 'walk' && srcClip === 'run' ? 1 / RUN_ALIAS_RATE : 1 }
+      clips[names[i]] = { ...e, src: srcClip, rate: name === 'run' && srcClip === clips.walk.src && !hovers ? RUN_ALIAS_RATE : name === 'walk' && srcClip === 'run' ? 1 / RUN_ALIAS_RATE : 1 }
     })
     if (list.length > 1) pools[name] = names
   }
@@ -537,7 +536,7 @@ function shipOne(id) {
   const radius = Math.hypot(Math.max(Math.abs(min[0]), Math.abs(max[0])), max[1], Math.max(Math.abs(min[2]), Math.abs(max[2])))
   fs.writeFileSync(path.join(dir, 'meta.json'), JSON.stringify({
     id, tier: form.tier, plan: planOf(map), sizeM: form.sizeM, fit: form.fit, sized: form.sized,
-    joints: J, slot, bounds: { min, max, radius }, speeds, clips, pools, ...(clips.fly ? { hover } : {}), ...(hover ? { rise: Math.max(0, rise) } : {}), ...(src.glow ? { glow: src.glow } : {}), lods: lodMeta, mesh: stamp, weightsFixed, restErr,
+    joints: J, slot, bounds: { min, max, radius }, speeds, clips, pools, ...(hovers ? { rise: Math.max(0, rise) } : {}), ...(src.glow ? { glow: src.glow } : {}), lods: lodMeta, mesh: stamp, weightsFixed, restErr,
   }))
   console.log(`${id}: ${planOf(map)} ${form.sizeM}m J${J} lods ${lodMeta.map((l) => l.tris).join('/')} tris, ${baked.size} clips baked, ${(anim.length * 2 / 1024).toFixed(0)} KB anim`)
 }
