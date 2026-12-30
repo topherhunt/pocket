@@ -57,10 +57,10 @@ function checkFile(id, file, px) {
   check(width === px && height === px, `${id}: its map is ${px}px`, `${width}x${height}`)
   check(mapHash(map) === stamp.map, `${id}: its map is the one the ship tool encoded, byte for byte`)
   check(!isLossless(map), `${id}: its map ships lossy`, `${(map.length / 1024).toFixed(0)} KB`)
-  const prim = json.meshes[0].primitives[0], hinge = json.meshes[0].extras?.hinge, idx = readAccessor(json, bin, prim.indices)
-  // The inside a chest was given borrows texels the build laid out for its outside, so only the outside is the build's layout.
-  const inside = (i) => hinge.inside.some(([from, n]) => i >= from && i < from + n)
-  checkFill(id, covered(readAccessor(json, bin, prim.attributes.TEXCOORD_0), hinge ? idx.filter((_, i) => !inside(i)) : idx), stamp)
+  const prim = json.meshes[0].primitives[0], { hinge, insides } = json.meshes[0].extras ?? {}, idx = readAccessor(json, bin, prim.indices)
+  // The inside a chest or a house was given borrows texels the build laid out for its outside, so only the outside is the build's layout.
+  const borrowed = [...hinge?.inside ?? [], ...insides ? [insides] : []], inside = (i) => borrowed.some(([from, n]) => i >= from && i < from + n)
+  checkFill(id, covered(readAccessor(json, bin, prim.attributes.TEXCOORD_0), borrowed.length ? idx.filter((_, i) => !inside(i)) : idx), stamp)
 }
 
 /** A building or lantern ships its windows' or light's glow mask exactly when tools/concept/night-lights.json has boxes for it. */

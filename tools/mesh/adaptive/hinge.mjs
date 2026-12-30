@@ -4,11 +4,10 @@
 // lid outside, lid inside; its extras' `hinge` holds { body, lid, inside: [body's, lid's] } as [first index, count], `pivot` [y, z] of the axis along x at the back, and `box`, the space the body
 // holds things in, [x0, y0, z0, x1, y1, z1]. All in the mesh's own units, its front on +z.
 
-import fs from 'node:fs'
 import { ShapeUtils, Vector2 } from 'three'
-import { readGlbChunks, viewOf } from '../../tripo-pack.mjs'
+import { readGlbChunks } from '../../tripo-pack.mjs'
 import { readAccessor } from '../../props/gen/delight.mjs'
-import { glbBytes } from '../../props/gen/source.mjs'
+import { writeShaded } from './shaded-mesh.mjs'
 
 /** How dark each inside face is, as a fraction of the outside's paint: the cut rim, the walls at the rim and at the floor, the floor, and the lid's underside. */
 const SHADE = { rim: 0.9, wallTop: 0.6, wallFoot: 0.3, floor: 0.42, lid: 0.4 }
@@ -130,27 +129,6 @@ export function hinge(file, { seamM, floorM, wallM, plank, rim }, longestM, px) 
 
   const [x0, z0, x1, z1] = body.mouth
   const extras = { body: body.range, lid: lid.range, inside: [body.inside, lid.inside], pivot: [seam, body.back], box: [x0, floor, z0, x1, seam, z1] }
-  const image = viewOf(json, bin, json.images[0].bufferView), count = out.pos.length / 3
-  if (json.images.length !== 1 || count > 65535) throw new Error(`hinge: ${json.images.length} images and ${count} vertices`)
-  const bytes = (a) => Buffer.from(a.buffer, a.byteOffset, a.byteLength)
-  const parts = [bytes(new Float32Array(out.pos)), bytes(new Float32Array(out.nrm)), bytes(new Float32Array(out.uv)), bytes(Uint8Array.from(out.shade.flatMap((s) => [s, s, s, 1]), (v) => Math.round(v * 255))), bytes(new Uint16Array(out.idx)), image]
-  const views = []
-  let at = 0
-  const padded = parts.map((p) => { const b = Buffer.concat([p, Buffer.alloc((4 - (p.length % 4)) % 4)]); views.push({ buffer: 0, byteOffset: at, byteLength: p.length }); at += b.length; return b })
-  const span = (f) => [0, 1, 2].map((d) => f(...out.pos.filter((_, i) => i % 3 === d)))
-  fs.writeFileSync(file, glbBytes({
-    ...json,
-    meshes: [{ ...json.meshes[0], extras: { ...json.meshes[0].extras, hinge: extras }, primitives: [{ ...prim, attributes: { POSITION: 0, NORMAL: 1, TEXCOORD_0: 2, COLOR_0: 3 }, indices: 4 }] }],
-    accessors: [
-      { bufferView: 0, componentType: 5126, count, type: 'VEC3', min: span(Math.min), max: span(Math.max) },
-      { bufferView: 1, componentType: 5126, count, type: 'VEC3' },
-      { bufferView: 2, componentType: 5126, count, type: 'VEC2' },
-      { bufferView: 3, componentType: 5121, normalized: true, count, type: 'VEC4' },
-      { bufferView: 4, componentType: 5123, count: out.idx.length, type: 'SCALAR' },
-    ],
-    bufferViews: views,
-    buffers: [{ byteLength: at }],
-    images: [{ ...json.images[0], bufferView: 5 }],
-  }, Buffer.concat(padded)))
+  writeShaded(file, { json, bin }, out, { hinge: extras })
   return { tris: out.idx.length / 3, inside: (body.inside[1] + lid.inside[1]) / 3, ...extras }
 }

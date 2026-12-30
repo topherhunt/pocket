@@ -8,7 +8,7 @@ Upright lizards, 1.8-1.9 m, with a **heavy tail of about 1.2 m** that lies on th
 
 ## Homes
 
-On the swamp's ground or dug out into it, often in the carcass of a giant dead beast; they embrace the swamp that humans climb out of on stilts and boardwalks (bible §5). The look is not designed yet: `villages.md` "The ideas".
+On the swamp's ground or dug out into it, often in the carcass of a giant dead beast; they embrace the swamp that humans climb out of on stilts and boardwalks (bible §5). Four looks are drawn, awaiting Topher's pick: `villages.md` "The Mirefolk".
 
 ## Dress by biome
 

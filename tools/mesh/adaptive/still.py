@@ -266,8 +266,8 @@ def building_mesh(dense, tris, *args):
     raise RuntimeError(f'no seal collapses cleanly to {tris} triangles: {"; ".join(tried)}')
 
 
-def building_rung(dense, tris, res, snap, eye, size, ground, hangs, check=None, settle=None):
-    # Rid of what nobody sees, before the collapse and after it, at --tris triangles that show. check, settle: run on the sealed mesh.
+def building_rung(dense, tris, res, snap, eye, size, ground, hangs, check=None, settle=None, plugged=None):
+    # Rid of what nobody sees, before the collapse and after it, at --tris triangles that show. check, settle: run on the sealed mesh. plugged: finds the faces across its openings, which go last.
     base, info = sealed(dense, size, res, snap, hangs)
     if settle:
         settle(base)
@@ -285,15 +285,19 @@ def building_rung(dense, tris, res, snap, eye, size, ground, hangs, check=None, 
     for _ in range(6):
         low = collapsed(base, total)
         shown = visible(low, size, eye, 96, True, ground, HIDDEN / 2, hangs)
-        if abs(shown.sum() - tris) <= 0.02 * tris:
+        across = plugged(low) if plugged else np.zeros(len(shown), bool)
+        n = (shown & ~across).sum()
+        if abs(n - tris) <= 0.02 * tris:
             break
-        total *= tris / shown.sum()
+        total *= tris / n
         bpy.data.meshes.remove(low.data)
     else:
         raise RuntimeError(f'no collapse leaves {tris} visible triangles')
-    P.keep_faces(low, shown)
-    info['crossings'] = R.self_intersections(low)
+    P.keep_faces(low, shown | across)
     info['distance'] = distance(base, low, size)
+    if plugged:
+        P.keep_faces(low, ~plugged(low))
+    info['crossings'] = R.self_intersections(low)
     return low, base, info
 
 
@@ -484,6 +488,7 @@ def main():
     p.add_argument('--doors', type=json.loads, default=[], help='a building: boxes in game metres (game_frame) round its doors and doorframes')
     p.add_argument('--patches', type=json.loads, default=[], help='a building: repairs to its source mesh (patches.py)')
     p.add_argument('--panes', type=json.loads, default=[], help='a building: window holes to fill with a drawn pane (patches.py)')
+    p.add_argument('--openings', type=json.loads, default=[], help='a building: doorways to empty, for insides.mjs to back with a dark box (patches.py)')
     p.add_argument('--skirt', type=json.loads, help='a building: its snowbank carried down below the ground (patches.py)')
     p.add_argument('--occluders', type=json.loads, default=[], help="a building: boxes in game metres to close behind its see-through openings, each with the side it is open on ('+z')")
     p.add_argument('--pages', type=int, default=1, help='its map ships as pages x pages texture-array layers, as a plant or building does (warp_texels.nest)')
@@ -508,7 +513,7 @@ def main():
     to_dense, to_game = game_frame(dense, float(span[2]) / per_m)
     T.apply(dense, a.shaft, a.floors, to_dense)
     if a.building:
-        P.apply(dense, a.patches, a.skirt, a.panes, to_dense, to_game)
+        P.apply(dense, a.patches, a.skirt, a.panes, a.openings, to_dense, to_game)
     if a.occluders:
         add_occluders(dense, a.occluders, to_dense)
     plane = mirror_plane(dense, per_m, a.mirror) if a.mirror else None
@@ -517,7 +522,8 @@ def main():
     else:
         check = (lambda base: check_enclosed(base, a.occluders, to_dense)) if a.occluders else None
         settle = (lambda base: P.settled(base, dense, to_game)) if a.skirt else None
-        low, base, mesh = building_mesh(dense, a.tris, eye, size, ground, a.hangs, check, settle) if a.building else prop_mesh(T.smoothed(dense, a.smooth, to_dense, to_game) if a.smooth else dense, a.tris, size, plane, a.seal)
+        plugged = P.plug_finder(dense) if a.openings else None
+        low, base, mesh = building_mesh(dense, a.tris, eye, size, ground, a.hangs, check, settle, plugged) if a.building else prop_mesh(T.smoothed(dense, a.smooth, to_dense, to_game) if a.smooth else dense, a.tris, size, plane, a.seal)
         for f in low.data.polygons:
             f.use_smooth = True
     mesh['tris'] = len(low.data.polygons)
@@ -533,7 +539,9 @@ def main():
     r = W.reference(dense, low, vis, size, cage=cage * size, shade=T.shade(a.shaft, to_game) if a.shaft else None)
     E.log('reference', reached=r['reached'])
 
-    metrics = {'mesh': mesh, 'reached': r['reached'], 'textures': {}}
+    # The exported file's units a metre, and where the manifest's origin lies in it: y up, its front on +z.
+    origin = to_dense(np.zeros(3))
+    metrics = {'frame': {'unit': per_m, 'origin': [float(origin[0]), float(origin[2]), float(-origin[1])]}, 'mesh': mesh, 'reached': r['reached'], 'textures': {}}
     door = None
     if a.doors:
         door = in_boxes(to_game(A.face_centres(low)), a.doors)

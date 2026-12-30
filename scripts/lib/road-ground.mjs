@@ -54,7 +54,9 @@ export function paver(lines, plazas) {
     const V = [], W = [] // sixteen packed numbers a vertex, and where it is in the world
     const add = (v) => { V.push(v); W.push([x0 + (v[0] / 65535) * w, t.y0 + (v[1] / 65535) * tall, z0 + (v[2] / 65535) * w]); return V.length - 1 }
     for (let i = 0; i < n; i++) add([...raw.subarray(i * 4, i * 4 + 4), ...rn.subarray(i * 4, i * 4 + 4), ...rc.subarray(i * 4, i * 4 + 4), ...ra.subarray(i * 4, i * 4 + 4)])
-    const cut = new Map(), keyOf = (a, b) => (a < b ? a * 1048576 + b : b * 1048576 + a), apart = (a, b) => Math.hypot(W[a][0] - W[b][0], W[a][1] - W[b][1], W[a][2] - W[b][2])
+    // Edges are cut by place, not by vertex: the terrain has several vertices in one place where its sides differ, and an edge cut on one side alone would leave a crack.
+    const spots = new Map(), spot = [], spotOf = (i) => (spot[i] ??= (() => { const key = V[i][0] * 4294967296 + V[i][1] * 65536 + V[i][2]; if (!spots.has(key)) spots.set(key, spots.size); return spots.get(key) })())
+    const pair = (a, b) => (a < b ? a * 1048576 + b : b * 1048576 + a), cut = new Set(), middles = new Map(), apart = (a, b) => Math.hypot(W[a][0] - W[b][0], W[a][1] - W[b][1], W[a][2] - W[b][2])
 
     /** What triangle `v` wears: null for no stones, else `{ to }`, its corners' places on one road's, and `split` if they do not serve all of it. */
     const judge = (v) => {
@@ -86,13 +88,19 @@ export function paver(lines, plazas) {
     while (todo.length) {
       // The longest edge of a triangle that needs it is cut at its middle, and whatever shares that edge with it, so no gap opens.
       for (const { v, wears } of todo) if (wears?.split) {
-        const e = [0, 1, 2].map((q) => [v[q], v[(q + 1) % 3]]).sort((p, q) => apart(...q) - apart(...p))[0], key = keyOf(...e)
-        if (!cut.has(key)) cut.set(key, add(V[e[0]].map((c, k) => { const m = (c + V[e[1]][k]) / 2; return k === 15 ? c : Math.round(m) })))
+        const e = [0, 1, 2].map((q) => [v[q], v[(q + 1) % 3]]).sort((p, q) => apart(...q) - apart(...p))[0]
+        cut.add(pair(spotOf(e[0]), spotOf(e[1])))
+      }
+      const middle = (a, b) => {
+        if (!cut.has(pair(spotOf(a), spotOf(b)))) return -1
+        const key = pair(a, b)
+        if (!middles.has(key)) middles.set(key, add(V[a].map((c, k) => (k === 15 ? c : Math.round((c + V[b][k]) / 2)))))
+        return middles.get(key)
       }
       const next = []
       let any = false
       for (const T of todo) {
-        const { v } = T, m = [0, 1, 2].map((q) => cut.get(keyOf(v[q], v[(q + 1) % 3])) ?? -1), cuts = m.filter((c) => c >= 0).length
+        const { v } = T, m = [0, 1, 2].map((q) => middle(v[q], v[(q + 1) % 3])), cuts = m.filter((c) => c >= 0).length
         if (!cuts) { next.push(T); continue }
         any = true
         const put = (...u) => next.push({ v: u, wears: judge(u) })

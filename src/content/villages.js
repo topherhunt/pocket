@@ -173,7 +173,7 @@ export class Villages {
     for (const h of t.houses) {
       const g = h.kind.geometry, P = g.attributes.position.array, low = []
       for (let i = 0; i < P.length; i += 3) if (P[i + 1] * h.size < LOW) low.push([P[i] * h.size * (h.mirrored ? -1 : 1), P[i + 2] * h.size])
-      parts.push({ h, pos: P, nrm: g.attributes.normal.array, uv: g.attributes.uv.array, idx: g.index.array, size: h.size, flip: h.mirrored, layer: h.kind.layer, tint: [1, 1, 1] }, { h, ...footingOf(low, h.low, stilts), size: 1, flip: false, layer: footing.layer, tint: footing.tint })
+      parts.push({ h, pos: P, nrm: g.attributes.normal.array, uv: g.attributes.uv.array, idx: g.index.array, size: h.size, flip: h.mirrored, layer: h.kind.layer, tint: [1, 1, 1], shade: g.attributes.color }, { h, ...footingOf(low, h.low, stilts), size: 1, flip: false, layer: footing.layer, tint: footing.tint })
       if (parts.length % 8 === 0) yield
     }
     const verts = parts.reduce((n, p) => n + p.pos.length / 3, 0), pos = new Float32Array(verts * 3), nrm = new Float32Array(verts * 3), uv = new Float32Array(verts * 2), layer = new Float32Array(verts), color = new Float32Array(verts * 3), index = new Uint32Array(parts.reduce((n, p) => n + p.idx.length, 0))
@@ -184,7 +184,7 @@ export class Villages {
         const x = p.pos[i] * p.size * f, z = p.pos[i + 2] * p.size, a = p.nrm[i] * f, b = p.nrm[i + 2], w = v * 3 + i
         pos[w] = p.h.x + x * c + z * s; pos[w + 1] = p.h.y + p.pos[i + 1] * p.size; pos[w + 2] = p.h.z - x * s + z * c
         nrm[w] = a * c + b * s; nrm[w + 1] = p.nrm[i + 1]; nrm[w + 2] = -a * s + b * c
-        color.set(p.tint, w)
+        color.set(p.shade ? [p.shade.getX(i / 3), p.shade.getY(i / 3), p.shade.getZ(i / 3)] : p.tint, w)
       }
       uv.set(p.uv, v * 2)
       layer.fill(p.layer, v, v + n)

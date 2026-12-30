@@ -1,0 +1,98 @@
+// Hangs a dark box behind each doorway of a built house, so it reads as a room she could walk into (design/43-remesh.md "Touch-ups"). build.mjs runs it on a building whose
+// manifest entry has `openings` (patches.py), whose hole the build left bare. The box is a round tunnel, wider than the hole so its edge hides in the rim, wearing one
+// plain patch of the outside's paint, mirrored from tile to tile, that COLOR_0 darkens to black at the back wall. The mesh stays one primitive, the insides last; its
+// extras' `insides` is their [first index, count].
+import { decodeMap } from './stamp.mjs'
+import { writeShaded } from './shaded-mesh.mjs'
+import { readGlbChunks, viewOf } from '../../tripo-pack.mjs'
+import { readAccessor } from '../../props/gen/delight.mjs'
+
+/** Rings from the mouth to the back wall: the share of the depth, of the mouth's width, and of the paint's brightness. */
+const RINGS = [[0, 1, 0.7], [0.45, 0.96, 0.22], [1, 0.8, 0]]
+/** How far the mouth lies in front of the hole's edge and runs into the rim past it, metres; and how far from a hole's ellipse, as a share of it, and from its plane its edge may lie. */
+const MOUTH = { fore: 0.02, rim: 0.05 }, EDGE = { share: 1.5, off: 0.6 }
+/** Sides of a tunnel `r` metres wide: even, for the mirrored tiles to meet. */
+const sidesOf = (r) => (r > 0.8 ? 12 : 8)
+/** The patch's side in texels, and the texels it stays clear of a chart's edge. */
+const PATCH = 40, CLEAR = 2
+
+/** The box [u0, v0, u1, v1], in texels, of the plainest PATCH x PATCH square of the map that lies in one chart: the one whose texels are nearest the outside's middle colour. */
+function plainPatch(uv, idx, { pam, start }, px, pages) {
+  const parent = Array.from({ length: uv.length / 2 }, (_, i) => i), root = (i) => { while (parent[i] !== i) i = parent[i] = parent[parent[i]]; return i }
+  const at = new Map()
+  for (let i = 0; i < parent.length; i++) { const k = `${Math.round(uv[2 * i] * px * 64)},${Math.round(uv[2 * i + 1] * px * 64)}`; if (at.has(k)) parent[root(i)] = root(at.get(k)); else at.set(k, i) }
+  for (let t = 0; t < idx.length; t += 3) for (const k of [1, 2]) parent[root(idx[t + k])] = root(idx[t])
+  const chart = new Int32Array(px * px).fill(-1)
+  for (let t = 0; t < idx.length; t += 3) {
+    const [[ax, ay], [bx, by], [cx, cy]] = [0, 1, 2].map((k) => [uv[2 * idx[t + k]] * px, uv[2 * idx[t + k] + 1] * px]), area = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay), id = root(idx[t])
+    if (!area) continue
+    for (let y = Math.max(0, Math.floor(Math.min(ay, by, cy))); y < Math.min(px, Math.max(ay, by, cy)); y++) for (let x = Math.max(0, Math.floor(Math.min(ax, bx, cx))); x < Math.min(px, Math.max(ax, bx, cx)); x++) {
+      const dx = x + 0.5 - ax, dy = y + 0.5 - ay, b = (dx * (cy - ay) - (cx - ax) * dy) / area, c = ((bx - ax) * dy - dx * (by - ay)) / area
+      if (b >= -1e-6 && c >= -1e-6 && b + c <= 1 + 1e-6) chart[y * px + x] = id
+    }
+  }
+  const drawn = [...chart.keys()].filter((i) => chart[i] >= 0)
+  const middle = [0, 1, 2].map((n) => drawn.map((i) => pam[start + 4 * i + n]).sort((a, b) => a - b)[drawn.length >> 1])
+  const off = new Float32Array(px * px)
+  for (const i of drawn) off[i] = Math.hypot(...middle.map((m, n) => pam[start + 4 * i + n] - m))
+  const page = px / pages
+  let best = null
+  for (let y = 0; y + PATCH <= px; y += 2) for (let x = 0; x + PATCH <= px; x += 2) {
+    if (Math.floor(x / page) !== Math.floor((x + PATCH - 1) / page) || Math.floor(y / page) !== Math.floor((y + PATCH - 1) / page)) continue
+    const id = chart[y * px + x]
+    let sum = 0
+    for (let j = y; sum < Infinity && j < y + PATCH; j++) for (let i = x; i < x + PATCH; i++) { if (id < 0 || chart[j * px + i] !== id) { sum = Infinity; break } sum += off[j * px + i] }
+    if (sum < (best?.sum ?? Infinity)) best = { sum, box: [x + CLEAR, y + CLEAR, x + PATCH - CLEAR, y + PATCH - CLEAR] }
+  }
+  if (!best) throw new Error(`insides: no chart holds a ${PATCH} texel patch`)
+  return best.box
+}
+
+/** The points, in the file's units, along the bare edges of the mesh. */
+function bareEdges(pos, idx) {
+  const key = (i) => [0, 1, 2].map((d) => Math.round(pos[3 * i + d] * 1e5)).join(), edges = new Map()
+  for (let t = 0; t < idx.length; t += 3) for (let k = 0; k < 3; k++) {
+    const a = idx[t + k], b = idx[t + (k + 1) % 3], back = `${key(b)} ${key(a)}`
+    if (!edges.delete(back)) edges.set(`${key(a)} ${key(b)}`, [a, b])
+  }
+  return [...edges.values()].flatMap(([a, b]) => [0, 0.25, 0.5, 0.75].map((s) => [0, 1, 2].map((d) => pos[3 * a + d] * (1 - s) + pos[3 * b + d] * s)))
+}
+
+/** Writes the built `file` to `dest` with an inside behind each of `openings`; `frame` { unit, origin } takes the manifest's game metres into the file (still.py), and the map is `pages` x `pages` texture-array layers. */
+export function insides(file, dest, openings, { unit, origin }, pages) {
+  const { json, bin } = readGlbChunks(file)
+  if (json.meshes[0].extras?.insides) throw new Error(`insides: ${file} has its insides already`)
+  const prim = json.meshes[0].primitives[0], read = (k) => Array.from(readAccessor(json, bin, k))
+  const out = { pos: read(prim.attributes.POSITION), nrm: read(prim.attributes.NORMAL), uv: read(prim.attributes.TEXCOORD_0), idx: read(prim.indices) }
+  out.shade = Array(out.pos.length / 3).fill(1)
+  const map = decodeMap(viewOf(json, bin, json.images[0].bufferView)), px = Math.sqrt((map.pam.length - map.start) / 4)
+  const [u0, v0, u1, v1] = plainPatch(out.uv, out.idx, map, px, pages), from = out.idx.length
+  const bare = bareEdges(out.pos, out.idx).map((p) => p.map((v, d) => (v - origin[d]) / unit))
+  const tile = (a, b) => [(u0 + (u1 - u0) * a) / px, (v0 + (v1 - v0) * b) / px]
+  const push = (p, n, uv, shade) => { out.pos.push(...p.map((v, d) => origin[d] + v * unit)); out.nrm.push(...n); out.uv.push(...uv); out.shade.push(shade); return out.pos.length / 3 - 1 }
+  for (const { at, to, r, deep } of openings) {
+    const l = Math.hypot(...to), z = to.map((v) => v / l), w = Math.hypot(z[2], z[0]), x = [z[2] / w, 0, -z[0] / w], y = [z[1] * x[2], z[2] * x[0] - z[0] * x[2], -z[1] * x[0]]
+    const n = sidesOf(r[0]), point = (a, b, c) => at.map((v, d) => v + x[d] * a + y[d] * b + z[d] * c)
+    const dot = (p, q) => p.reduce((s, v, d) => s + v * q[d], 0)
+    // The hole's edge as [angle, radius, depth], the radius in units of its ellipse: the mouth follows it and clears it on every side.
+    const edge = bare.map((p) => p.map((v, d) => v - at[d])).filter((p) => Math.abs(dot(p, z)) < EDGE.off).map((p) => [dot(p, x) / r[0], dot(p, y) / r[1], dot(p, z)]).map(([a, b, c]) => [Math.atan2(b, a), Math.hypot(a, b), c]).filter(([, far]) => far < EDGE.share)
+    if (!edge.length) throw new Error(`insides: ${file} has no hole at ${at}`)
+    const mouth = Array.from({ length: n }, (_, i) => {
+      const t = (i + 0.5) / n * 2 * Math.PI, near = edge.filter(([a, far]) => far > 0.8 && Math.cos(a - t) > Math.cos(2 * Math.PI / n))
+      if (!near.length) throw new Error(`insides: ${file}'s hole at ${at} has a side with no edge`)
+      return { reach: Math.max(1, ...near.map(([, far]) => far)) / Math.cos(Math.PI / n), c: near.reduce((s, [, , c]) => s + c, 0) / near.length + MOUTH.fore }
+    })
+    const rings = RINGS.map(([share, wide, shade], k) => Array.from({ length: n }, (_, i) => {
+      const t = (i + 0.5) / n * 2 * Math.PI, c = Math.cos(t), s = Math.sin(t), [rx, ry] = r.map((v) => (v * mouth[i].reach + MOUTH.rim) * wide), e = Math.hypot(c / rx, s / ry)
+      return push(point(c * rx, s * ry, mouth[i].c * (1 - share) - share * deep), x.map((v, d) => -(v * c / rx + y[d] * s / ry) / e), tile(i % 2, k % 2), shade)
+    }))
+    for (let k = 1; k < rings.length; k++) for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, [a, b] = [rings[k - 1], rings[k]]
+      out.idx.push(a[i], b[j], b[i], a[i], a[j], b[j])
+    }
+    const back = rings.at(-1)
+    for (let i = 2; i < n; i++) out.idx.push(back[0], back[i - 1], back[i])
+  }
+  writeShaded(dest, { json, bin }, out, { insides: [from, out.idx.length - from] })
+  return { tris: (out.idx.length - from) / 3, patch: [u0, v0, u1, v1] }
+}

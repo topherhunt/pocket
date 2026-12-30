@@ -5,6 +5,9 @@
 #                                              what would rise past the roof down to just inside it
 #   panes: [{at: [x, y, z], to: [x, y, z], r: [across, up]}]   a window whose thin glass and bars the collapse would shred: what fills its hole goes,
 #                                              and a solid plug wearing a drawn pane takes its place; `at` is the middle of the rim's ridge, `to` faces out
+#   openings: [{at, to, r, deep, perch?}]      a doorway or other way in, measured as a pane is: a plug across it makes the seal fill the house solid, so what the generator
+#                                              modelled inside goes, and no built face stays on the plug; insides.mjs then hangs a dark box `deep` metres deep behind the hole.
+#                                              What hangs in the hole goes too, unless it is a `perch`, whose beam stays
 #   skirt: {depth, like: [x, y, z]}           carries the footprint's edge down and out below the ground, in the colour at `like`
 # Every box reads the mesh as generated, so patches do not depend on their order.
 import bmesh
@@ -24,6 +27,7 @@ LAP = 0.04                                 # metres the skirt starts above the g
 BAY = 1.8                                  # a dip in the edge up to twice this wide, such as at a door, is bridged, so the rings never cross
 
 PANE = {'sunk': 0.1, 'deep': 0.35, 'lap': 1.2, 'px': 96}   # a pane's face behind the rim's ridge and its thickness, metres; its size against the hole's; its picture
+PLUG = {'sunk': 0.12, 'deep': 0.3, 'rim': 0.12, 'back': 0.6}   # an opening's plug: its face behind the rim's front, its thickness, and how far it runs into the rim, metres; its back's size against its face's
 GLASS, BAR = ((0.80, 0.45, 0.13), (0.96, 0.70, 0.26)), (0.27, 0.27, 0.28)   # the glass at its top and foot, and its cross, sRGB
 
 
@@ -205,46 +209,85 @@ def pane_frame(p):
     return np.array(p['at'], float), across, np.cross(to, across), to
 
 
-def glazed(dense, p, mat, to_dense):
-    # A closed elliptical plug, both faces and its wall wearing the pane.
+def plug(dense, p, r, sunk, deep, mat, to_dense, back=1, lie=None):
+    # A closed elliptical plug of radii `r`, both faces and its wall wearing `mat`; `lie`: metres its edge stands proud of the ridge's plane, by angle.
     at, across, up, to = pane_frame(p)
     n, rings = 32, (0.5, 1)
     turn = np.arange(n) / n * 2 * np.pi
     flat = np.concatenate([[[0, 0]], *[np.stack([np.cos(turn), np.sin(turn)], 1) * k for k in rings]])
     m = len(flat)
-    out = at + (flat[:, :1] * p['r'][0] * across + flat[:, 1:] * p['r'][1] * up) * PANE['lap']
-    verts = np.concatenate([out - to * PANE['sunk'], out - to * (PANE['sunk'] + PANE['deep'])])
+    out = at + flat[:, :1] * r[0] * across + flat[:, 1:] * r[1] * up
+    if lie is not None:
+        out = out + to * np.concatenate([[lie.mean()], *[lie.mean() + (lie - lie.mean()) * k for k in rings]])[:, None]
+    verts = np.concatenate([out - to * sunk, at + (out - at) * back - to * (sunk + deep)])
     ring = lambda k, i: 1 + k * n + i % n
     front = [(0, ring(0, i), ring(0, i + 1)) for i in range(n)] + [(ring(0, i), ring(1, i), ring(1, i + 1), ring(0, i + 1)) for i in range(n)]
     wall = [(ring(1, i), m + ring(1, i), m + ring(1, i + 1), ring(1, i + 1)) for i in range(n)]
     faces = front + [tuple(m + v for v in reversed(f)) for f in front] + wall
-    me = bpy.data.meshes.new('pane')
+    me = bpy.data.meshes.new('plug')
     me.from_pydata(to_dense(verts).tolist(), [], faces)
     uv = np.tile(flat / 2 + 0.5, (2, 1))
     loops = np.concatenate([np.array(f) for f in faces])
     me.uv_layers.new(name=dense.data.uv_layers.active.name).data.foreach_set('uv', uv[loops].astype(np.float32).ravel())
     me.materials.append(mat)
-    obj = bpy.data.objects.new('pane', me)
+    obj = bpy.data.objects.new('plug', me)
     bpy.context.collection.objects.link(obj)
     R.triangulate(obj)
     return obj
 
 
-def in_hole(g, p):
+def in_hole(g, p, share=1, back=0.7):
     at, across, up, to = pane_frame(p)
     d = g - at
-    return (np.hypot(d @ across / p['r'][0], d @ up / p['r'][1]) < 1) & (np.abs(d @ to + 0.3) < 0.4)
+    return (np.hypot(d @ across / p['r'][0], d @ up / p['r'][1]) < share) & (d @ to < 0.1) & (d @ to > -back)
 
 
-def apply(dense, patches, skirt, panes, to_dense, to_game):
+def dark_material():
+    mat = bpy.data.materials.new('opening')
+    mat.use_nodes = True
+    R.principled(mat).inputs['Base Color'].default_value = (0.03, 0.025, 0.02, 1)
+    return mat
+
+
+def rim_lie(bvh, p, to_dense):
+    # How far the front of an opening's rim stands proud of the ridge's plane, at the plug's 32 angles: a rim bends round the wall it is set in.
+    at, across, up, to = pane_frame(p)
+    turn = np.arange(32) / 32 * 2 * np.pi
+    r = np.array(p['r']) + PLUG['rim'] / 2
+    start = at + np.cos(turn)[:, None] * r[0] * across + np.sin(turn)[:, None] * r[1] * up + to * 0.5
+    way = Vector(to_dense(-to) - to_dense(np.zeros(3)))
+    lie = []
+    for q in to_dense(start):
+        far = bvh.ray_cast(Vector(q), way)[3]
+        lie.append(np.nan if far is None else np.clip(0.5 - far / way.length, -0.5, 0.05))
+    lie = np.array(lie)
+    if np.isnan(lie).any():
+        raise RuntimeError(f"no rim round the opening at {p['at']}")
+    return smoothed(np.median([np.roll(lie, k) for k in range(-2, 3)], 0), 4)
+
+
+def plug_finder(dense):
+    # Finds the faces of a built mesh that lie on an opening's plug: those the plug is the nearest part of `dense` to.
+    bvh = BVHTree.FromObject(dense, bpy.context.evaluated_depsgraph_get())
+    slot = [s.material.name for s in dense.material_slots].index('opening')
+    ours = np.empty(len(dense.data.polygons), np.int32)
+    dense.data.polygons.foreach_get('material_index', ours)
+    return lambda obj: np.array([ours[bvh.find_nearest(Vector(c))[2]] == slot for c in A.face_centres(obj)])
+
+
+def apply(dense, patches, skirt, panes, openings, to_dense, to_game):
     centres = to_game(A.face_centres(dense))
     parts = [copied(dense, centres, p, to_dense, to_game) for p in patches if 'from' in p]
     if skirt:
         parts.append(skirted(dense, skirt, to_dense, to_game))
     if panes:
         mat = pane_material()
-        parts += [glazed(dense, p, mat, to_dense) for p in panes]
-    gone = np.any([in_box(centres, p['cut']) for p in patches if 'cut' in p] + [in_hole(centres, p) for p in panes] or [np.zeros(len(centres), bool)], 0)
+        parts += [plug(dense, p, np.array(p['r']) * PANE['lap'], PANE['sunk'], PANE['deep'], mat, to_dense) for p in panes]
+    if openings:
+        dark = dark_material()
+        bvh = BVHTree.FromObject(dense, bpy.context.evaluated_depsgraph_get())
+        parts += [plug(dense, p, np.array(p['r']) + PLUG['rim'], PLUG['sunk'], PLUG['deep'], dark, to_dense, PLUG['back'], rim_lie(bvh, p, to_dense)) for p in openings]
+    gone = np.any([in_box(centres, p['cut']) for p in patches if 'cut' in p] + [in_hole(centres, p) for p in panes] + [in_hole(centres, p, 0.94, p['deep']) for p in openings if not p.get('perch')] or [np.zeros(len(centres), bool)], 0)
     if gone.any():
         keep_faces(dense, ~gone)
     if parts:

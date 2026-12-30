@@ -1800,3 +1800,14 @@
 {"at":"2026-12-29T19:13:35.166Z","manifest":"windsworn-mesh","id":"windsworn-perch-tower","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
 {"at":"2026-12-29T19:13:40.061Z","manifest":"town-props-mesh","id":"windsworn-buttress","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
 {"at":"2026-12-29T19:14:33.860Z","manifest":"town-props-mesh","id":"windsworn-buttress","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-30T10:58:24.230Z","manifest":"villages-mirefolk","id":"mirefolk-sloughs-houses","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-30T10:58:24.857Z","manifest":"villages-mirefolk","id":"mirefolk-mounds-houses","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-30T10:58:25.191Z","manifest":"villages-mirefolk","id":"mirefolk-jaws-houses","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-30T10:58:25.531Z","manifest":"villages-mirefolk","id":"mirefolk-shells-houses","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-30T10:58:57.595Z","manifest":"villages-mirefolk","id":"mirefolk-sloughs-houses","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-30T10:58:57.675Z","manifest":"villages-mirefolk","id":"mirefolk-jaws-houses","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-30T10:58:59.030Z","manifest":"villages-mirefolk","id":"mirefolk-shells-houses","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-30T10:59:21.077Z","manifest":"villages-mirefolk","id":"mirefolk-jaws-village","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-30T10:59:21.230Z","manifest":"villages-mirefolk","id":"mirefolk-mounds-village","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-30T10:59:23.580Z","manifest":"villages-mirefolk","id":"mirefolk-sloughs-village","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-30T10:59:39.260Z","manifest":"villages-mirefolk","id":"mirefolk-shells-village","model":"black-forest-labs/flux-3-1-image","cost":0.0225}

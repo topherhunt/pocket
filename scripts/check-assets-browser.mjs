@@ -441,6 +441,8 @@ try {
   await clickAt(`document.querySelector('.qa-comment-done')`)
   await clickAt(`${single}.querySelector('.qa-comment')`)
   check(await typed() === 'Steps too short', 'a commented clip\'s button opens its comment to edit', await typed())
+  const marks = (asset) => js(`(({ classList: c }) => c.contains('has-comment') + ',' + c.contains('has-inner'))(${tile(asset)}.querySelector('.qa-comment'))`)
+  check(await marks(creature.id) === 'false,true' && await marks(building.id) === 'true,false', 'a tile\'s button is half filled when only a clip inside has a comment, and filled when the asset itself has one', `${await marks(creature.id)} and ${await marks(building.id)}`)
   await clickAt(copyIn('#detail .bar'))
   const copied = JSON.parse(await js('window.__copied') ?? '[]').map(({ at, ...c }) => c)
   check(JSON.stringify(copied) === JSON.stringify([{ asset: building.id, text: 'Roof too flat, too dark' }, { asset: creature.id, clip, text: 'Steps too short' }]), 'Copy comments copies every comment as JSON, with its asset and clip', JSON.stringify(copied))
@@ -448,7 +450,7 @@ try {
   check(await js('window.__asked.length') === 1 && await count() === 2, 'it asks whether to clear them, and a no keeps them', await js('window.__asked[0]'))
   await js(`window.__answer = true`)
   await clickAt(copyIn('#detail .bar'))
-  check(await count() === 0 && await js(`document.querySelectorAll('.has-comment, .comment-panel').length`) === 0, 'a yes clears them')
+  check(await count() === 0 && await js(`document.querySelectorAll('.has-comment, .has-inner, .comment-panel').length`) === 0, 'a yes clears them')
 
   const problems = []
   for (const e of page.events) {

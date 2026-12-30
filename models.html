@@ -22,6 +22,8 @@
       .view .note { position: absolute; inset: auto 0 0 0; padding: 4px 8px; font-size: 12px; background: rgba(0, 0, 0, .45); }
       .comment-btn { position: absolute; right: 8px; bottom: 8px; z-index: 2; display: flex; padding: 6px; border-radius: 50%; background: rgba(13, 19, 27, .8); }
       .comment-btn.has-comment { color: #10141b; background: #e0b050; border-color: #e0b050; }
+      .comment-btn.has-inner { color: #fff; background: conic-gradient(#e0b050 50%, #0d131b 0); border-color: #e0b050; }
+      .comment-btn.has-inner svg { filter: drop-shadow(0 0 1px #10141b) drop-shadow(0 0 1px #10141b); }
       .comment-panel { position: absolute; right: 8px; bottom: 48px; z-index: 3; width: min(420px, calc(100% - 16px)); display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--card); border: 1px solid var(--edge); border-radius: 6px; cursor: default; }
       .comment-panel textarea { font: inherit; color: var(--ink); background: #0d131b; border: 1px solid var(--edge); border-radius: 4px; padding: 6px 8px; min-height: 90px; resize: vertical; }
       .comment-panel button { align-self: flex-end; }

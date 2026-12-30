@@ -18,9 +18,10 @@ One small step at a time, each waiting for Topher: ideas in text, then concept a
 | Bonewardens | three looks drawn from its own concept art, awaiting Topher's pick ("The Bonewardens" below) |
 | Windsworn | woven teardrop nests: the 13 buildings and the buttress are picked and meshed; no placer yet ("The Windsworn" below) |
 | Rememberers | five looks drawn from its own concept art, awaiting Topher's pick ("The Rememberers" below) |
+| Mirefolk | four looks drawn from its own concept art, awaiting Topher's pick ("The Mirefolk" below) |
 | Everything else | ideas in text |
 
-Art: `tools/concept/villages-desert.json`, `villages-canyon.json`, `villages-jungle.json` and `villages-swamp.json` (FLUX 3.1), `villages-leafkin.json` (FLUX 3.1 and Nano Banana 3), `villages-bonewardens.json`, `villages-windsworn.json` and `villages-rememberers.json` (FLUX 3.1), `villages-v2.json` (forest and snow, gritty 3D look, made to be meshed) and `villages-v1.json` (hand-drawn look, kept), each output in `../art/` under its own name; browse them all from `../art/index.html`, which links a page for each. Each building to be meshed first gets a picture of its own, redrawn from its crop of the lineup with any fix asked for (`tools/concept/villages-mesh.json`), because the mesher reads one building per image. View the meshes in `/models.html` on the dev server.
+Art: `tools/concept/villages-desert.json`, `villages-canyon.json`, `villages-jungle.json` and `villages-swamp.json` (FLUX 3.1), `villages-leafkin.json` (FLUX 3.1 and Nano Banana 3), `villages-bonewardens.json`, `villages-windsworn.json`, `villages-rememberers.json` and `villages-mirefolk.json` (FLUX 3.1), `villages-v2.json` (forest and snow, gritty 3D look, made to be meshed) and `villages-v1.json` (hand-drawn look, kept), each output in `../art/` under its own name; browse them all from `../art/index.html`, which links a page for each. Each building to be meshed first gets a picture of its own, redrawn from its crop of the lineup with any fix asked for (`tools/concept/villages-mesh.json`), because the mesher reads one building per image. View the meshes in `/models.html` on the dev server.
 
 ## The picks
 
@@ -81,7 +82,7 @@ Where a nonhuman people has the same trade, it keeps the signature and the emble
 | Human, canyon | Striped stone drums, each under one gigantic balanced slab ("The canyon" below) | fat drums under tilted, craggy slabs | bone-white door and window frames | an inn of several drums under overlapping slabs, with a lantern tower |
 | Human, desert | Traders' great tents, pitched for good ("The desert" below) | sagging, sweeping peaks, each with a brass ball | indigo and cream stripes | an inn like a grand pavilion with a lantern tower |
 | Windsworn | Round-bottomed woven nests on the cliff's edge, cradled by rough timber buttresses ("The Windsworn" below) | knotted teardrops over the drop | rust-red hide bands | the great roost, with wooden vanes fanned like a wing |
-| Mirefolk | Dugouts in the swamp's ground, many of them in the carcasses and shells of huge dead beasts | low, spiny, half sunk | egg-glow teal | a hatchery in the largest shell |
+| Mirefolk | Homes in what is left of giant dead swamp beasts, half sunk in the ground ("The Mirefolk" below) | low, broad, half sunk | eggshell teal | the hatchery |
 | Bonewardens | Snowy mounds with horns for chimneys and flowers on the roof | mounds and horns | wildflowers | a hall entered through a giant ribcage |
 | Leafkin | Crooked giant tree stumps under leaf and forest-litter roofs, with stolen human things built in (00 "Leafkin villages stand in the world, in giant stumps") | lumpy hats | stolen brass | the elder's hall under a stolen village bell (proposal) |
 | Rememberers | Melted black stone full of holes, no lit windows | dripping wax | violet grooves | a giant stone listening horn |
@@ -222,6 +223,42 @@ Ruled: their villages stand deep in caverns (00 "The Rememberers' villages are d
 
 - **Does their writing glow?** `rememberers.md` "Script" and the `cell` in [dwellings.md](dwellings.md) say it does, `../architecture/old-ones.md` "The Rememberers, later" says they keep nothing that glows. All are proposals. The art takes the glowing side, since otherwise the player sees nothing.
 - **Triangles.** Aurora's cave gate is 120k drawn, and its systems already peak at 102k to 116k. A village of 12 houses at 4k is 48k before props, so its cavern needs plainer rock or a bigger budget.
+
+## The Mirefolk
+
+Ruled: they live on the swamp's ground or dug out into it, often in the carcasses of giant dead beasts, never on stilts (00 "The Mirefolk live on the swamp's ground or dug out into it"). The rest is proposal. Four looks are drawn, each as five houses and a whole village (`../art/villages-mirefolk/`); Topher picks one, a mix, or none, before the shops, the inn and the hatchery are drawn.
+
+| Look | The odd idea | For | Against |
+|---|---|---|---|
+| `jaws` (Claude's pick) | You walk into every house through the open mouth of a giant skull | the ruling at its plainest; an outline and a face nobody else has; the upper jaw is a porch | fierce if overdone, so teeth stay few, fat and blunt; lower jaws and teeth are the thinnest parts to mesh; bone is the Bonewardens' material too |
+| `mounds` | Each house is a giant nest mound of warm, rotting peat, as a crocodile piles over her eggs, with eggs keeping warm in its walls | the best tie to who they are, cold-blooded egg-keepers; steam in the mist; fat, solid and cheap to mesh | no dead beast in it; brown on brown from afar; near the Bonewardens' steaming mounds and the Leafkin's leaf roofs |
+| `sloughs` | The whole village lives in one colossal serpent's shed skin | the strangest and brightest; a skin nobody had to kill for; a tie to the Greatcoil | a skin is not a carcass; the scales must be painted on; one long body has to follow the ground, so it is likely to end up as separate pieces |
+| `shells` | Every roof is the empty shell of a different swamp giant | the simplest to mesh and the easiest to vary in colour | the expected answer; from afar near to ordinary cottages, and near the Rememberers' `shells`. Its village view repeats three outlines and loses the teal, so judge it by its lineup |
+
+**The mix to consider: `jaws` for the homes, one great `mound` for the hatchery.** The dead house the living, and the warm heap in the middle is what the village is for.
+
+**What any of them keeps:**
+
+- **Nothing is wasted.** To the Mirefolk a dead giant is good material and living in it is good sense: no awe and no gloating. The Bonewardens, who worship such beasts, would be appalled, and that is worth a line of talk on each side. The bones are old, clean and mossy, never gory.
+- **Warmth is wealth.** They are cold-blooded, so each house has a place to bask, and the best sunny bank belongs to the eldest. Frost at the door is a threat to the children (bible §5).
+- **The accent is eggshell teal.** Pieces of hatched shell are pressed into the clay round each door, one for every creature the family has raised, so a rich breeder's door is nearly solid teal. Paint only: windows glow candlelit amber like everyone's.
+- **Not the human swamp village.** No thatch, plum, planks, stilts or boardwalk. Paths are trodden mud, and the paddock is fenced by a thick mud bank, not rails.
+- **Doors** are 2.2 m high and nearly as wide, for the tail. Homes are 4 to 7 m tall, low and broad.
+- **Eerie outside, snug within.** Shapes in the mist first, then lit windows, then a rather comical farming village.
+
+**The village:** 12 to 20 buildings on low firm banks at the water's edge, in a loose ring round the hatchery, with the Sedgeback paddock on the wet side.
+
+- **Hatchery (landmark):** the largest building, where the eldest breeder keeps the stud-cords and you leave an egg to hatch.
+- **Basking house (inn):** wide, two storeys, a warm stone terrace on the roof, the lit lamp at its highest point.
+- **Egg trader (trading post):** the red-and-white awning over the door. The keeper is the decoy who skims (`mirefolk.md`).
+- **Venom still (alchemist):** the copper still; antidotes and venoms.
+- **Stock barn (creature handler):** the double doors, and the paddock behind. Of all the peoples they need one most.
+- **Enchanter:** open. A Pocket is only a tool to them, so one would fit, but nothing says they cut their own.
+- **Props:** a rack of knotted cords on a paddock post, a moss-lined egg basket, a basking slab, a hooked staff in its stand, a feed trough of sedge, a clay brooding pot, a gaff and net rack with the net drawn flat, a lantern made from an eggshell, a wallow, a scratching post for the Sedgebacks.
+
+**Jungle:** the same houses, with orchids and vines for moss and painted bands on the clay. The jungle has one village, so a second set of meshes is not worth making.
+
+**On the ground:** a house is meshed with a flat bottom and its door at floor level, inside a low collar of mud that hides the join. "Dug out" is then the placer's work: it sets the house into a bank, with earth against its back and sides and level ground at the door. It needs firm ground within reach of water, which today's rule (a disc a quarter to three quarters under water, [dwellings.md](dwellings.md)) does not promise.
 
 ## What an idea must survive
 

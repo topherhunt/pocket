@@ -1914,7 +1914,7 @@
     },
     {
       "id": "windsworn-buttress",
-      "tris": 150,
+      "tris": 100,
       "texPx": 128,
       "group": "Structure",
       "scope": "windsworn",

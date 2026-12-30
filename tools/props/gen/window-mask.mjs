@@ -41,7 +41,9 @@ export function windowMask(id, file, bytes, { heightM, longestM, lights: boxes }
   const m = heightM ? heightM / (hi[1] - lo[1]) : longestM / Math.max(...hi.map((h, n) => h - lo[n])), from = [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2]
   const glow = new Int16Array(px * px).fill(-1), lit = lights.map(() => 0) // -1 where no triangle draws
 
-  for (let t = 0; t < idx.length; t += 3) {
+  // A house's insides borrow the outside's paint, which stays unlit for them.
+  const end = json.meshes[0].extras?.insides?.[0] ?? idx.length
+  for (let t = 0; t < end; t += 3) {
     const [a, b, c] = [0, 1, 2].map((k) => ({ u: uv[2 * idx[t + k]] * px, v: uv[2 * idx[t + k] + 1] * px, p: from.map((o, n) => (pos[3 * idx[t + k] + n] - o) * m) }))
     const area = (b.u - a.u) * (c.v - a.v) - (c.u - a.u) * (b.v - a.v)
     if (!area) continue

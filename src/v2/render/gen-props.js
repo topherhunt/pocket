@@ -61,6 +61,7 @@ export function ladderGeometries(assets, { longAxisZ = false } = {}) {
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(a.pos), 3))
     geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(a.nrm), 3))
     geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(a.uv), 2))
+    if (a.shade) geo.setAttribute('color', a.shade)
     geo.setIndex(a.idx)
     geo.computeBoundingBox()
     return geo

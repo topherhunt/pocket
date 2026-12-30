@@ -155,7 +155,7 @@ const loadGlb = (url) => {
       if (!o.isMesh) return
       if (/-lod\d+-mesh$|^lod[1-9]$/.test(o.name)) { tiers.push(o); return }
       const m = o.material
-      o.material = new THREE.MeshLambertMaterial({ map: m.map, color: m.map ? 0xffffff : m.color, side: m.side, transparent: m.transparent, alphaTest: m.alphaTest })
+      o.material = new THREE.MeshLambertMaterial({ map: m.map, color: m.map ? 0xffffff : m.color, side: m.side, transparent: m.transparent, alphaTest: m.alphaTest, vertexColors: m.vertexColors })
       if (m.userData.windowGlow) { lightWindows(o.material); gltf.windowGlow = true }
     })
     for (const o of tiers) o.removeFromParent()
@@ -475,7 +475,7 @@ for (const a of ASSETS) {
   if (src) { const img = h('img', 'qa-still'); img.loading = 'lazy'; img.src = src; img.alt = a.name; view.append(img) }
   if (!a.view) view.append(h('div', 'note', a.stage === 'slot' ? 'slot: nothing generated yet' : 'concept art only: no mesh yet'))
   else if (!a.thumb) view.append(h('div', 'note qa-drawing', 'drawing its still'))
-  view.append(commentButton({ asset: a.id }, a.name))
+  view.append(commentButton({ asset: a.id }, a.name, (c) => c.asset === a.id && !!c.clip))
   const cap = h('div', 'cap')
   const waiting = undecided(a)
   cap.append(h('b', '', a.name), waiting ? h('span', 'stage undecided qa-undecided', waiting) : h('span', `stage stage-${a.stage}`, a.stage))
@@ -701,7 +701,7 @@ async function openDetail(id, slot, keepScroll = false) {
   const showVersions = (name, clips, bodies) => {
     const cell = h('div', `cell versions qa-versions qa-cell-${name}`)
     const view = h('div', 'view qa-clip')
-    view.append(commentButton({ asset: id, clip: `${name} (all versions)` }, `${a.name}: every ${name}`))
+    view.append(commentButton({ asset: id, clip: `${name} (all versions)` }, `${a.name}: every ${name}`, (c) => c.asset === id && clips.includes(c.clip)))
     const chin = h('a', 'label qa-open-versions'), playing = h('span', 'dim', clips[0])
     chin.href = cell.dataset.href = `#${id}/${name}`
     chin.append(h('span', 'qa-name', `${name}: ${clips.length} versions ›`), playing)

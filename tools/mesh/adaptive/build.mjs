@@ -1,7 +1,7 @@
 // Builds the shipped LOD0 of each named creature, person, generated prop, village building or generated plant (every shipped one without
 // a current build when none is named), one Blender at a time (JOBS) under a 4 GB RSS watchdog, and installs it as the
 // work dir's meshes/0-adaptive.glb, the only mesh the ship tools take (design/43-remesh.md); view it in models.html#<id>.
-// A prop, building or plant takes one stage, still.py, into tmp/stills/, tmp/buildings/ or tmp/plants/<id>/, and a chest that opens is then cut at its lid (hinge.mjs). A creature or person takes two into
+// A prop, building or plant takes one stage, still.py, into tmp/stills/, tmp/buildings/ or tmp/plants/<id>/, and a chest that opens is then cut at its lid (hinge.mjs), or a house given a dark inside behind each doorway (insides.mjs). A creature or person takes two into
 // tmp/rigs/<id>/: adaptive_lod.py makes the triangles in shape/, then rig_texels.py gives them their texture.
 //   node tools/mesh/adaptive/build.mjs [--cloud] [--compare] [--texels] [id ...] [-- extra adaptive_lod.py args]
 // --cloud runs every Blender on Modal, all at once (tools/cloud/run.py; design/43-remesh.md "In the cloud"), and only installs here.
@@ -17,6 +17,7 @@ import { BUILDING_TEX_PX, shipTexPx } from '../../props/gen/prop-roster.mjs'
 import { BUILDINGS, SPECS } from '../../props/gen/specs.mjs'
 import { writeLowSource } from '../../props/gen/source.mjs'
 import { hinge } from './hinge.mjs'
+import { insides } from './insides.mjs'
 import { recolour } from './recolour.mjs'
 import { glbJson as readJson, METHOD, stampGlb } from './stamp.mjs'
 import { FLORA, PLANT_PAGES, PLANT_TEX } from '../../trees/flora-species.js'
@@ -59,9 +60,9 @@ const prop = id => {
   if (BUILDINGS.has(id)) {
     const b = BUILDINGS.get(id)
     if (!b.doors?.length) throw new Error(`${id}: give its concept manifest entry doors, boxes in metres round each door and doorframe (still.py game_frame)`)
-    const regions = ['doors', 'occluders', 'patches', 'panes', 'skirt'].flatMap(k => b[k] ? [`--${k}`, JSON.stringify(b[k])] : [])
+    const regions = ['doors', 'occluders', 'patches', 'panes', 'openings', 'skirt'].flatMap(k => b[k] ? [`--${k}`, JSON.stringify(b[k])] : [])
     if (b.hangs) regions.push('--hangs')
-    return { ...at, kind: 'building', metres: ['--height', b.heightM], regions, recolour: b.recolour, tris: BUILDING_TRIS, shipTex: BUILDING_TEX_PX, pages: 2, out: `tmp/buildings/${id}` }
+    return { ...at, kind: 'building', metres: ['--height', b.heightM], regions, openings: b.openings, recolour: b.recolour, tris: BUILDING_TRIS, shipTex: BUILDING_TEX_PX, pages: 2, out: `tmp/buildings/${id}` }
   }
   const spec = SPECS.get(id)
   if (!(spec?.longestM > 0)) throw new Error(`${id}: no size -- give its concept manifest entry a longestM, its longest side in metres`)
@@ -169,9 +170,14 @@ function runCloud(assets, extra) {
 }
 
 function install(a) {
-  const { rms, detail, fill } = JSON.parse(fs.readFileSync(path.join(ROOT, a.out, 'metrics.json'))).textures.mesh
-  const built = path.join(ROOT, a.out, 'mesh.glb')
+  const { frame, textures: { mesh: { rms, detail, fill } } } = JSON.parse(fs.readFileSync(path.join(ROOT, a.out, 'metrics.json')))
+  let built = path.join(ROOT, a.out, 'mesh.glb')
   if (a.spec?.hinge) hinge(built, a.spec.hinge, a.spec.longestM, a.shipTex)
+  if (a.openings) {
+    const housed = path.join(ROOT, a.out, 'housed.glb'), { tris, patch } = insides(built, housed, a.openings, frame, a.pages)
+    built = housed
+    console.log(`${a.id}: ${tris} triangles inside, wearing the map's ${patch}`)
+  }
   const to = path.join(ROOT, a.install)
   if (a.recolour) recolour(built, to, a.recolour)
   stampGlb(a.recolour ? to : built, to, { rms, detail, fill })

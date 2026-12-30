@@ -18,6 +18,12 @@ import { HALF_WIDTH } from '../content/road-lines.js'
 import { REPEAT, UNIT } from '../content/road-ground.js'
 
 const q = new URLSearchParams(location.search), first = q.get('w') ?? 's0'
+/** Writes one name of the URL, null to drop it. Off the URL as it stands, since the page round the viewer writes its own names there too (survey=, air=). */
+function put(name, value) {
+  const now = new URLSearchParams(location.search)
+  for (const p of [q, now]) if (value === null) p.delete(name); else p.set(name, value)
+  history.replaceState(null, '', `?${now}`)
+}
 const hud = document.querySelector('#hud'), hudText = hud.querySelector('.qa-hud-text'), copyCam = hud.querySelector('.qa-copy-cam'), spinner = hud.querySelector('.qa-loading')
 let camText = '', news = '' // news: what the readout adds once a newer bake is on disk, or a sector will not load
 // The readout's cam=... line to the clipboard: the button, or C while the mouse is captured.
@@ -253,7 +259,8 @@ const packs = []
 const inland = new THREE.Mesh(new THREE.BufferGeometry(), water.inland)
 const sea = new THREE.Mesh(seaGeometry([]), water.sea) // open at the mouths of the rivers shown
 let over = () => NaN // the level of the inland water over a point (surface.js)
-scene.add(sea, inland)
+const crossings = new THREE.Group() // every pack's bridges, boardwalks, logs and ladders
+scene.add(sea, inland, crossings)
 const poolsOf = (p) => p.index.water.map((w) => ({ kind: w.kind, pos: new Float32Array(p.waterBin, w.at, w.n), flow: w.flow === undefined ? null : new Float32Array(p.flowBin, w.flow, (w.n / 3) * 4) }))
 async function fetchPack(name) {
   const base = `/world-v19/${name}`
@@ -318,6 +325,7 @@ function variant(pack, defines, uniforms = {}) {
   return m
 }
 function fineMesh(t) {
+  tileMesh(t) // finds the tile's road
   const r = refine({ ...t, ...t.laid }, (t.laid ?? t).land), g = new THREE.BufferGeometry(), at = (n, a, w, norm) => g.setAttribute(n, new THREE.BufferAttribute(a, w, norm))
   at('position', r.pos, 3); at('normal', r.nor, 3); at('color', r.color, 4, true); at('aux', r.aux, 4, true); at('beds', r.beds, 1)
   if (r.road) at('road', r.road, 4)
@@ -409,8 +417,7 @@ async function openLayer(name) {
   const mine = ++turn
   layer = name
   for (const b of layerBar.querySelectorAll('button')) b.disabled = b.dataset.layer === name
-  if (name === 'finished') q.delete('layer'); else q.set('layer', name)
-  history.replaceState(null, '', `?${q}`)
+  put('layer', name === 'finished' ? null : name)
   news = ''; spinner.hidden = false; window.__idle = false
   try { for (let i = 0; i < packs.length; i++) { if ((packs[i].layer ? packs[i].layer.name : 'finished') === name) continue; const v = name === 'finished' ? null : await fetchLayer(packs[i], name); if (mine !== turn) return; drop(packs[i]); packs[i].layer = v; drawn() } } catch (e) { if (mine === turn) news = `\n${e.message}` }
   if (mine === turn) { spinner.hidden = !loading; window.__idle = !loading }
@@ -420,16 +427,14 @@ for (const [name, text] of LAYERS) { const b = document.createElement('button');
 const toggleFine = hud.querySelector('.qa-toggle-fine')
 function setFine(v) {
   fine = v; toggleFine.textContent = fine ? 'Plain near ground (F)' : 'Refine near ground (F)'
-  if (fine) q.set('fine', 1); else q.delete('fine')
-  history.replaceState(null, '', `?${q}`)
+  put('fine', fine ? 1 : null)
 }
 toggleFine.addEventListener('click', () => setFine(!fine)); setFine(fine)
 // How far off the near ground is refined.
 const nearBar = hud.querySelector('.qa-nears')
 function setNear(v) {
   near = v
-  if (v === 16) q.delete('near'); else q.set('near', v)
-  history.replaceState(null, '', `?${q}`)
+  put('near', v === 16 ? null : v)
   for (const b of nearBar.querySelectorAll('button')) b.disabled = Number(b.dataset.near) === v
 }
 for (const v of [16, 30]) { const b = document.createElement('button'); b.type = 'button'; b.className = `qa-near qa-near-${v}`; b.dataset.near = v; b.textContent = `${v} m`; b.disabled = v === near; b.addEventListener('click', () => setNear(v)); nearBar.append(b) }
@@ -439,8 +444,7 @@ const WALLS = ['bands', 'sandstone'], canyonBar = hud.querySelector('.qa-canyon'
 for (const w of walls) if (!WALLS.includes(w)) throw new Error(`canyon=${q.get('canyon')}: the looks are ${WALLS.join(', ')}`)
 function setWalls() {
   canyonWalls.uCanyon.value.set(...WALLS.map((w) => (walls.has(w) ? 1 : 0)))
-  if (walls.size === WALLS.length) q.delete('canyon'); else q.set('canyon', WALLS.filter((w) => walls.has(w)).join(','))
-  history.replaceState(null, '', `?${q}`)
+  put('canyon', walls.size === WALLS.length ? null : WALLS.filter((w) => walls.has(w)).join(','))
   for (const b of canyonBar.querySelectorAll('button')) b.textContent = `${b.dataset.wall} ${walls.has(b.dataset.wall) ? 'on' : 'off'}`
 }
 for (const w of WALLS) { const b = document.createElement('button'); b.type = 'button'; b.className = `qa-wall qa-wall-${w}`; b.dataset.wall = w; b.addEventListener('click', () => { if (!walls.delete(w)) walls.add(w); setWalls() }); canyonBar.append(b) }
@@ -623,7 +627,7 @@ if (spans.length + ladders.length) {
     const mesh = new THREE.InstancedMesh(shape ? log : box, treeMat, list.length)
     mesh.frustumCulled = false
     list.forEach((p, i) => { mesh.setMatrixAt(i, p.m); mesh.setColorAt(i, new THREE.Color(0.55 * p.tone, 0.4 * p.tone, 0.25 * p.tone)) })
-    scene.add(mesh)
+    crossings.add(mesh)
   })
 }
 }
@@ -918,14 +922,14 @@ function frame(now) {
     stamp = now
     // The rest is all of the last frame but the ground, so what no part claims (water, sky, markers) still counts.
     const k = (n) => `${(n / 1000).toFixed(n < 9950 ? 1 : 0)}k`, frame = { n: renderer.info.render.triangles, calls: renderer.info.render.calls }, ground = tally(shown.flatMap(([t]) => (t.fine ? [t.mesh, t.fine] : [t.mesh]))), rest = { n: frame.n - ground.n, calls: frame.calls - ground.calls }
-    const parts = (guests.parts?.() ?? []).map(([name, object]) => [name, tally([object])]).filter(([, p]) => p.calls), other = parts.reduce((o, [, p]) => ({ n: o.n - p.n, calls: o.calls - p.calls }), rest)
+    const parts = (guests.parts ? [...guests.parts(), ['bridges and ladders', crossings]] : []).map(([name, object]) => [name, tally([object])]).filter(([, p]) => p.calls), other = parts.reduce((o, [, p]) => ({ n: o.n - p.n, calls: o.calls - p.calls }), rest)
     if (parts.length && other.calls) parts.push(['water, sky and the like', other])
     const t = [p.x + Math.sin(yaw) * Math.cos(pitch) * 100, p.y + Math.sin(pitch) * 100, p.z + Math.cos(yaw) * Math.cos(pitch) * 100], c = [p.x, p.y, p.z, ...t].map((v) => v.toFixed(0)).join(',')
     camText = `cam=${c}`
     const say = (className, textContent) => Object.assign(document.createElement('span'), { className, textContent })
     hudText.replaceChildren(`${about(packs.find((k) => all && k.index.sectors[0] === ownerAt(p.x, p.z)) ?? pack)}${news}\nground${packs.some((p) => p.layer) ? ` (${LAYERS.find(([n]) => n === layer)[1]})` : ''}: `, say('qa-tris', `${k(ground.n)} tris`), ` in ${ground.calls} draw calls\neverything else: `, say('qa-rest', `${k(rest.n)} tris in ${rest.calls} draw calls`), '\n', say('qa-parts', parts.map(([name, p]) => `${name} ${k(p.n)} in ${p.calls}`).join(', ')), parts.length ? '\n' : '', say('qa-cam', camText), '\u00a0', say('qa-reach', reach()))
     aimed()
-    if (f || s || u || !(q.get('cam') || q.get('eye'))) { q.delete('eye'); q.set('cam', c); history.replaceState(null, '', `?${q}`) }
+    if (f || s || u || !(q.get('cam') || q.get('eye'))) { put('eye', null); put('cam', c) }
   }
   requestAnimationFrame(frame)
 }

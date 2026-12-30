@@ -16,6 +16,7 @@ const read = () => JSON.parse(localStorage.getItem(KEY) ?? '{}')
   }
   localStorage.setItem(KEY, JSON.stringify(kept))
 }
+const holders = new WeakMap() // a button that stands for others too -> which comments are theirs
 const copyButtons = document.querySelectorAll('.qa-copy-comments')
 
 function keyOf(on) { return `${on.asset}|${on.clip ?? ''}` }
@@ -27,9 +28,10 @@ function refresh() {
 }
 
 function mark(button, all) {
-  const c = all[button.dataset.key]
+  const c = all[button.dataset.key], holds = holders.get(button), inside = !c && holds ? Object.values(all).filter(holds) : []
   button.classList.toggle('has-comment', !!c)
-  button.title = c ? c.text : `Comment on ${button.dataset.what}`
+  button.classList.toggle('has-inner', inside.length > 0)
+  button.title = c ? c.text : inside.length ? inside.map((i) => `${i.clip}: ${i.text}`).join('\n\n') : `Comment on ${button.dataset.what}`
 }
 
 function write(all) {
@@ -51,13 +53,14 @@ async function copyAll() {
 }
 for (const b of copyButtons) b.addEventListener('click', copyAll)
 
-/** The comment button for a `.view`'s corner. `on` is what the comment is about, { asset, clip? }; `what` names it to the reader. */
-export function commentButton(on, what) {
+/** The comment button for a `.view`'s corner. `on` is what the comment is about, { asset, clip? }; `what` names it to the reader. With `holds`, it is half filled while it has no comment of its own but some comment passes `holds`. */
+export function commentButton(on, what, holds) {
   const key = keyOf(on)
   const button = document.createElement('button')
   button.className = 'comment-btn qa-comment'
   button.innerHTML = ICON
   Object.assign(button.dataset, { key, what })
+  if (holds) holders.set(button, holds)
   mark(button, read())
   button.addEventListener('click', () => {
     const open = button.parentElement.querySelector('.comment-panel')

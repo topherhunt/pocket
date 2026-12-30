@@ -1,7 +1,8 @@
 // The hollow's page (hollow.html): the v19 viewer on the hollow's own pack (scripts/hollow-bake.mjs), with the content planning page's trees, boulders and ground cover. Everything the viewer's URL takes works here; trees=0 leaves the foliage out, cover=0 the ground cover, shaft=0 the shaft of light, air=plain thins the haze. Design: design/pocket/35-hollow.md.
 import THREE from '../three-instance.js'
 import { setAurora } from '../content/aurora-air.js'
-import { CoverGround, decodeCover } from '../content/cover-ground.js'
+import { CoverLand } from '../content/cover-brief.js'
+import { decodeCover } from '../content/cover-ground.js'
 import { Cover } from '../content/cover-view.js'
 import { standsOf } from '../content/cover.js'
 import { decodePlaced, stampOf } from '../content/placed.js'
@@ -61,15 +62,13 @@ guests.skyline = '../hollow/skyline'
 const foliage = q.get('trees') !== '0', baked = async (name) => { const r = await fetch(`/hollow/${name}`); if (!r.ok) throw new Error(`hollow: no ${name}. Run: ${REBAKE}`); return r.arrayBuffer() }
 const [art, placed, masks] = foliage ? await Promise.all([loadTreeArt(), baked('content.bin').then(decodePlaced), baked('cover.bin').then(decodeCover)]) : []
 
-/** A map of the pack, its `image`, as CoverGround reads it: between its texels. */
-function readerOf(image, map) {
-  const desk = new OffscreenCanvas(map.w, map.h).getContext('2d', { willReadFrequently: true })
-  desk.drawImage(image, 0, 0)
-  const px = desk.getImageData(0, 0, map.w, map.h).data, row = 4 * map.w
-  return (x, z) => {
-    const u = Math.min(map.w - 1.001, Math.max(0, (x - map.x0) / map.res)), v = Math.min(map.h - 1.001, Math.max(0, (z - map.z0) / map.res)), i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j, o = j * row + 4 * i
-    return [0, 1, 2].map((k) => ((px[o + k] * (1 - fu) + px[o + 4 + k] * fu) * (1 - fv) + (px[o + row + k] * (1 - fu) + px[o + row + 4 + k] * fu) * fv) / 255)
-  }
+/** Cuts squares out of a map of the pack, its `image`, for CoverLand. */
+const desk = new OffscreenCanvas(96, 96).getContext('2d', { willReadFrequently: true })
+const cutter = (image, { x0, z0, w, h, res }) => (x, z, side) => {
+  const a = Math.min(w - 1, Math.max(0, Math.floor((x - x0) / res))), b = Math.min(h - 1, Math.max(0, Math.floor((z - z0) / res))), cw = Math.min(w - a, Math.ceil(side / res) + 2), ch = Math.min(h - b, Math.ceil(side / res) + 2)
+  desk.clearRect(0, 0, cw, ch)
+  desk.drawImage(image, a, b, cw, ch, 0, 0, cw, ch)
+  return { data: desk.getImageData(0, 0, cw, ch).data, w: cw, h: ch, x0: x0 + a * res, z0: z0 + b * res, res }
 }
 function plant({ packs: [p] }) {
   const own = placed.get('hollow'), mask = masks.get('hollow')
@@ -77,7 +76,7 @@ function plant({ packs: [p] }) {
   trees.plant(own.trees)
   boulders.place(own.boulders)
   // Cover grows on the highest ground over a place, which here must not be the roof: it is given the tiles' floors alone.
-  cover?.settle(new CoverGround([{ index: p.index, land: floorsOf(p), mask, floor: readerOf(p.floor, p.index.map), light: readerOf(p.light, p.index.map), owns: () => true }]), standsOf(own.trees, own.boulders, treeSizes(art.species)))
+  cover?.settle(new CoverLand([{ index: p.index, land: floorsOf(p), mask, floor: cutter(p.floor, p.index.map), light: cutter(p.light, p.index.map), owns: () => true }], standsOf(own.trees, own.boulders, treeSizes(art.species)), null))
 }
 /** A copy of the pack's land whose triangles off the floor are folded to nothing. */
 function floorsOf({ index, land }) {
