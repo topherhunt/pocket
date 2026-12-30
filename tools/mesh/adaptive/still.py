@@ -311,6 +311,14 @@ def cloth_mesh(hung):
     return low
 
 
+def moved(obj, last, by):
+    # Its last vertices, moved along x.
+    co = A.verts(obj)
+    co[-last:, 0] += by
+    obj.data.vertices.foreach_set('co', co.astype(np.float32).ravel())
+    obj.data.update()
+
+
 def distance(base, obj, size):
     # Mean and 95th percentile of how far the full surface lies from obj, in percent of the longest side.
     P = A.verts(base)
@@ -538,6 +546,7 @@ def main():
         if hung:
             cloth = cloth_mesh(hung)
             mesh['curtain'] = len(cloth.data.polygons)
+            cloth_verts, hung_verts = len(cloth.data.vertices), len(hung.data.vertices)
             P.join(low, [cloth])
             P.join(dense, [hung])
         for f in low.data.polygons:
@@ -549,6 +558,11 @@ def main():
             return all_round(obj, size, 96) if a.any_way_up else seen(rays, size, eye, 96, True, ground if a.building else None, hangs=a.hangs)
 
     vis = shares(low)
+    # A curtain is painted well away from the house, or its rays would meet the doorway's rim first and the rim's would meet it.
+    aside = 4 * size if hung else 0
+    if hung:
+        moved(low, cloth_verts, aside)
+        moved(dense, hung_verts, aside)
     E.log('mesh', seconds=round(time.time() - t0, 1), **mesh)
     # Rays start outside whatever bulges through the coarse mesh, or they start inside it and read its lining.
     cage = 0.15 if a.smooth else max(0.03, 0.02 * mesh['distance']['p95']) if 'distance' in mesh else 0.03
@@ -590,6 +604,8 @@ def main():
         obj.data.materials[0].use_backface_culling = dense.material_slots[0].material.use_backface_culling
         if not np.allclose(corner_normals(obj), corner_normals(dense), atol=1e-3):
             raise RuntimeError('the copy lost its source normals')
+    if hung:
+        moved(obj, cloth_verts, -aside)
     path = os.path.join(a.out, 'mesh.glb')
     # 100 is lossless: the ship step encodes the map once, from this.
     R.export(obj, path, quality=100)

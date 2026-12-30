@@ -10,9 +10,9 @@ import { readAccessor } from '../../props/gen/delight.mjs'
 /** Rings from the mouth to the back wall: the share of the depth, and of the paint's brightness. The back wall goes on darkening, to black at its middle. */
 const RINGS = [[0, 0.7], [0.06, 0.62], [0.16, 0.45], [0.5, 0.16], [1, 0.05]]
 /** How far each ring stays inside the shell and the rooms already there, metres, and how much wider than its mouth a room may grow, or one round a perch. */
-const CLEAR_M = [0.04, 0.05, 0.08, 0.12, 0.12], WIDEST = 4, WIDEST_PERCH = 1.8
+const CLEAR_M = [0.01, 0.1, 0.18, 0.12, 0.12], WIDEST = 4, WIDEST_PERCH = 1.3
 /** How far the mouth lies in front of the hole's edge and runs into the rim past it, metres; and how far from a hole's ellipse, as a share of it, and from its plane its edge may lie. */
-const MOUTH = { fore: 0.02, rim: 0.05 }, EDGE = { share: 1.5, off: 0.6 }
+const MOUTH = { fore: 0.02, rim: 0.05 }, EDGE = { share: 1.12, torn: 1.5, off: 0.6 }
 /** The share of a hole's ellipse inside which nothing of the outside belongs. */
 const SCRAP = 0.92
 /** Sides of a tunnel `r` metres wide: even, for the mirrored tiles to meet. */
@@ -45,7 +45,7 @@ function plainPatch(uv, idx, { pam, start }, px, pages) {
     if (Math.floor(x / page) !== Math.floor((x + PATCH - 1) / page) || Math.floor(y / page) !== Math.floor((y + PATCH - 1) / page)) continue
     const id = chart[y * px + x]
     let sum = 0
-    for (let j = y; sum < Infinity && j < y + PATCH; j++) for (let i = x; i < x + PATCH; i++) { if (id < 0 || chart[j * px + i] !== id) { sum = Infinity; break } sum += off[j * px + i] ** 2 }
+    for (let j = y; sum < Infinity && j < y + PATCH; j++) for (let i = x; i < x + PATCH; i++) { if (id < 0 || chart[j * px + i] !== id) { sum = Infinity; break } sum += off[j * px + i] ** 4 }
     if (sum < (best?.sum ?? Infinity)) best = { sum, box: [x + CLEAR, y + CLEAR, x + PATCH - CLEAR, y + PATCH - CLEAR] }
   }
   if (!best) throw new Error(`insides: no chart holds a ${PATCH} texel patch`)
@@ -121,10 +121,11 @@ export function insides(file, dest, openings, { unit, origin }, curtain, pages) 
     const { r, deep } = opening, { at, x, y, z } = frameOf(opening)
     const n = sidesOf(r[0]), point = (a, b, c) => at.map((v, d) => v + x[d] * a + y[d] * b + z[d] * c)
     // The hole's edge as [angle, radius, depth], the radius in units of its ellipse: the mouth follows it and clears it on every side.
-    const edge = bare.map((p) => p.map((v, d) => v - at[d])).filter((p) => Math.abs(dot(p, z)) < EDGE.off).map((p) => [dot(p, x) / r[0], dot(p, y) / r[1], dot(p, z)]).map(([a, b, c]) => [Math.atan2(b, a), Math.hypot(a, b), c]).filter(([, far]) => far < EDGE.share)
+    const edge = bare.map((p) => p.map((v, d) => v - at[d])).filter((p) => Math.abs(dot(p, z)) < EDGE.off).map((p) => [dot(p, x) / r[0], dot(p, y) / r[1], dot(p, z)]).map(([a, b, c]) => [Math.atan2(b, a), Math.hypot(a, b), c]).filter(([, far]) => far < EDGE.torn)
     if (!edge.length) throw new Error(`insides: ${file} has no hole at ${at}`)
     const mouth = Array.from({ length: n }, (_, i) => {
-      const t = (i + 0.5) / n * 2 * Math.PI, near = edge.filter(([a, far]) => far > 0.8 && Math.cos(a - t) > Math.cos(2 * Math.PI / n))
+      const t = (i + 0.5) / n * 2 * Math.PI, side = edge.filter(([a, far]) => far > 0.8 && Math.cos(a - t) > Math.cos(2 * Math.PI / n)), close = side.filter(([, far]) => far < EDGE.share)
+      const near = close.length ? close : side // a ragged perch hole's edge can lie further out
       if (!near.length) throw new Error(`insides: ${file}'s hole at ${at} has a side with no edge`)
       return { reach: Math.max(1, ...near.map(([, far]) => far)) / Math.cos(Math.PI / n), c: near.reduce((s, [, , c]) => s + c, 0) / near.length + MOUTH.fore }
     })

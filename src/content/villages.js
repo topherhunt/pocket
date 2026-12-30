@@ -1,4 +1,4 @@
-// The human villages drawn (laid out by scripts/lib/village-layout.mjs, baked to public/world-v19/towns.json): a village's buildings are one merged mesh, footings and all, which draws those within NEAR of her, and each of the rest is a card in the shared pool; its props are village-props.js's and the roads' signposts signposts.js's. Design: design/pocket/27-placing-content.md.
+// The human villages drawn (laid out by scripts/lib/village-layout.mjs, baked to public/world-v19/towns.json): a village's buildings are one merged mesh, footings and all, drawn whole while she is within NEAR of the village, and past that each is a card in the shared pool; its props switch with them and are village-props.js's and the roads' signposts signposts.js's. Design: design/pocket/27-placing-content.md.
 import THREE from '../three-instance.js'
 import { createPropMaterial } from '../material.js'
 import { photograph } from '../props/card-cache.js'
@@ -8,12 +8,12 @@ import { loadCritterGlb } from '../v2/render/critters.js'
 import { ladderGeometries } from '../v2/render/gen-props.js'
 import { CROWN_VIEW, cardPicture } from '../v2/render/shared-cards.js'
 import { mapArray } from '../v2/render/town-props.js'
-import { PartedMesh } from './parted-mesh.js'
 import { Signposts } from './signposts.js'
+import { StillMesh } from './still-mesh.js'
 import { VillageProps } from './village-props.js'
 
-const NEAR = 60, FAR = 1500, HYSTERESIS = 4 // metres to a house, or for the props to the village's edge: meshes within, and a house's card out to; and how much further a mesh stays than it comes
-const PREBUILD = 300, EVICT = 420 // metres to a village's edge: its mesh is made within, and let go past
+const NEAR = 60, FAR = 1500, HYSTERESIS = 4 // metres to a village's edge: its houses and props are meshes within, and cards out to FAR; and how much further the meshes stay than they come
+const PREBUILD = 300, EVICT = 420 // metres to a village's edge: its meshes are made and sent to the GPU within, and let go past
 const PX = 512
 // What fills the drop under a house: a stone footing, or in the swamp a deck on posts. The colour multiplies its map.
 const FOOTING = { forest: ['rock.webp', 0xb8b4a8], jungle: ['rock.webp', 0xa8ac98], snow: ['rock.webp', 0xb4bcc8], canyon: ['rock.webp', 0xc88a62], desert: ['rock.webp', 0xdcc090], swamp: ['ground-wood.png', 0x8c9a82] }
@@ -127,9 +127,9 @@ export class Villages {
       const { kinds } = biomes.get(t.biome), reach = Math.max(...t.buildings.map((b) => Math.hypot(b.x - t.x, b.z - t.z) + Math.hypot(b.hx, b.hz)))
       const houses = t.buildings.map((b) => {
         const kind = kinds.get(b.id), size = b.height / kind.tall
-        return { ...b, kind, size, matrix: new THREE.Matrix4().makeScale(b.mirrored ? -size : size, size, size).setPosition(b.x, b.y, b.z), card: -1, cardAt: -1, cardSeen: 0, near: false, drawn: false, from: 0, count: 0 }
+        return { ...b, kind, size, matrix: new THREE.Matrix4().makeScale(b.mirrored ? -size : size, size, size).setPosition(b.x, b.y, b.z), card: -1, cardAt: -1, cardSeen: 0 }
       })
-      return { ...t, reach, houses, near: false, mesh: null, building: null }
+      return { ...t, reach, houses, near: false, drawn: false, mesh: null, building: null } // drawn: its houses are, as meshes
     })
     this.rung = new CardRung(cards, 'villages', this.towns.reduce((n, t) => n + t.houses.length, 0), 'villages-card')
     this.white = new THREE.Color(1, 1, 1)
@@ -141,7 +141,7 @@ export class Villages {
 
   set visible(on) { this.group.visible = on }
 
-  /** Once a frame, `now` in ms: looks again only when she has moved a metre or something is still swapping, and adds one house, or some props, a frame to a village being built. */
+  /** Once a frame, `now` in ms: looks again only when she has moved a metre or something is still swapping, and adds one house, or some props, a frame to a village being built. A village's meshes wait until all of them are on the GPU, so walking about in it uploads nothing. */
   update(head, now) {
     const building = this.towns.find((t) => t.building)
     if (building?.building.next().done) building.building = null
@@ -152,23 +152,22 @@ export class Villages {
     for (const t of this.towns) {
       const edge = Math.hypot(t.x - head.x, t.z - head.z) - t.reach
       if (!t.mesh && !t.building && edge < PREBUILD) t.building = this.#build(t)
-      if (t.mesh && edge > EVICT) { t.mesh.dispose(); t.mesh = null; this.props.drop(t.id) }
+      if (t.mesh && !t.building && edge > EVICT) { t.mesh.dispose(); t.mesh = null; t.drawn = false; this.props.drop(t.id) }
       if (edge > FAR) continue
-      for (const h of t.houses) {
-        const away = Math.hypot(h.x - head.x, h.z - head.z)
-        h.near = away < NEAR + (h.near ? HYSTERESIS : 0)
-        const mesh = h.near && t.mesh !== null, whole = mesh || away > FAR || (this.rung.on(h, h.kind.slot, h.matrix, this.white) && this.rung.whole(h))
-        if (t.mesh) t.mesh.draw(h, mesh || (h.drawn && !whole))
-      }
       t.near = edge < NEAR + (t.near ? HYSTERESIS : 0)
-      this.props.update(t.id, head, t.near)
+      const ready = t.mesh !== null && !t.building, meshes = t.near && ready
+      let whole = true // every house's card has dissolved in
+      if (!meshes) for (const h of t.houses) if (Math.hypot(h.x - head.x, h.z - head.z) <= FAR && !(this.rung.on(h, h.kind.slot, h.matrix, this.white) && this.rung.whole(h))) whole = false
+      t.drawn = meshes || (t.drawn && !whole)
+      if (ready) t.mesh.mesh.visible = t.drawn
+      this.props.update(t.id, head, meshes, ready)
     }
     this.rung.end()
     this.props.end()
     this.posts.update(head)
   }
 
-  /** Merges a village's houses and footings into one mesh, a house a step, and then its props, with none of them drawn. */
+  /** Merges a village's houses and footings into one mesh, a house a step, and then its props, each mesh sent to the GPU and hidden. */
   *#build(t) {
     const { material, footing, stilts } = this.biomes.get(t.biome), parts = []
     for (const h of t.houses) {
@@ -191,18 +190,17 @@ export class Villages {
       layer.fill(p.layer, v, v + n)
       for (let i = 0; i < p.idx.length; i += 3) { index[o + i] = v + p.idx[i]; index[o + i + 1] = v + p.idx[i + (p.flip ? 2 : 1)]; index[o + i + 2] = v + p.idx[i + (p.flip ? 1 : 2)] }
       v += n
-      if (p.layer !== footing.layer) p.h.from = o
       o += p.idx.length
-      p.h.count = o - p.h.from
       if (p.layer === footing.layer) yield
     }
-    t.mesh = new PartedMesh(t.id, [['position', pos, 3], ['normal', nrm, 3], ['uvProj', uv, 2], ['texLayer', layer, 1], ['color', color, 3]], index, t.houses, material)
+    t.mesh = new StillMesh(t.id, [['position', pos, 3], ['normal', nrm, 3], ['uvProj', uv, 2], ['texLayer', layer, 1], ['color', color, 3]], index, material)
     this.houses.add(t.mesh.mesh)
+    yield* t.mesh.send()
     yield* this.props.build(t.id)
   }
 
   get stats() {
-    const drawn = this.towns.flatMap((t) => t.houses.filter((h) => h.drawn))
-    return { villages: this.towns.length, houses: this.towns.reduce((n, t) => n + t.houses.length, 0), near: this.towns.filter((t) => t.houses.some((h) => h.drawn)).map((t) => t.id), meshes: drawn.length, triangles: drawn.reduce((n, h) => n + h.count / 3, 0), cards: this.rung.held.size, props: this.props.stats }
+    const drawn = this.towns.filter((t) => t.drawn)
+    return { villages: this.towns.length, houses: this.towns.reduce((n, t) => n + t.houses.length, 0), near: drawn.map((t) => t.id), meshes: drawn.reduce((n, t) => n + t.houses.length, 0), triangles: drawn.reduce((n, t) => n + t.mesh.triangles, 0), cards: this.rung.held.size, props: this.props.stats }
   }
 }

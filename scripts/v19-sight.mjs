@@ -1,24 +1,22 @@
-// Bakes what ground the hills hide from each spot that can be walked, by which the viewer leaves tiles out: node scripts/v19-sight.mjs [sectors, default 6, as 3,6]. Run it after any pack is baked again; about 5 minutes a sector over 4 threads and 2 GB. Writes public/world-v19/sight.bin (src/v19/sight.js), whole, so name every sector it should hold. Design: design/pocket/26-terrain-v19.md "What hills hide".
-import { readFileSync, renameSync, writeFileSync } from 'node:fs'
+// Bakes what ground the hills hide from each spot that can be walked, by which the viewer leaves tiles out: node scripts/v19-sight.mjs [sectors, default 6, as 3,6]. Run it after any pack is baked again; 10 to 20 minutes a sector over 4 threads. Writes public/world-v19/sight.bin (src/v19/sight.js), whole, so name every sector it should hold. Design: design/pocket/26-terrain-v19.md "What hills hide".
+import { renameSync, writeFileSync } from 'node:fs'
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'
-import { deflateRawSync, inflateRawSync } from 'node:zlib'
-import { groundOf } from '../src/content/ground.js'
-import { CELL, EYES, PART, PARTS, encodeSight } from '../src/v19/sight.js'
+import { deflateRawSync } from 'node:zlib'
+import { CELL, EYES, PART, PARTS, bitsOf, encodeSight } from '../src/v19/sight.js'
 import { HALF } from '../src/v19/world.js'
-import { island, makeEye } from './lib/sight-raster.mjs'
+import { groundIn, island, makeEye } from './lib/sight-raster.mjs'
 
 const SIDE = 384 // pixels a face of the cube
 const TALL = 1.7
 const FLAT = 3 // a part whose ground spans more (m) is left out: a cliff's edge, or an arch with a way under it
-const BATCH = 4, THREADS = 4 // cells a side of what a thread is given at once
+const BATCH = 8, THREADS = 4 // cells a side of what a thread is given at once
 const W = Math.ceil((2 * HALF) / CELL), K = CELL / PART
 
 if (isMainThread) {
-  const sectors = (process.argv[2] ?? '6').split(',').map(Number), t0 = Date.now(), { packs, blocks, ownerAt, ground } = island(), jobs = new Map()
+  const sectors = (process.argv[2] ?? '6').split(',').map(Number), t0 = Date.now(), land = island(), { packs, blocks, ownerAt, ground } = land, jobs = new Map()
   if (!sectors.every((s) => packs[s])) throw new Error(`sight: sectors are 0 to 9, got "${process.argv[2]}"`)
   for (const s of sectors) {
-    const at = (f) => readFileSync(new URL(`../public/world-v19/s${s}/${f}`, import.meta.url)), { land } = packs[s].index.tiles[0], water = at('water.bin'), cells = new Uint8Array(inflateRawSync(at('walk.bin')))
-    const g = groundOf({ index: packs[s].index, walk: JSON.parse(at('walk.json')), land, waterBin: water.buffer.slice(water.byteOffset, water.byteOffset + water.byteLength), cells, soil: new Uint8Array(inflateRawSync(at('soil.bin'))) }), { w, h, res, top } = g.plan, step = PART / res, kind = cells.subarray(2 * w * h)
+    const g = groundIn(land, s), { kind } = g, { w, h, res, top } = g.plan, step = PART / res
     for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
       const spans = Array.from({ length: PARTS }, (_, k) => {
         const x = -HALF + i * CELL + (k % K) * PART, z = -HALF + j * CELL + Math.floor(k / K) * PART, a = Math.round((x - g.x0) / res), b = Math.round((z - g.z0) / res)
@@ -47,9 +45,9 @@ if (isMainThread) {
   size.writeUInt32LE(text.length)
   const out = Buffer.concat([size, text, deflateRawSync(body, { level: 9 })]), seen = cells.map((c) => c.seen.reduce((n, v) => n + v, 0)).sort((a, b) => a - b)
   writeFileSync(`${path}.part`, out); renameSync(`${path}.part`, path)
-  console.log(`${path}: ${cells.length} cells over s${sectors.join(', s')} from ${eyes} eyes, ${(out.length / 1024).toFixed(0)} KB (${(body.length / 1024).toFixed(0)} KB in memory), a median of ${seen[seen.length >> 1]} blocks of ${blocks.w * blocks.h} seen, ${((Date.now() - t0) / 1000).toFixed(0)} s`)
+  console.log(`${path}: ${cells.length} cells over s${sectors.join(', s')} from ${eyes} eyes, ${(out.length / 1024).toFixed(0)} KB (${(body.length / 1024).toFixed(0)} KB in memory), a median of ${seen[seen.length >> 1]} blocks of ${bitsOf(blocks).n} seen, ${((Date.now() - t0) / 1000).toFixed(0)} s`)
 } else {
-  const land = island(), eye = makeEye(land, SIDE), many = land.blocks.w * land.blocks.h
+  const land = island(), eye = makeEye(land, SIDE), many = bitsOf(land.blocks).n
   parentPort.on('message', (job) => {
     const cells = job.map((c) => ({ ...c, seen: new Uint8Array(many) })), corners = new Map()
     // An eye stands at every corner of every part, a man's height over the ground there, and as high as one may be over any part that it is a corner of.

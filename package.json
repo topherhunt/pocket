@@ -36,6 +36,7 @@
     "check-assets-browser": "node scripts/check-assets-browser.mjs",
     "check-content-planning": "node scripts/check-content-planning.mjs",
     "check-villages": "node scripts/check-villages.mjs",
+    "check-village-meshes": "node scripts/check-village-meshes.mjs",
     "check-v19-sight": "node scripts/check-v19-sight.mjs",
     "check-v19-sight-browser": "node scripts/check-v19-sight-browser.mjs",
     "check-road-lines": "node scripts/check-road-lines.mjs",

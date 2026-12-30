@@ -4,10 +4,11 @@
 import { readFileSync } from 'node:fs'
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'
 import { CELL, EYES, NEAR, NONE, PART, PARTS, decodeSight } from '../src/v19/sight.js'
-import { island, makeEye } from './lib/sight-raster.mjs'
+import { groundIn, island, makeEye } from './lib/sight-raster.mjs'
 
 const SIDE = 1024 // pixels a face: 0.09 degrees each
 const LOST = 2e-6 // the most of all pixels that may show a tile left out: a hair's width at a far ridge
+const LOW = 1.2 // the lowest eye it asks of, over the ground where it stands: one crouched
 const THREADS = 4
 const b = readFileSync(new URL('../public/world-v19/sight.bin', import.meta.url)), sight = await decodeSight(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), { head } = sight
 
@@ -24,16 +25,20 @@ if (isMainThread) {
   console.log(failures ? `${failures} FAILED` : 'all ok')
   process.exit(failures ? 1 : 0)
 } else {
-  const eye = makeEye(island(), SIDE), out = [], { n, w } = head
+  const land = island(), eye = makeEye(land, SIDE), out = [], { n, w } = head, grounds = new Map(head.sectors.map((s) => [s, groundIn(land, s)]))
   let q = workerData.seed
   const random = () => (q = (q * 16807) % 2147483647) / 2147483647
   for (let i = 0; i < 9; i++) random()
   while (out.length < workerData.eyes) {
     const { at, spans } = sight.part(Math.floor(random() * n)), k = Math.floor(random() * PARTS), [low, high] = [spans[k * 2], spans[k * 2 + 1]]
     if (low === NONE) continue
-    const x = head.x0 + (at % w) * CELL + ((k % (CELL / PART)) + random()) * PART, z = head.z0 + Math.floor(at / w) * CELL + (Math.floor(k / (CELL / PART)) + random()) * PART, y = low / 10 + 1.2 + random() * (high / 10 - low / 10 + EYES[1] - 1.25)
+    const x = head.x0 + (at % w) * CELL + ((k % (CELL / PART)) + random()) * PART, z = head.z0 + Math.floor(at / w) * CELL + (Math.floor(k / (CELL / PART)) + random()) * PART
+    // The highest ground of the four round it: under that an eye may be in the hill, and look out through its back.
+    const g = grounds.get(land.ownerAt(x, z)), a = g && Math.floor((x - g.x0) / g.plan.res), b = g && Math.floor((z - g.z0) / g.plan.res), foot = g && Math.max(...[0, 1, g.plan.w, g.plan.w + 1].map((c) => g.plan.top[b * g.plan.w + a + c])), top = high / 10 + EYES[1] - 0.05
+    if (!g || !(foot + LOW < top)) continue
+    const y = foot + LOW + random() * (top - foot - LOW)
     if (!sight.look(x, y, z)) throw new Error(`sight: nothing known at ${x}, ${y}, ${z}, inside a part it holds`)
-    const drawn = eye.look(x, y, z), far = new Map(drawn.map((o) => [o.t, o.d])), gone = (t) => far.get(t) >= NEAR && !sight.sees(t)
+    const drawn = eye.look(x, y, z), far = new Map(drawn.map((o) => [o.t, o.d])), gone = (t) => far.get(t) >= NEAR && !sight.sees(t, t.sector)
     out.push({ eye: [x, y, z], lost: eye.count(gone), tiles: drawn.length, kept: drawn.filter((o) => !gone(o.t)).length })
   }
   parentPort.postMessage(out)

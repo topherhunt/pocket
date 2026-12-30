@@ -1817,3 +1817,13 @@
 {"at":"2026-12-30T11:45:19.003Z","manifest":"villages-mirefolk","id":"mirefolk-husks-hulks","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
 {"at":"2026-12-30T11:45:19.143Z","manifest":"villages-mirefolk","id":"mirefolk-husks-waters","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
 {"at":"2026-12-30T11:45:19.211Z","manifest":"villages-mirefolk","id":"mirefolk-husks-insects","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-30T11:58:21.902Z","manifest":"villages-mirefolk","id":"mirefolk-husks-trading","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-30T11:58:22.411Z","manifest":"villages-mirefolk","id":"mirefolk-husks-enchanter","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-30T11:58:32.757Z","manifest":"villages-mirefolk","id":"mirefolk-husks-handler","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-30T11:58:33.141Z","manifest":"villages-mirefolk","id":"mirefolk-husks-alchemist","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-30T11:58:33.374Z","manifest":"villages-mirefolk","id":"mirefolk-husks-hatchery","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-30T11:58:34.065Z","manifest":"villages-mirefolk","id":"mirefolk-husks-inns","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-30T12:17:41.404Z","manifest":"villages-mirefolk","id":"mirefolk-husks-inns-new","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-30T12:17:41.935Z","manifest":"villages-mirefolk","id":"mirefolk-husks-inns-grand","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-30T12:18:13.246Z","manifest":"villages-mirefolk","id":"mirefolk-husks-hatchery-eggs","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-30T12:18:19.310Z","manifest":"villages-mirefolk","id":"mirefolk-husks-hatchery-cradles","model":"black-forest-labs/flux-3-1-image","cost":0.0225}

@@ -1,4 +1,4 @@
-// The human villages' props drawn: all of a village's are meshes while she is near it, switched together so that nothing is uploaded as she walks about in it, and past that each is a card in the shared pool, out to propCull(size). A village's are merged as its houses are, one mesh for each width of map they wear and each cut, solid or cutout. Design: design/pocket/27-placing-content.md "The villages".
+// The human villages' props drawn: all of a village's are meshes while she is near it, switched together with its houses, and past that each is a card in the shared pool, out to propCull(size). A village's are merged as its houses are, one mesh for each width of map they wear and each cut, solid or cutout. Design: design/pocket/27-placing-content.md "The villages".
 import THREE from '../three-instance.js'
 import { createPropMaterial } from '../material.js'
 import { photograph } from '../props/card-cache.js'
@@ -7,7 +7,7 @@ import { propCull } from '../v2/render/gen-props.js'
 import { cardPicture } from '../v2/render/shared-cards.js'
 import { TOWN_PROPS, loadProp, mapArray } from '../v2/render/town-props.js'
 import { glowCentre, glowFrame, glowMask, glowPhase, propGlow } from '../game/world/prop-glow.js'
-import { PartedMesh } from './parted-mesh.js'
+import { StillMesh } from './still-mesh.js'
 
 const SINK = 0.02
 const FLAT = /-(fence|wall|gate)$/ // kinds whose card stands as the piece does: turned to face her, a row of them would come apart
@@ -57,12 +57,12 @@ export class VillageProps {
         const kind = kinds.get(p.id), under = p.on === undefined ? null : props[p.on], c = Math.cos(p.yaw), s = Math.sin(p.yaw)
         if (under === undefined) throw new Error(`village props: ${t.id}'s ${p.id} stands on nothing`)
         const y = under ? under.y + under.kind.tall : Math.min(...[[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => surface(p.x + a * kind.hx * c + b * kind.hz * s, p.z - a * kind.hx * s + b * kind.hz * c)))
-        const own = { x: p.x, y: y - SINK, z: p.z, yaw: p.yaw, kind, phase: glowPhase(p.x, p.z), drawn: false, from: 0, count: 0, mesh: null, card: -1, cardAt: -1, cardSeen: 0 }
+        const own = { x: p.x, y: y - SINK, z: p.z, yaw: p.yaw, kind, phase: glowPhase(p.x, p.z), card: -1, cardAt: -1, cardSeen: 0 }
         own.matrix = new THREE.Matrix4().makeRotationY(kind.card === 'fixed' ? p.yaw : 0).setPosition(own.x, own.y, own.z)
         if (kind.glow) { const [gx, gy, gz] = glowCentre(kind.glow, kind.tall); own.glow = kind.glow; own.light = [gx * c + gz * s, gy, -gx * s + gz * c] }
         props.push(own)
       }
-      return [t.id, { id: t.id, props, meshes: [] }]
+      return [t.id, { id: t.id, props, meshes: [], drawn: false }]
     }))
     const all = [...this.towns.values()].flatMap((t) => t.props)
     this.glowing = all.filter((p) => p.kind.glow)
@@ -71,7 +71,7 @@ export class VillageProps {
 
   get materials() { return this.sheets.flatMap((s) => s.materials) }
 
-  /** Merges the props of village `id`, some a step, with none of them drawn. */
+  /** Merges the props of village `id`, some a step, each mesh sent to the GPU and hidden. */
   *build(id) {
     const t = this.towns.get(id)
     for (const sheet of this.sheets) for (const cut of [false, true]) {
@@ -92,17 +92,14 @@ export class VillageProps {
         uv.set(geometry.attributes.uv.array, v * 2)
         layer.fill(p.kind.layer, v, v + n)
         for (let i = 0; i < I.length; i++) index[o + i] = I[i] + v
-        p.from = o
-        p.count = I.length
         v += n
         o += I.length
         if (++k % 8 === 0) yield
       }
-      const mesh = new PartedMesh(`${id}-props`, [['position', pos, 3], ['normal', nrm, 3], ['uvProj', uv, 2], ['texLayer', layer, 1], ['color', color, 3], ...(sheet.glows ? [['propGlow', glow, 3], ['propGlowColor', glowColor, 3]] : [])], index, props, sheet.materials[cut ? 1 : 0])
-      for (const p of props) p.mesh = mesh
+      const mesh = new StillMesh(`${id}-props`, [['position', pos, 3], ['normal', nrm, 3], ['uvProj', uv, 2], ['texLayer', layer, 1], ['color', color, 3], ...(sheet.glows ? [['propGlow', glow, 3], ['propGlowColor', glowColor, 3]] : [])], index, sheet.materials[cut ? 1 : 0])
       t.meshes.push(mesh)
       this.group.add(mesh.mesh)
-      yield
+      yield* mesh.send()
     }
   }
 
@@ -110,16 +107,16 @@ export class VillageProps {
     const t = this.towns.get(id)
     for (const m of t.meshes) m.dispose()
     t.meshes = []
-    for (const p of t.props) p.mesh = null
+    t.drawn = false
   }
 
-  /** Between begin() and end(), for each village not far off; `near` whether she is close enough to it for all its props to be meshes. */
-  update(id, head, near) {
+  /** Between begin() and end(), for each village not far off: `meshes` whether its props are to be meshes, `ready` whether all of those are built. */
+  update(id, head, meshes, ready) {
     const t = this.towns.get(id)
-    for (const p of t.props) {
-      const mesh = near && p.mesh !== null, whole = mesh || Math.hypot(p.x - head.x, p.z - head.z) > propCull(p.kind.size) || (this.rung.on(p, p.kind.picture, p.matrix, p.kind.tint) && this.rung.whole(p))
-      if (p.mesh) p.mesh.draw(p, mesh || (p.drawn && !whole))
-    }
+    let whole = true // every prop's card has dissolved in
+    if (!meshes) for (const p of t.props) if (Math.hypot(p.x - head.x, p.z - head.z) <= propCull(p.kind.size) && !(this.rung.on(p, p.kind.picture, p.matrix, p.kind.tint) && this.rung.whole(p))) whole = false
+    t.drawn = meshes || (t.drawn && !whole)
+    if (ready) for (const m of t.meshes) m.mesh.visible = t.drawn
   }
   begin() { this.rung.begin() }
   end() { this.rung.end() }
@@ -128,7 +125,7 @@ export class VillageProps {
   glow(t, dayness, x, z) { return glowFrame(this.sheets.flatMap((s) => s.glow), this.glowing, t, dayness, x, z) }
 
   get stats() {
-    const all = [...this.towns.values()], drawn = all.flatMap((t) => t.props.filter((p) => p.drawn))
-    return { props: all.reduce((n, t) => n + t.props.length, 0), meshes: drawn.length, triangles: drawn.reduce((n, p) => n + p.count / 3, 0), cards: this.rung.held.size, calls: all.reduce((n, t) => n + t.meshes.filter((m) => m.mesh.visible).length, 0) }
+    const all = [...this.towns.values()], drawn = all.filter((t) => t.drawn)
+    return { props: all.reduce((n, t) => n + t.props.length, 0), meshes: drawn.reduce((n, t) => n + t.props.length, 0), triangles: drawn.reduce((n, t) => n + t.meshes.reduce((k, m) => k + m.triangles, 0), 0), cards: this.rung.held.size, calls: drawn.reduce((n, t) => n + t.meshes.length, 0) }
   }
 }

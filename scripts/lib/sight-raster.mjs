@@ -1,8 +1,10 @@
 // Which ground shows from an eye, by drawing v19's tiles as view.js picks them into a depth buffer on each face of a cube round it: for scripts/v19-sight.mjs, which bakes it, and scripts/check-v19-sight.mjs, which tests that at a finer grain. Three-free.
 import { readFileSync } from 'node:fs'
+import { inflateRawSync } from 'node:zlib'
+import { groundOf } from '../../src/content/ground.js'
 import { stampOf } from '../../src/content/placed.js'
 import { makePick, OVER } from '../../src/v19/pick.js'
-import { BLOCK, groundKey } from '../../src/v19/sight.js'
+import { BLOCK, bitsOf, groundKey } from '../../src/v19/sight.js'
 import { HALF } from '../../src/v19/world.js'
 
 const NEAR = 0.5 // the viewer's near plane
@@ -14,19 +16,33 @@ export function island() {
   const packs = Array.from({ length: 10 }, (_, s) => { const index = JSON.parse(readFileSync(new URL(`../../public/world-v19/s${s}/index.json`, import.meta.url))), land = read(`s${s}/land.bin`); for (const t of index.tiles) Object.assign(t, { land, sector: s }); return { name: `s${s}`, stamp: stampOf(index), index } })
   const tiles = packs.flatMap((p) => p.index.tiles), least = (k) => Math.floor(Math.min(...tiles.map((t) => t[k])) / BLOCK) * BLOCK, x0 = least('x'), z0 = least('z')
   const blocks = { x0, z0, w: Math.ceil((Math.max(...tiles.map((t) => t.x + t.s)) - x0) / BLOCK), h: Math.ceil((Math.max(...tiles.map((t) => t.z + t.s)) - z0) / BLOCK) }
+  blocks.of = packs.map((p) => [...new Set(p.index.tiles.filter((t) => t.s <= BLOCK).map((t) => Math.floor((t.z - z0) / BLOCK) * blocks.w + Math.floor((t.x - x0) / BLOCK)))].sort((a, b) => a - b))
   return { packs, blocks, ownerAt, pick: makePick(...packs.map((p) => p.index)), ground: groundKey(packs.map((p) => ({ ...p, levels: p.index.levels }))) }
 }
 
-/** A cube of `side` pixels a face. `look(eye)` draws the ground from there; then `marks(done, hit)` calls hit(block) for each block of ground that shows, or may within a pixel, and that done(block) is false for; and `count(hidden)` is how many pixels show a tile that hidden(tile) is true for. */
+/** Sector s's ground as it can be walked (src/content/ground.js), and what each cell of its plan is. */
+export function groundIn({ packs }, s) {
+  const { index } = packs[s], at = (f) => read(`s${s}/${f}`), open = (f) => new Uint8Array(inflateRawSync(new Uint8Array(at(f)))), cells = open('walk.bin')
+  const ground = groundOf({ index, walk: JSON.parse(new TextDecoder().decode(at('walk.json'))), land: index.tiles[0].land, waterBin: at('water.bin'), cells, soil: open('soil.bin') })
+  return { ...ground, kind: cells.subarray(2 * ground.plan.w * ground.plan.h) }
+}
+
+/** A cube of `side` pixels a face. `look(eye)` draws the ground from there; then `marks(done, hit)` calls hit(bit) for each sector's block (sight.js bitsOf) that shows, or may within a pixel, and that done(bit) is false for; and `count(hidden)` is how many pixels show a tile that hidden(tile) is true for. */
 export function makeEye({ blocks, ownerAt, pick }, side) {
-  const N = side, Z = FACES.map(() => new Float32Array(N * N)), ID = FACES.map(() => new Int32Array(N * N)), far = new Float32Array(N * N), row = new Float32Array(N * N)
+  const { map } = bitsOf(blocks), N = side, Z = FACES.map(() => new Float32Array(N * N)), ID = FACES.map(() => new Int32Array(N * N)), far = new Float32Array(N * N), row = new Float32Array(N * N)
   const mine = (t, x, z) => [[0, 0], [OVER, 0], [-OVER, 0], [0, OVER], [0, -OVER]].some(([a, b]) => { const s = ownerAt(x + a, z + b); return s === t.sector || s > 250 })
   let drawn = [], eye = null
-  /** A triangle's corners wholly inside its pack's own ground: past it the shader discards, so it hides nothing. */
+  /** Whether a triangle with no corner on its pack's ground has any of it between them, by looking every 4 m. */
+  const within = (t, raw, a, b, c, m) => {
+    const x = (i) => t.x - t.s / 8 + raw[i * 4] * m, z = (i) => t.z - t.s / 8 + raw[i * 4 + 2] * m, n = Math.ceil(Math.max(Math.hypot(x(a) - x(b), z(a) - z(b)), Math.hypot(x(b) - x(c), z(b) - z(c)), Math.hypot(x(c) - x(a), z(c) - z(a))) / 4)
+    for (let i = 0; i <= n; i++) for (let j = 0; i + j <= n; j++) { const u = i / (n || 1), v = j / (n || 1), w = 1 - u - v; if (mine(t, x(a) * u + x(b) * v + x(c) * w, z(a) * u + z(b) * v + z(c) * w)) return true }
+    return false
+  }
+  /** Of each triangle of a tile: 2 if it lies wholly on its pack's own ground, 1 in part, 0 not at all. Past it the shader discards, so only a 2 hides anything, and a 0 never shows. */
   const solid = (t) => {
     if (t.solid) return t.solid
     const raw = new Uint16Array(t.land, t.at, t.nv * 4), ix = new Uint16Array(t.land, t.at + t.nv * 20, t.ni), m = (t.s * 1.25) / 65535, own = Uint8Array.from({ length: t.nv }, (_, i) => +mine(t, t.x - t.s / 8 + raw[i * 4] * m, t.z - t.s / 8 + raw[i * 4 + 2] * m))
-    return (t.solid = Uint8Array.from({ length: t.ni / 3 }, (_, i) => own[ix[i * 3]] & own[ix[i * 3 + 1]] & own[ix[i * 3 + 2]]))
+    return (t.solid = Uint8Array.from({ length: t.ni / 3 }, (_, i) => { const [a, b, c] = [ix[i * 3], ix[i * 3 + 1], ix[i * 3 + 2]], n = own[a] + own[b] + own[c]; return n === 3 ? 2 : n || within(t, raw, a, b, c, m) ? 1 : 0 }))
   }
   let V = new Float32Array(3 * 65536)
   const S = new Float32Array(15) // a triangle cut by the near plane: up to 4 corners, as (x, y) in pixels and 1 over the distance ahead
@@ -57,9 +73,16 @@ export function makeEye({ blocks, ownerAt, pick }, side) {
   /** Calls each(pixel, 1 / distance) over the pixels whose middles S's a, b, c cover, until it returns true. */
   const fill = (a, b, c, ar, each) => {
     const ax = S[a], ay = S[a + 1], bx = S[b], by = S[b + 1], cx = S[c], cy = S[c + 1], x0 = Math.max(0, Math.ceil(Math.min(ax, bx, cx) - 0.5)), x1 = Math.min(N - 1, Math.floor(Math.max(ax, bx, cx) - 0.5)), y0 = Math.max(0, Math.ceil(Math.min(ay, by, cy) - 0.5)), y1 = Math.min(N - 1, Math.floor(Math.max(ay, by, cy) - 0.5))
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-      const X = x + 0.5, Y = y + 0.5, u = ((bx - X) * (cy - Y) - (by - Y) * (cx - X)) / ar, v = ((cx - X) * (ay - Y) - (cy - Y) * (ax - X)) / ar, w = 1 - u - v
-      if (u >= 0 && v >= 0 && w >= 0 && each(y * N + x, u * S[a + 2] + v * S[b + 2] + w * S[c + 2])) return true
+    // Each share is a straight line along a row, so a row's covered pixels run from the last of the three to rise past nought to the first to fall under it.
+    const du = (by - cy) / ar, dv = (cy - ay) / ar, dw = -du - dv
+    for (let y = y0; y <= y1; y++) {
+      const X = x0 + 0.5, Y = y + 0.5, u0 = ((bx - X) * (cy - Y) - (by - Y) * (cx - X)) / ar, v0 = ((cx - X) * (ay - Y) - (cy - Y) * (ax - X)) / ar, w0 = 1 - u0 - v0
+      let from = 0, to = x1 - x0
+      if (du > 0) from = Math.max(from, Math.ceil(-u0 / du)); else if (du < 0) to = Math.min(to, Math.floor(-u0 / du)); else if (u0 < 0) continue
+      if (dv > 0) from = Math.max(from, Math.ceil(-v0 / dv)); else if (dv < 0) to = Math.min(to, Math.floor(-v0 / dv)); else if (v0 < 0) continue
+      if (dw > 0) from = Math.max(from, Math.ceil(-w0 / dw)); else if (dw < 0) to = Math.min(to, Math.floor(-w0 / dw)); else if (w0 < 0) continue
+      const q0 = u0 * S[a + 2] + v0 * S[b + 2] + w0 * S[c + 2], dq = du * S[a + 2] + dv * S[b + 2] + dw * S[c + 2], row = y * N + x0
+      for (let k = from; k <= to; k++) if (each(row + k, q0 + k * dq)) return true
     }
     return false
   }
@@ -68,7 +91,7 @@ export function makeEye({ blocks, ownerAt, pick }, side) {
       eye = [x, y, z]
       const gap = (a, p, b) => Math.max(a - p, 0, p - b)
       drawn = pick(x, y, z, 1, Infinity).map(([t, n, from]) => ({ t, n, from, d: Math.hypot(gap(t.x, x, t.x + t.s), gap(t.y0, y, t.y1), gap(t.z, z, t.z + t.s)) })).sort((a, b) => a.d - b.d)
-      FACES.forEach((_, f) => { Z[f].fill(0); ID[f].fill(-1); drawn.forEach((o, id) => { const ok = solid(o.t); project(f, o, (i, a, b, c) => { const ar = area(a, b, c); if (ar > 0 && ok[i / 3]) fill(a, b, c, ar, (p, near) => { if (near > Z[f][p]) { Z[f][p] = near; ID[f][p] = id } }) }) }) })
+      FACES.forEach((_, f) => { Z[f].fill(0); ID[f].fill(-1); drawn.forEach((o, id) => { const ok = solid(o.t); project(f, o, (i, a, b, c) => { const ar = area(a, b, c); if (ar > 0 && ok[i / 3] === 2) fill(a, b, c, ar, (p, near) => { if (near > Z[f][p]) { Z[f][p] = near; ID[f][p] = id } }) }) }) })
       return drawn
     },
     marks(done, hit) {
@@ -77,15 +100,18 @@ export function makeEye({ blocks, ownerAt, pick }, side) {
         const from = Z[f], least = (src, dst, step, along) => { for (let p = 0; p < N * N; p++) { const k = along(p); dst[p] = Math.min(src[p], k > 0 ? src[p - step] : Infinity, k < N - 1 ? src[p + step] : Infinity) } }
         least(from, row, 1, (p) => p % N); least(row, far, N, (p) => Math.floor(p / N))
         for (const o of drawn) {
-          const { t } = o, i0 = Math.floor((t.x - blocks.x0) / BLOCK), j0 = Math.floor((t.z - blocks.z0) / BLOCK), m = Math.max(1, t.s / BLOCK), all = []
-          for (let j = j0; j < j0 + m; j++) for (let i = i0; i < i0 + m; i++) all.push(j * blocks.w + i)
+          const { t } = o, i0 = Math.floor((t.x - blocks.x0) / BLOCK), j0 = Math.floor((t.z - blocks.z0) / BLOCK), m = Math.max(1, t.s / BLOCK), bit = (i, j) => map[(t.sector * blocks.h + j) * blocks.w + i], all = []
+          for (let j = j0; j < j0 + m; j++) for (let i = i0; i < i0 + m; i++) if (bit(i, j) >= 0) all.push(bit(i, j))
           if (all.every(done)) continue
           const raw = new Uint16Array(t.land, t.at, t.nv * 4), ix = new Uint16Array(t.land, t.at + t.nv * 20, t.ni), w = (t.s * 1.25) / 65535, block = (v, k) => Math.max(0, Math.min(m - 1, Math.floor((raw[v * 4 + k] * w - t.s / 8) / BLOCK)))
+          const own = solid(t)
           project(f, o, (i, a, b, c) => {
             const ar = area(a, b, c)
-            if (!(ar > 0)) return
+            if (!(ar > 0) || !own[i / 3]) return
             const u = [block(ix[i], 0), block(ix[i + 1], 0), block(ix[i + 2], 0)], v = [block(ix[i], 2), block(ix[i + 1], 2), block(ix[i + 2], 2)], on = []
-            for (let j = Math.min(...v); j <= Math.max(...v); j++) for (let k = Math.min(...u); k <= Math.max(...u); k++) { const id = (j0 + j) * blocks.w + i0 + k; if (!done(id)) on.push(id) }
+            let known = false
+            for (let j = Math.min(...v); j <= Math.max(...v); j++) for (let k = Math.min(...u); k <= Math.max(...u); k++) { const id = bit(i0 + k, j0 + j); if (id < 0) continue; known = true; if (!done(id)) on.push(id) }
+            if (!known) throw new Error(`sight: ground of s${t.sector} at ${t.x}, ${t.z} lies in no block of its own`)
             if (!on.length) return
             // One that covers no pixel's middle is asked of the pixel it lies in.
             const px = Math.floor((S[a] + S[b] + S[c]) / 3), py = Math.floor((S[a + 1] + S[b + 1] + S[c + 1]) / 3), near = Math.max(S[a + 2], S[b + 2], S[c + 2])

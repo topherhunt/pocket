@@ -163,7 +163,8 @@ function runCloud(assets, extra) {
       const { id, code, seconds, cpu, tail } = JSON.parse(line.slice(7))
       console.log(`${id}: exit ${code}, ${seconds} s in the cloud, ${cpu} s of CPU`)
       if (code !== 0) return console.error(tail)
-      install(waiting.get(id))
+      // One asset's fault must not lose the others still on their way.
+      try { install(waiting.get(id)) } catch (e) { return console.error(`${id}: ${e.message}`) }
       waiting.delete(id)
     }).on('close', () => { fs.rmSync(list); resolve([...waiting.keys()]) })
   })

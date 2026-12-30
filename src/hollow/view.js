@@ -13,10 +13,11 @@ import { Trees, loadTreeArt, photographTrees } from '../game/world/trees.js'
 import { setHeadEye } from '../head-eye.js'
 import { setPropClock } from '../material.js'
 import { guests } from '../v19/guests.js'
-import { BASE, MOUTH, START, SUN, floorY } from './field.js'
+import { MOUTH, SUN } from './field.js'
+import { BASE } from './land.js'
 import shell from '../../v19.html?raw'
 
-const REBAKE = 'node scripts/hollow-bake.mjs', CAM = `${START[0]},${(floorY(...START) + 2.2).toFixed(1)},${START[1]},-10,37,14` // where one stands unless cam= says
+const REBAKE = 'node scripts/hollow-bake.mjs', { start } = await (await fetch('/hollow/index.json')).json(), CAM = `${start[0]},${(start[1] + 2.2).toFixed(1)},${start[2]},-10,42,20` // where one stands unless cam= says
 const q = new URLSearchParams(location.search)
 // The viewer looks for its pack, water and seabed under /world-v19/, by name.
 for (const [name, value] of [['w', '../hollow'], ['bed', '../hollow/bed'], ['cam', CAM]]) if (name !== 'cam' || !q.has('cam')) q.set(name, value)
@@ -101,7 +102,7 @@ function shaft() {
 
 guests.frame = (view) => {
   const { renderer, scene, camera, packs, sky } = view, now = performance.now()
-  if (!air) { air = sky; setAir(); sky.uSun.value.fromArray(SUN); if (q.get('shaft') !== '0') scene.add(shaft()) }
+  if (!air) { air = sky; setAir(); scene.children.find((o) => o.material?.name === 'water-sea').visible = false; sky.uSun.value.fromArray(SUN); if (q.get('shaft') !== '0') scene.add(shaft()) }
   if (!foliage) return
   setHeadEye(camera.position.x, camera.position.y, camera.position.z)
   setPropClock(now / 1000)

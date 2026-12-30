@@ -21,7 +21,7 @@ function hook(step) {
   const gl = WebGL2RenderingContext.prototype
   for (const [name, n] of [['drawElements', (a) => a[1]], ['drawArrays', (a) => a[2]], ['drawElementsInstanced', (a) => a[1] * a[4]], ['drawArraysInstanced', (a) => a[2] * a[3]]]) { const was = gl[name]; gl[name] = function (...a) { h.calls++; h.tris += n(a) / 3; return was.apply(this, a) } }
   /** Draws one frame with the culls set so, and returns its pixels and counts. */
-  window.__draw = (view, hills) => new Promise((done) => { Object.assign(window.__cull, { view, hills }); h.after = () => { h.after = () => { const c = document.querySelector('canvas'), g = c.getContext('webgl2'), p = new Uint8Array(c.width * c.height * 4); g.readPixels(0, 0, c.width, c.height, g.RGBA, g.UNSIGNED_BYTE, p); done({ p, calls: h.calls, tris: h.tris }) } } })
+  window.__draw = (view, hills) => new Promise((done, fail) => { Object.assign(window.__cull, { view, hills }); h.after = () => { h.after = () => { const c = [...document.querySelectorAll('canvas')].sort((a, b) => b.width - a.width)[0], g = c.getContext('webgl2'); if (!g) return fail(new Error('the widest canvas is not the view')); const p = new Uint8Array(c.width * c.height * 4); g.readPixels(0, 0, c.width, c.height, g.RGBA, g.UNSIGNED_BYTE, p); done({ p, calls: h.calls, tris: h.tris }) } } })
   const differ = (a, b) => { let n = 0; for (let i = 0; i < a.p.length; i += 4) if (Math.abs(a.p[i] - b.p[i]) + Math.abs(a.p[i + 1] - b.p[i + 1]) + Math.abs(a.p[i + 2] - b.p[i + 2]) > 6) n++; return n }
   window.__compare = async () => {
     h.stop = true
@@ -41,11 +41,13 @@ while (spots.length < eyes) {
   const x = head.x0 + (at % head.w) * CELL + ((k % (CELL / PART)) + 0.5) * PART, z = head.z0 + Math.floor(at / head.w) * CELL + (Math.floor(k / (CELL / PART)) + 0.5) * PART, y = (spans[k * 2] + spans[k * 2 + 1]) / 20 + 1.7, a = random() * 2 * Math.PI
   spots.push([x, y, z, x + Math.sin(a) * 100, y + (random() - 0.5) * 30, z + Math.cos(a) * 100].map((v) => +v.toFixed(2)))
 }
-const chrome = launchChrome({ port: PORT, profile: 'claude-sight-profile', lifetimeSec: 1500, args: ['--window-size=900,600'] }), tab = await Page.attach(PORT, chrome)
+const chrome = launchChrome({ port: PORT, profile: 'claude-sight-profile', lifetimeSec: 1500, args: ['--window-size=900,600', '--use-angle=metal'] }), tab = await Page.attach(PORT, chrome)
 await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: `(${hook})(${STEP})` })
-await tab.send('Page.navigate', { url: `${origin}/${page}?w=all&cam=${spots[0].join(',')}` })
+const went = await tab.send('Page.navigate', { url: `${origin}/${page}?w=all&cam=${spots[0].join(',')}` })
+if (went.errorText) throw new Error(`${page}: ${went.errorText}`)
 const until = async (what, ms) => { const t = Date.now(); while (!(await tab.evaluate(what).catch(() => false))) { if (Date.now() - t > ms) throw new Error(`${page}: not in ${ms / 1000} s: ${what}`); await sleep(300) } }
 await until('window.__idle === true', 300000)
+await until('/draw calls/.test(document.body.innerText)', 60000); await sleep(2000) // the readout is written anew twice a second
 const hud = await tab.evaluate('document.body.innerText')
 check(!/sight\.bin/.test(hud), 'the page took up the bake', hud.match(/.*sight\.bin.*/)?.[0])
 const rows = []
@@ -55,6 +57,7 @@ for (const s of spots) {
   let r = null
   for (let i = 0; i < 4 && !(r?.still === 0); i++) { await sleep(400); r = await tab.evaluate('window.__compare()') }
   rows.push({ s, ...r })
+  if (process.env.VERBOSE) console.log(JSON.stringify(rows.at(-1)))
 }
 chrome.kill()
 const steady = rows.filter((r) => r.still === 0), mid = (f) => steady.map(f).sort((a, b) => a - b)[steady.length >> 1], at = (r) => `${origin}/${page}?w=all&cam=${r.s.join(',')}`
@@ -62,6 +65,7 @@ check(steady.length >= 0.8 * rows.length && steady.every((r) => r.seen > 8), 'vi
 for (const [k, name] of [['boxes', 'leaving out what is outside the view'], ['both', 'and what is behind hills']]) { const bad = steady.filter((r) => r[k] > LOST).sort((a, b) => b[k] - a[k]); check(!bad.length, `${name} changes no picture`, bad.slice(0, 5).map((r) => `${r[k]} px at ${at(r)}`).join('; ')) }
 const say = (r) => r.counts.map((c) => `${(c.tris / 1000).toFixed(0)}k tris in ${c.calls} calls`).join(' -> ')
 console.log(`  the whole frame, drawing all -> boxes -> and hills: the first view ${say(rows[0])}; the median view ${say({ counts: [0, 1, 2].map((i) => ({ tris: mid((r) => r.counts[i].tris), calls: mid((r) => r.counts[i].calls) })) })}`)
-check(mid((r) => r.counts[2].calls) < mid((r) => r.counts[0].calls), 'fewer draw calls for it')
+check(mid((r) => r.counts[1].calls) < mid((r) => r.counts[0].calls), 'the boxes leave some out')
+check(mid((r) => r.counts[2].calls) < mid((r) => r.counts[1].calls), 'and the hills more')
 console.log(failures ? `${failures} FAILED` : 'all ok')
 process.exit(failures ? 1 : 0)

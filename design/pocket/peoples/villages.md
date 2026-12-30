@@ -18,7 +18,7 @@ One small step at a time, each waiting for Topher: ideas in text, then concept a
 | Bonewardens | three looks drawn from its own concept art, awaiting Topher's pick ("The Bonewardens" below) |
 | Windsworn | woven teardrop nests: the 13 buildings and the buttress are picked and meshed; no placer yet ("The Windsworn" below) |
 | Rememberers | five looks drawn from its own concept art, awaiting Topher's pick ("The Rememberers" below) |
-| Mirefolk | look picked, the husks of giant beasts; three lineups of houses await Topher's pick ("The Mirefolk" below) |
+| Mirefolk | nine homes and four shops picked, the husks of giant beasts; inn and hatchery drawn, awaiting Topher's pick ("The Mirefolk" below) |
 | Everything else | ideas in text |
 
 Art: `tools/concept/villages-desert.json`, `villages-canyon.json`, `villages-jungle.json` and `villages-swamp.json` (FLUX 3.1), `villages-leafkin.json` (FLUX 3.1 and Nano Banana 3), `villages-bonewardens.json`, `villages-windsworn.json`, `villages-rememberers.json` and `villages-mirefolk.json` (FLUX 3.1), `villages-v2.json` (forest and snow, gritty 3D look, made to be meshed) and `villages-v1.json` (hand-drawn look, kept), each output in `../art/` under its own name; browse them all from `../art/index.html`, which links a page for each. Each building to be meshed first gets a picture of its own, redrawn from its crop of the lineup with any fix asked for (`tools/concept/villages-mesh.json`), because the mesher reads one building per image. View the meshes in `/models.html` on the dev server.
@@ -161,7 +161,7 @@ Ruled (00 "Windsworn villages are woven nests on the cliff's edge"): woven teard
 
 **The look:** pale straw basket weave painted on a smooth, solid shell; fat bands of rust-red hide; thick slate-blue rims on doors and windows; a bent neck ending in a knot. A door's opening is about 2.5 m tall, since a Windsworn stands 2.1 to 2.3 m, which makes a home 9 to 13.5 m from its round bottom to its knot.
 
-- **Nothing is shut.** Freedom is their highest value, so every doorway stands open. No latched doors, fences, pens or cages. Behind each door and perch hole is a short round tunnel that fades to black (`openings`, `design/43-remesh.md` "Repairs to the generated mesh"), since the house itself has no modelled inside. A tied-back hide curtain in a doorway would be a prop of its own.
+- **Nothing is shut.** Freedom is their highest value, so every doorway stands open. No latched doors, fences, pens or cages. A tied-back hide curtain hangs in every house's doorway. Behind each door and perch hole a dark room opens out and fades to black (`openings`, `design/43-remesh.md` "Repairs to the generated mesh"), since the house itself has no modelled inside.
 - **Nothing is heavy.** Stone is the weight that keeps a wing on the ground, so they build in straw, hide and wood, and own only what can be carried up a crag. That sets them against their neighbours, the human canyon's stone drums under slabs.
 
 **Where the houses stand.** Each house sits just outside a cliff's edge, its back over the drop and its door toward the land, the lowest point of the oval level with the rock. So the placer needs a stretch of rim with level ground behind it and a sheer face below, and the rim of the door must sink into the rock enough that no gap shows. A room you can enter is a scene of its own, its floor a shallow bowl you walk down into, gentle enough for the walker's step, and furniture needs a level spot or a shape that sits in the curve (proposal). From the canyon you see only backs, so each back needs a lit window or two. `windsworn-nest-village` has the cradles right but its doors have flat sills and face the drop, and half its houses stand on the flat top: ignore all three.
@@ -228,35 +228,57 @@ Ruled: their villages stand deep in caverns (00 "The Rememberers' villages are d
 
 Ruled: they live on the swamp's ground or dug out into it, often in the carcasses of giant dead beasts, never on stilts, and their houses are the empty husks of many kinds of giant beast, insects as well as turtles (00 "The Mirefolk live on the swamp's ground or dug out into it", "Mirefolk houses are the husks of many kinds of giant"). The rest is proposal.
 
-Each house is the hard back of one imagined giant, kin to a creature the player meets, on a fat wall of smooth mud. Only the back is left: no head, face, eyes or legs, or it reads as a live animal squatting there. Three lineups of five are drawn (`../art/villages-mirefolk/`, `mirefolk-husks-*`); Topher picks houses from any of them before the shops, the inn and the hatchery are drawn.
+Each house is the hard back of one imagined giant, kin to a creature the player meets, on a fat wall of smooth mud. Only the back is left: no head, face, eyes or legs, or it reads as a live animal squatting there.
 
-| Lineup | Houses, left to right (kin in the roster) | Watch for |
+**The nine homes, picked by Topher** from `../art/villages-mirefolk/`, counted left to right:
+
+| Picture | House (kin in the roster) | Watch for in the mesh |
 |---|---|---|
-| `insects` | horned green beetle (Tuskbeetle); banded amber barrel (Mirenymph); blue and orange facets (Jewelback); upright split husk (none); three red domes in a row (Cutterswarm's ants) | the barrel is the plainest; the split husk has drifted to a peaked cottage roof |
-| `waters` | rust crab with a loose claw, brown turret (Bogcrusher); blue curled tail (Grottoclaw, a cave creature); pale green round plates (Skimmerstrider); upright plum claw (Bogcrusher) | the turret reads as wood shingles, the green plates as a Leafkin leaf roof; the curled tail's loop and fan are hard to mesh |
-| `hulks` | boulder-backed olive (Gorgemaw); green dome with black spires (Dirgetoad); slate rings with a hood (Murkeel); ochre bowl of ferns (Fallback); russet spiked plates (none in the swamp; nearest is Shardback) | closest together in outline, and closest to turtles |
+| `mirefolk-husks-waters` 1 | rust crab with a loose claw (Bogcrusher) | |
+| `mirefolk-husks-waters` 2 | brown turret (Bogcrusher) | plates must read as shell, not wood shingles |
+| `mirefolk-husks-waters` 3 | blue curled tail (Grottoclaw) | the open loop, and the thin fan |
+| `mirefolk-husks-waters` 4 | pale green round plates (Skimmerstrider) | near a Leafkin leaf roof |
+| `mirefolk-husks-waters` 5 | upright plum claw (Bogcrusher) | the pincer tips |
+| `mirefolk-husks-hulks` 1 | boulder-backed olive (Gorgemaw) | |
+| `mirefolk-husks-hulks` 2 | green dome with black spires (Dirgetoad) | |
+| `mirefolk-husks-hulks` 5 | russet spiked plates (Shardback) | |
+| `mirefolk-husks-insects` 5 | three red domes in a row (Cutterswarm's ants) | |
 
-**Claude's pick, nine homes from all three:** the horned beetle, the facets, the three domes, the rust crab, the plum claw, the boulder back, the spired dome, the slate hood and the fern bowl.
+**The four shops, picked by Topher**, each keeping its signature ("Shops"):
 
-Three other looks were drawn and passed over for the shells: `jaws` (skulls entered by the mouth), `mounds` (steaming nest heaps) and `sloughs` (a serpent's shed skin). One great nest mound could still serve as the hatchery.
+| Shop | Picture | Building | For the final picture (proposal) |
+|---|---|---|---|
+| Trading post | `mirefolk-husks-trading` 2 | rust crab, its claw beside the counter | |
+| Alchemist | `mirefolk-husks-alchemist` 2 | stinger tail dripping into the copper still | purple is the enchanter's colour, so turn the tail wine-brown |
+| Enchanter | `mirefolk-husks-enchanter` 2 | pale round shell cracked open on purple crystals | |
+| Creature handler | `mirefolk-husks-handler` 3 | rust shield with a spiked edge, double barn doors | sharpen the bent barn roof; the third rust crab with the trading post and a home, so give it another colour |
+
+**The inn and the hatchery** await Topher's pick. The inn is to be grandiose and many-storeyed; the hatchery is to be known at sight, the giant egg being the nearest so far.
+
+| Picture | 1 | 2 | 3 |
+|---|---|---|---|
+| `mirefolk-husks-inns-grand` | blue shell skirts, two claws holding up the lantern (Claude's pick) | pagoda of stacked crab shells | boulder-backed, two low wings and a barnacled tower |
+| `mirefolk-husks-inns-new` | five-storey orange tower of shell bands | three shells grown together, green, blue and cream, a horn holding the lantern | slate hall with five turrets; reads as a castle |
+| `mirefolk-husks-hatchery-eggs` | one whole egg in a nest, a glowing crack round it | clutch of five eggs in a nest | hatching egg, its cap lifted off a glowing dome; the broken cap is hard to mesh |
+| `mirefolk-husks-hatchery-cradles` | egg like a pearl in a gaping clam | banded tail husk curled round one egg (Claude's pick: husk and egg in one) | three eggs on a peat nest mound |
 
 **What every house keeps:**
 
 - **Nothing is wasted.** To the Mirefolk a dead giant is good material and living in it is good sense: no awe and no gloating. The Bonewardens, who worship such beasts, would be appalled, and that is worth a line of talk on each side. The husks are old, clean and mossy, never gory.
 - **Warmth is wealth.** They are cold-blooded, so each house has a place to bask, and the best sunny bank belongs to the eldest. Frost at the door is a threat to the children (bible §5).
 - **The accent is eggshell teal.** Pieces of hatched shell are pressed into the clay round each door, one for every creature the family has raised, so a rich breeder's door is nearly solid teal. Paint only: windows glow candlelit amber like everyone's.
-- **Not the human swamp village.** No thatch, plum, planks, stilts or boardwalk. Paths are trodden mud, and the paddock is fenced by a thick mud bank, not rails.
+- **Not the human swamp village.** No thatch, planks, stilts or boardwalk. Paths are trodden mud, and the paddock is fenced by a thick mud bank, not rails.
 - **Doors** are 2.2 m high and nearly as wide, for the tail. Homes are 4 to 7 m tall, low and broad.
 - **Eerie outside, snug within.** Shapes in the mist first, then lit windows, then a rather comical farming village.
 
 **The village:** 12 to 20 buildings on low firm banks at the water's edge, in a loose ring round the hatchery, with the Sedgeback paddock on the wet side.
 
 - **Hatchery (landmark):** the largest building, where the eldest breeder keeps the stud-cords and you leave an egg to hatch.
-- **Basking house (inn):** wide, two storeys, a warm stone terrace on the roof, the lit lamp at its highest point.
+- **Basking house (inn):** wide and grand, three storeys or more, the lit lamp at its highest point.
 - **Egg trader (trading post):** the red-and-white awning over the door. The keeper is the decoy who skims (`mirefolk.md`).
 - **Venom still (alchemist):** the copper still; antidotes and venoms.
 - **Stock barn (creature handler):** the double doors, and the paddock behind. Of all the peoples they need one most.
-- **Enchanter:** open. A Pocket is only a tool to them, so one would fit, but nothing says they cut their own.
+- **Enchanter:** the purple crystals. A Pocket is only a tool to them.
 - **Props:** a rack of knotted cords on a paddock post, a moss-lined egg basket, a basking slab, a hooked staff in its stand, a feed trough of sedge, a clay brooding pot, a gaff and net rack with the net drawn flat, a lantern made from an eggshell, a wallow, a scratching post for the Sedgebacks.
 
 **Jungle:** the same houses, with orchids and vines for moss and painted bands on the clay. The jungle has one village, so a second set of meshes is not worth making.

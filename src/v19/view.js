@@ -392,7 +392,7 @@ function lod(dt) {
 }
 
 // Of the tiles shown, those outside the camera's view by their own boxes, or behind hills by the bake (sight.js), are not drawn; cull=0 in the URL draws them all. The bake holds for the whole island's finished ground, so for one sector alone, or a layer, only the boxes are asked.
-const CULL = { view: q.get('cull') !== '0', hills: q.get('cull') !== '0' }, SPARE = 0.3 // metres round a tile's box: more than refining moves its ground (refine.js MOST)
+const CULL = { view: q.get('cull') !== '0', hills: q.get('cull') !== '0' }, SPARE = 0.3 // m round a tile's box: more than refining moves its ground (refine.js MOST)
 let baked = null, masked = 0 // what the hills hide (sight.js), once loaded, and how many tiles in view they hide
 function cull() {
   const p = camera.position
@@ -402,17 +402,17 @@ function cull() {
   masked = 0
   for (const [t] of shown) {
     t.box ??= new THREE.Box3(new THREE.Vector3(t.x, t.y0, t.z), new THREE.Vector3(t.x + t.s, t.y1, t.z + t.s)).expandByScalar(SPARE)
-    const out = CULL.view && !cone.intersectsBox(t.box), hid = !out && known && !t.back && away(t, p) >= NEAR && !baked.sees(t)
+    const out = CULL.view && !cone.intersectsBox(t.box), hid = !out && known && !t.back && away(t, p) >= NEAR && !baked.sees(t, t.pack.index.sectors[0])
     if (hid) masked++
     if (out || hid) { t.mesh.visible = false; if (t.fine) t.fine.visible = false }
   }
 }
 /** Takes up the bake of what hills hide, once every pack is loaded, or says in the readout why not. */
 async function openSight() {
-  const run = 'Run: node scripts/v19-sight.mjs', r = await fetch('/world-v19/sight.bin')
-  if (!r.ok || r.headers.get('Content-Type') === 'text/html') throw new Error(`no sight.bin is baked, so ground behind hills is drawn. ${run}`)
+  const r = await fetch('/world-v19/sight.bin')
+  if (!r.ok || r.headers.get('Content-Type') === 'text/html') throw new Error('none is baked')
   const table = await decodeSight(await r.arrayBuffer())
-  if (table.head.ground !== groundKey(packs.map(({ name, index }) => ({ name, stamp: stampOf(index), levels: index.levels })))) throw new Error(`sight.bin was baked on other ground, so ground behind hills is drawn. ${run}`)
+  if (table.head.ground !== groundKey(packs.map(({ name, index }) => ({ name, stamp: stampOf(index), levels: index.levels })))) throw new Error('it was baked on other ground')
   baked = table
 }
 window.__cull = CULL
@@ -787,7 +787,7 @@ try {
   pack = await fetchPack(all ? `s${order[0]}` : first)
   loadPack(pack)
   // The other sectors follow one at a time, while the first is flown over.
-  if (all) (async () => { for (const s of order.slice(1)) { const p = await fetchPack(`s${s}`); loadPack(p); if (pathsOn) makePaths(p); if (layer !== 'finished') await openLayer(layer) } await openSight().catch((e) => { news = `\n${e.message}`; console.error(e) }); loading = false; spinner.hidden = true; window.__idle = true })().catch((e) => { news = `\n${e.message}`; spinner.hidden = true; throw e })
+  if (all) (async () => { for (const s of order.slice(1)) { const p = await fetchPack(`s${s}`); loadPack(p); if (pathsOn) makePaths(p); if (layer !== 'finished') await openLayer(layer) } await openSight().catch((e) => { news = `\nGround behind hills is drawn, for want of sight.bin (${e.message}). Run: node scripts/v19-sight.mjs`; console.error(e) }); loading = false; spinner.hidden = true; window.__idle = true })().catch((e) => { news = `\n${e.message}`; spinner.hidden = true; throw e })
 } catch (e) { hud.style.display = ''; hudText.textContent = e.message; spinner.hidden = true; throw e }
 if (!all) { spinner.hidden = true; window.__idle = true }
 if (q.get('paths') === '1') showPaths()
