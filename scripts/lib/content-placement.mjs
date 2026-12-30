@@ -9,6 +9,7 @@ import { loadFloraBank } from '../../src/props/flora-bank.js'
 import { BIOME_TREES, TREE_SCALE, buildNature } from '../../src/props/nature.js'
 import { HALF } from '../../src/v19/world.js'
 import { HALF_WIDTH, RoadLines } from '../../src/content/road-lines.js'
+import { nameTowns } from '../../src/v2/layers/names.js'
 import { planRoads } from './road-plan.mjs'
 import { buildingKinds, layoutVillage, villageRoom } from './village-layout.mjs'
 
@@ -58,27 +59,26 @@ export const groundPacks = () => owns.map((_, s) => {
   return { name: `s${s}`, stamp: stampOf(index), walk, ground: groundOf({ index, walk, land: file(`s${s}/land.bin`), waterBin: file(`s${s}/water.bin`), cells: inflated(`s${s}/walk.bin`), soil: inflated(`s${s}/soil.bin`) }) }
 })
 
-/** The human villages on `packs`, laid out where scripts/bake-survey.mjs says they stand. */
-export function villagesOn(packs) {
+/** `{ villages, roads }` on `packs`: the human villages laid out where scripts/bake-survey.mjs says they stand, and the roads between them, planRoads' `{ roads, signs }` with the `plazas` they end in and their RoadLines, `lines`. The houses are seated first, the roads run between them, and then the paths and props go in round both. */
+export function settledOn(packs) {
   const { stamps, villages } = json('villages.json'), kinds = buildingKinds()
   if (packs.some((p) => stamps[p.name] !== p.stamp)) throw new Error('content: the villages were sited on other ground. Run: node scripts/bake-survey.mjs')
-  return villages.map((v) => layoutVillage(v, packs, sectorAt, kinds))
+  const laying = villages.map((v) => layoutVillage(v, packs, sectorAt, kinds)), seated = laying.map((l) => l.village)
+  nameTowns(seated, { seed: NAMES })
+  const plazas = seated.map((v) => ({ x: v.plaza.x, y: v.y, z: v.plaza.z, r: v.plaza.r })), laid = { ...planRoads(packs, seated, sectorAt, villageRoom(seated).free), plazas }, lines = new RoadLines(laid)
+  for (const { furnish } of laying) furnish(lines, laid.signs)
+  return { villages: seated, roads: { ...laid, lines } }
 }
 
-/** The roads between `villages`: planRoads' `{ roads, signs }` with the plazas they end in, and their RoadLines. */
-export function roadsOn(packs, villages) {
-  const plazas = villages.map((v) => ({ x: v.plaza.x, y: v.y, z: v.plaza.z, r: v.plaza.r })), laid = { ...planRoads(packs, villages, sectorAt, villageRoom(villages).free), plazas }
-  return { ...laid, lines: new RoadLines(laid) }
-}
-
+const NAMES = 1951 // the villages' names' seed
 const TRUNK = 0.35 // of a crown's width: how near a wall a tree's middle may stand
 const BARE = 14 // metres from a road past which the ground cover does not heed it
 const VERGE = 0.5, POST = 1 // metres of clear ground beside a road, and round a signpost
-/** `{ packs, trees, boulders, sizes, peak, villages, trodden }`: each pack `{ name, stamp, ground, list }`, `list` its candidates, `trees` and `boulders` what stands of them all, `sizes` each tree's (treeSizes) `peak` its snowClimb, `villages` villagesOn's, `roads` roadsOn's and `trodden(x, z)` the metres to the nearest of either's bare ground. */
+/** `{ packs, trees, boulders, sizes, peak, villages, trodden }`: each pack `{ name, stamp, ground, list }`, `list` its candidates, `trees` and `boulders` what stands of them all, `sizes` each tree's (treeSizes) `peak` its snowClimb, `villages` and `roads` settledOn's and `trodden(x, z)` the metres to the nearest of either's bare ground. */
 export async function placeContent() {
   const sizes = treeSizes(await treeShapes())
   const grounded = groundPacks()
-  const villages = villagesOn(grounded), roads = roadsOn(grounded, villages), { free, trodden: inTown } = villageRoom(villages)
+  const { villages, roads } = settledOn(grounded), { free, trodden: inTown } = villageRoom(villages)
   const girth = (o) => (o.id === 'boulder' ? o.size / 2 + 0.5 : Math.max(1, sizes[o.id].crown * o.scale * TRUNK)), foot = (o) => (o.id === 'boulder' ? o.size * 0.6 : Math.max(0.5, sizes[o.id].foot * o.scale))
   const clear = (o) => free(o.x, o.z, girth(o)) && !roads.lines.nearest(o.x, o.y, o.z, HALF_WIDTH + VERGE + foot(o)) && roads.signs.every((s) => Math.hypot(s.x - o.x, s.z - o.z) > POST + foot(o))
   const trodden = (x, z) => Math.min(inTown(x, z), Math.max(0, (roads.lines.nearest(x, null, z, BARE)?.off ?? Infinity) - HALF_WIDTH))
@@ -95,5 +95,5 @@ export function toWrite({ packs, trees, boulders }) {
 
 const stamped = (packs, what) => JSON.stringify({ stamps: Object.fromEntries(packs.map((p) => [p.name, p.stamp])), ...what }, (_, v) => (typeof v === 'number' ? +v.toFixed(3) : v))
 /** towns.json and roads.json, of `packs` and the villages or roads on them. */
-export const townsJson = ({ packs, villages }) => stamped(packs, { towns: villages })
+export const townsJson = ({ packs, villages }) => stamped(packs, { towns: villages.map((v) => ({ ...v, paths: v.paths.map((p) => ({ pts: p.pts.map((n) => +n.toFixed(2)) })) })) })
 export const roadsJson = ({ packs, roads: { roads, plazas, signs } }) => stamped(packs, { roads: roads.map((r) => ({ ...r, pts: r.pts.map((v) => +v.toFixed(2)) })), plazas, signs })

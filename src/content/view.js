@@ -13,7 +13,7 @@ import { CoverLand } from './cover-brief.js'
 import { CoverGround, decodeCover } from './cover-ground.js'
 import { Cover } from './cover-view.js'
 import { standsOf } from './cover.js'
-import { RoadLines } from './road-lines.js'
+import { PATH_HALF, RoadLines } from './road-lines.js'
 import { pave, reachOn, roadAt } from './road-mesh.js'
 import { SurveyView } from './survey-view.js'
 import { treeSizes } from './tree-sizes.js'
@@ -79,7 +79,7 @@ if (q.get('trees') !== '0') {
   const art = await loadTreeArt()
   const baked = async (name) => { const r = await fetch(`/world-v19/${name}`); if (!r.ok) fail(`no ${name} is baked (${r.status})`); return r.arrayBuffer() }
   const [placed, masks, relief, towns, laid] = await Promise.all([baked('content.bin').then(decodePlaced), baked('cover.bin').then(decodeCover), baked('relief.bin').then((b) => new Relief(new Int16Array(b), HALF)), ...['towns.json', 'roads.json'].map((n) => baked(n).then((b) => JSON.parse(new TextDecoder().decode(b))))]), sizes = treeSizes(art.species)
-  const lines = q.get('roads') === '0' ? null : new RoadLines(laid)
+  const lines = q.get('roads') === '0' ? null : new RoadLines({ roads: [...laid.roads, ...towns.towns.flatMap((t) => t.paths.map((p) => ({ ...p, half: PATH_HALF })))], plazas: laid.plazas })
   if (lines) {
     const segments = laid.roads.flatMap(({ pts }) => pts.flatMap((v, i) => (i < 3 ? [] : i % 3 ? [] : [pts[i - 3], pts[i - 2] + 0.6, pts[i - 1], v, pts[i + 1] + 0.6, pts[i + 2]])))
     roads = { km: laid.roads.reduce((s, r) => s + r.long, 0) / 1000, signs: laid.signs.length, tiles: 0, ms: 0, most: 0, triangles: 0 }

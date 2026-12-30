@@ -2,14 +2,13 @@
 //
 //   node scripts/check-road-lines.mjs
 import { EDGE, pave } from '../src/content/road-mesh.js'
-import { HALF_WIDTH } from '../src/content/road-lines.js'
+import { HALF_WIDTH, PATH_HALF, RoadLines } from '../src/content/road-lines.js'
 import { decodePlaced } from '../src/content/placed.js'
-import { file, groundPacks, roadsJson, roadsOn, sectorAt, villagesOn } from './lib/content-placement.mjs'
-import { placeAt } from './lib/village-layout.mjs'
+import { file, groundPacks, roadsJson, sectorAt, settledOn } from './lib/content-placement.mjs'
 
 let failures = 0
 const check = (ok, label, detail = '') => { if (!ok) failures++; console.log(`${ok ? '  ok  ' : '  FAIL '} ${label}${detail ? `   ${detail}` : ''}`) }
-const packs = groundPacks(), villages = villagesOn(packs), laid = roadsOn(packs, villages), { roads, signs, lines } = laid
+const packs = groundPacks(), { villages, roads: laid } = settledOn(packs), { roads, signs, lines } = laid
 const points = roads.flatMap((r) => r.pts.flatMap((v, i) => (i % 3 ? [] : [{ x: v, y: r.pts[i + 1], z: r.pts[i + 2], r }]))), km = roads.reduce((s, r) => s + r.long, 0) / 1000
 
 const FORD = 0.9, works = packs.flatMap(({ ground }, s) => ground.index.built.filter((k) => sectorAt((k.ax + k.bx) / 2, (k.az + k.bz) / 2) === s))
@@ -31,18 +30,20 @@ const placed = [...(await decodePlaced(file('content.bin'))).values()], over = p
 check(over.length === 0, 'no tree or boulder stands on a road', `${over.length}`)
 const forks = new Map()
 for (const r of roads) for (const [n, i] of [[r.from, 0], [r.to, r.pts.length - 3]]) if (typeof n === 'number') forks.set(n, { x: r.pts[i], z: r.pts[i + 2] })
-check([...forks.values()].every((f) => villages.some((v) => Math.hypot(v.x - f.x, v.z - f.z) < 60) || signs.some((s) => Math.hypot(s.x - f.x, s.z - f.z) < 8)), 'every fork out of the villages has a signpost', `${forks.size} forks, ${signs.length} posts`)
+check([...forks.values()].every((f) => signs.some((s) => Math.hypot(s.x - f.x, s.z - f.z) < 8)), 'every fork has a signpost', `${forks.size} forks, ${signs.length} posts`)
 check(signs.every((s) => lines.nearest(s.x, s.y, s.z, HALF_WIDTH + 0.5) === null && s.to.length >= 2), 'each stands off the road and names a village down two ways or more')
-// The arrow, along the post's own x, points at the road to the first village it names.
-check(signs.every((s) => { const [x, z] = placeAt(s, 6, 0); return lines.nearest(x, s.y, z, 4.5) !== null }), 'and its arrow points along a road')
+check(signs.every((s) => s.to.every(({ angle }) => lines.nearest(s.x + 8 * Math.cos(angle), null, s.z + 8 * Math.sin(angle), 8) !== null)), 'and each of its boards points along a road')
+const posts = villages.flatMap((v) => v.paths.map((p) => new RoadLines({ roads: [p], plazas: [] }))), under = signs.filter((s) => posts.some((l) => l.nearest(s.x, s.y, s.z, 0.8)))
+check(under.length === 0, 'none stands on a path', `${under.length}`)
 
-// The split ground, on every fifth tile that has some: the same surface, whole, with no long edge beside a road.
+// The split ground under roads and house paths, on every fifth tile that has some: the same surface, whole, with no long edge beside a road.
+const stones = new RoadLines({ roads: [...roads, ...villages.flatMap((v) => v.paths.map((p) => ({ ...p, half: PATH_HALF })))], plazas: laid.plazas })
 let tiles = 0, wrong = 0, long = 0, ms = 0, most = 0, more = 0, before = 0
 packs.forEach((_, s) => {
   const land = file(`s${s}/land.bin`), index = JSON.parse(Buffer.from(file(`s${s}/index.json`)).toString())
   for (const [i, t] of index.tiles.entries()) {
     if (i % 5) continue
-    const from = performance.now(), out = pave(lines, t, land), took = performance.now() - from
+    const from = performance.now(), out = pave(stones, t, land), took = performance.now() - from
     if (!out) continue
     tiles++; ms += took; most = Math.max(most, took); more += out.more / 3; before += (t.is[2] - t.is[1]) / 3
     const w = t.s * 1.25, tall = Math.max(t.y1 - t.y0, 1e-3), raw = new Uint16Array(land, t.at, t.nv * 4), ri = new Uint16Array(land, t.at + t.nv * 20, t.ni)
@@ -61,7 +62,7 @@ packs.forEach((_, s) => {
     }
     const A = measure(ri.subarray(t.is[1], t.is[2]), was), B = measure(out.idx.subarray(t.is[1], t.is[2] + out.more), now), same = (a, b) => Math.abs(a - b) <= 1e-3 * Math.max(1, Math.abs(a))
     if (!same(A.area, B.area) || !same(A.under, B.under) || !same(A.open, B.open)) wrong++
-    for (const key of B.edges.keys()) { const [p, q] = key.split(',').map((o) => now(+o)), m = p.map((v, k) => (v + q[k]) / 2); if (Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) > EDGE[t.l] * 1.01 && lines.nearest(t.x - t.s / 8 + m[0], t.y0 + m[1], t.z - t.s / 8 + m[2], HALF_WIDTH)) long++ }
+    for (const key of B.edges.keys()) { const [p, q] = key.split(',').map((o) => now(+o)), m = p.map((v, k) => (v + q[k]) / 2), on = stones.nearest(t.x - t.s / 8 + m[0], t.y0 + m[1], t.z - t.s / 8 + m[2], HALF_WIDTH); if (on && Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) * on.finer > EDGE[t.l] * 1.01) long++ }
   }
 })
 check(tiles > 50 && wrong === 0, 'splitting the ground beside a road leaves the surface as it was, with no gap', `${tiles} tiles, ${wrong} changed; ${(100 * more / before).toFixed(0)}% more triangles in them, ${(ms / tiles).toFixed(1)} ms a tile, at most ${most.toFixed(0)}`)

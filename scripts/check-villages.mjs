@@ -1,12 +1,13 @@
 // The human villages laid out on v19's ground (scripts/lib/village-layout.mjs; design/pocket/27-placing-content.md "Villages"): what each holds, that its houses stand apart, on the ground and open to a way, and that the bake on disk is this rule on this ground.
 //
 //   node scripts/check-villages.mjs
-import { file, groundPacks, sectorAt, townsJson, villagesOn } from './lib/content-placement.mjs'
+import { RoadLines } from '../src/content/road-lines.js'
+import { file, groundPacks, sectorAt, settledOn, townsJson } from './lib/content-placement.mjs'
 import { HOMES, SHOPS, placeAt } from './lib/village-layout.mjs'
 
 let failures = 0
 const check = (ok, label, detail = '') => { if (!ok) failures++; console.log(`${ok ? '  ok  ' : '  FAIL '} ${label}${detail ? `   ${detail}` : ''}`) }
-const packs = groundPacks(), villages = villagesOn(packs), houses = villages.flatMap((v) => v.buildings.map((b) => ({ ...b, v }))), counts = villages.map((v) => v.buildings.length)
+const packs = groundPacks(), { villages, roads: { lines } } = settledOn(packs), houses = villages.flatMap((v) => v.buildings.map((b) => ({ ...b, v }))), counts = villages.map((v) => v.buildings.length)
 const topAt = (x, z) => { const g = packs[sectorAt(x, z)].ground, { plan: p } = g; return p.top[Math.round((z - g.z0) / p.res) * p.w + Math.round((x - g.x0) / p.res)] }
 const corners = (b, more = 0) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => placeAt(b, u * (b.hx + more), v * (b.hz + more)))
 /** Whether two turned rectangles overlap: no side of either parts them. */
@@ -21,8 +22,19 @@ check(apart.every((d) => d >= 28) && villages.every((v) => HOMES[v.biome].every(
 check(pairs.every(([a, b]) => !overlap(a, b)), 'no two buildings overlap', `${pairs.length} pairs`)
 const wayTo = (x, z) => packs[sectorAt(x, z)].ground.wayFrom(x, z), inOn = houses.filter((b) => { for (let u = -4; u <= 4; u++) for (let v = -4; v <= 4; v++) if (wayTo(...placeAt(b, (u / 4) * b.hx, (v / 4) * b.hz)) < 1) return true; return false })
 check(inOn.length === 0, 'no way runs through a building', inOn.map((b) => `${b.v.id} ${b.name}`).join(', '))
-const shut = houses.filter((b) => { const { v } = b, ends = v.lanes.filter((l) => Math.hypot(l.x - b.door[0], l.z - b.door[1]) < 1).map((l) => [l.x + Math.sin(l.yaw) * l.long, l.z + Math.cos(l.yaw) * l.long]); return ![b.door, ...ends].some(([x, z]) => wayTo(x, z) < 3 || Math.hypot(x - v.plaza.x, z - v.plaza.z) < v.plaza.r + 2) })
-check(shut.length === 0, "every door's path reaches a way or the plaza", shut.map((b) => `${b.v.id} ${b.name}`).join(', '))
+// A path ends in the plaza, on a road, or on another house's path that itself does.
+const paths = villages.flatMap((v) => v.paths.map((p, i) => { const at = (k) => [p.pts.at(k), p.pts.at(k + 1), p.pts.at(k + 2)]; return { v, house: v.buildings[i], pts: p.pts, start: at(0), end: at(-3) } }))
+const homeward = (p, seen) => {
+  const [x, y, z] = p.end
+  if (Math.hypot(x - p.v.plaza.x, z - p.v.plaza.z) < p.v.plaza.r || lines.nearest(x, y, z, 1)) return true
+  return paths.some((o) => o.v === p.v && o !== p && !seen.has(o) && new RoadLines({ roads: [{ pts: o.pts }], plazas: [] }).nearest(x, y, z, 0.8) && homeward(o, new Set([...seen, o])))
+}
+const cut = paths.filter((p) => !homeward(p, new Set([p])))
+check(paths.length === houses.length && paths.every((p) => Math.hypot(p.start[0] - p.house.door[0], p.start[2] - p.house.door[1]) < 0.5), 'a path starts at every door', `${paths.length}`)
+check(cut.length === 0, 'and leads to the plaza or a road', cut.map((p) => `${p.v.id} ${p.house.name}`).join(', '))
+const inside = ([x, z], b) => { const dx = x - b.x, dz = z - b.z, c = Math.cos(b.yaw), n = Math.sin(b.yaw); return Math.abs(dx * c - dz * n) < b.hx - 0.3 && Math.abs(dx * n + dz * c) < b.hz - 0.3 }, through = paths.filter((p) => p.v.buildings.some((b) => p.pts.some((_, i) => i % 3 === 0 && inside([p.pts[i], p.pts[i + 2]], b))))
+check(through.length === 0, 'none runs through a house', through.map((p) => `${p.v.id} ${p.house.name}`).join(', '))
+check(new Set(villages.map((v) => v.name)).size === villages.length && villages.every((v) => v.name), 'every village has a name of its own', villages.map((v) => v.name).join(', '))
 const falls = houses.map((b) => Math.min(...[...corners(b), [b.x, b.z]].map(([x, z]) => topAt(x, z))) - (b.y + b.low))
 check(falls.every((d) => d > -0.7), "every building's footing reaches the ground under it", `least ${Math.min(...falls).toFixed(2)} m`)
 check(Buffer.from(file('towns.json')).toString() === townsJson({ packs, villages }), 'the bake on disk is this rule on this ground: node scripts/bake-content.mjs')

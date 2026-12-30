@@ -9,7 +9,7 @@ const DETOUR = 1.6 // two villages already joined by road within this many times
 const SPARE = 1.3 // a stretch whose ends are joined without it within this many times its length is taken up
 const STEP = 1.5, STRAY = 1.1, HOLD = 0.35, ROUNDS = 24 // smoothing: metres between a road's points, how far one may leave the way it follows, in the country and in a village, and how often each is drawn toward its neighbours' middle
 const GAP = 3 // what a metre costs between a way's end and the middle of its room: a pack's margin has its own middles for its neighbour's rooms
-const TOWN = 60 // m round a plaza that are its village's
+const TOWN = 60, EXIT = 42, NEXT = 25 // m round a plaza that are its village's; how far out the signpost on a road that leaves it stands, and how near that a fork's does instead
 const POST = 0.6 // half a signpost's foot (m)
 
 /** Cheapest way from node `from` over `next[a] = [[b, cost, edge]]` to each node: `{ far, by }`, by the edge each was reached over. */
@@ -131,7 +131,7 @@ function smoothed(pts, may) {
   return now.map(([x, z], i) => [x, line[i][1], z])
 }
 
-/** `packs` groundPacks()'s, `villages` villagesOn's, `sectorAt(x, z)` the pack that draws a place, `free` villageRoom's. Returns `{ roads: [{ from, to, long, pts: [x, y, z, …] }], signs: [{ x, y, z, yaw, to: [[village, metres], …] }] }`: from and to a village's id, or a fork's number; a sign's `to` holds the nearest village down each road, nearest first, and it points to the first. */
+/** `packs` groundPacks()'s, `villages` laid out, `sectorAt(x, z)` the pack that draws a place, `free` villageRoom's. Returns `{ roads: [{ from, to, long, pts: [x, y, z, …] }], signs: [{ x, y, z, seed, to: [{ village, metres, angle }, …] }] }`: from and to a village's id, or a fork's number; a sign's `to` holds the nearest village down each road from there, nearest first, and which way that road sets out, as atan2(z, x). */
 export function planRoads(packs, villages, sectorAt, free) {
   const graph = joinGraph(packs), edges = edgesOf(packs, graph), first = graph.rooms.length, towns = joinTowns(edges, villages, first), laid = new Set(), size = first + villages.length
   const net = (cost) => { const next = Array.from({ length: size }, () => []); edges.forEach((e, i) => { const c = cost(e, i); if (c < Infinity) { next[e.a].push([e.b, c, i]); next[e.b].push([e.a, c, i]) } }); return next }
@@ -165,24 +165,37 @@ export function planRoads(packs, villages, sectorAt, free) {
     return { from: label(s.a), to: label(s.b), long: s.long, built: s.edges.filter(([e]) => edges[e].built).length, pts: smoothed(line, may).flatMap(([x, y, z]) => { const top = floorAt(x, z); return [x, top !== null && Math.abs(top - y) < 1.2 ? top : y, z] }) }
   })
 
-  // A signpost at each fork (its arrow points along its own x) out of the villages: off the roads, on floor, pointing down the road to the nearest village.
-  const lines = new RoadLines({ roads, plazas: [] }), next = byRoad(), signs = []
-  for (const n of forks.keys()) {
-    const { x, y, z } = graph.rooms[n], ways = roads.filter((r) => r.from === forks.get(n) || r.to === forks.get(n))
-    if (ways.length < 3 || inTown(x, z)) continue
-    const { far } = cheapest(next, n), to = villages.map((v, i) => [v.id, far[towns[i]], i]).sort((a, b) => a[1] - b[1]), arms = new Map()
-    // Which road out of the fork each village lies down.
-    const { by } = cheapest(next, n)
-    for (const [id, metres, i] of to) { let at = towns[i], e = -1; while (at !== n) { e = by[at]; at = edges[e].a === at ? edges[e].b : edges[e].a } if (!arms.has(e)) arms.set(e, [id, Math.round(metres)]) }
+  // A signpost at each fork, and where each road leaves a village, off the roads and on floor.
+  const lines = new RoadLines({ roads, plazas: [] }), signs = [], home = (n) => (n >= first ? villages[n - first] : null)
+  const post = (x, y, z, to) => {
     let spot = null
-    for (let r = 2.6; r < 7 && !spot; r += 0.3) for (let q = 0; q < 24; q++) {
+    for (let r = 2.2; r < 8 && !spot; r += 0.3) for (let q = 0; q < 24; q++) {
       const a = (q * Math.PI) / 12, px = x + r * Math.sin(a), pz = z + r * Math.cos(a), top = floorAt(px, pz), off = lines.nearest(px, y, pz, 9)?.off ?? 9
       if (top === null || Math.abs(top - y) > 0.8 || off < HALF_WIDTH + POST || !free(px, pz, POST)) continue
       if (!spot || off > spot.off) spot = { x: px, y: top, z: pz, off }
     }
-    if (!spot) throw new Error(`roads: no room for a signpost at the fork at ${x}, ${z}`)
-    const [e] = arms.keys(), fore = edges[e].a === n, p = fore ? edges[e].pts : [...edges[e].pts].reverse(), ahead = p.find((o) => Math.hypot(o[0] - x, o[2] - z) > 4) ?? p.at(-1)
-    signs.push({ x: spot.x, y: spot.y, z: spot.z, yaw: Math.atan2(ahead[0] - x, ahead[2] - z) - Math.PI / 2, to: [...arms.values()] })
+    if (!spot) throw new Error(`roads: no room for a signpost at ${x}, ${z}`)
+    signs.push({ x: spot.x, y: spot.y, z: spot.z, seed: 1 + signs.length, to: to.sort((a, b) => a.metres - b.metres) })
+  }
+  /** The nearest village down run `s` from its end `n`, without coming back through there. */
+  const down = (s, n) => {
+    const end = s.a === n ? s.b : s.a
+    if (home(end)) return { village: home(end).id, metres: Math.round(s.long) }
+    const { far } = cheapest(net((e, i) => (laid.has(i) && e.a !== n && e.b !== n ? e.long : Infinity)), end), i = villages.reduce((m, _, k) => (far[towns[k]] < far[towns[m]] ? k : m), 0)
+    return far[towns[i]] < Infinity ? { village: villages[i].id, metres: Math.round(s.long + far[towns[i]]) } : null
+  }
+  const ends = runs.flatMap((s, i) => { const line = Array.from({ length: roads[i].pts.length / 3 }, (_, k) => roads[i].pts.slice(k * 3, k * 3 + 3)); return [{ s, n: s.a, line }, { s, n: s.b, line: [...line].reverse() }] })
+  /** Which way `line` runs from its point `k`, seen `d` m off. */
+  const heading = (line, k, d = 8) => { const [x, , z] = line[k], p = line.slice(k).find((o) => Math.hypot(o[0] - x, o[2] - z) > d) ?? line.at(-1); return Math.atan2(p[2] - z, p[0] - x) }
+  for (const n of forks.keys()) {
+    const out = ends.filter((e) => e.n === n)
+    if (out.length > 2) post(...out[0].line[0], out.flatMap(({ s, line }) => { const to = down(s, n); return to ? [{ ...to, angle: heading(line, 0) }] : [] }))
+  }
+  for (const { s, n, line } of ends) {
+    const v = home(n), k = v ? line.findIndex(([x, , z]) => Math.hypot(x - v.plaza.x, z - v.plaza.z) > EXIT) : -1, to = k > 0 ? down(s, n) : null
+    if (!to || signs.some((o) => Math.hypot(o.x - line[k][0], o.z - line[k][2]) < NEXT)) continue
+    const back = [...line].reverse()
+    post(...line[k], [{ village: v.id, metres: EXIT, angle: heading(back, line.length - 1 - k) }, { ...to, metres: Math.max(EXIT, to.metres - EXIT), angle: heading(line, k) }])
   }
   return { roads, signs }
 }

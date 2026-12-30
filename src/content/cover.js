@@ -27,16 +27,17 @@ const cued = (stone, by, ground) => { const k = luma(stone) / Math.max(1e-3, lum
 /** Whether any `kind` grows in the biome of index `b`. */
 export const grows = (kind, b) => kind === 'fern' ? NAMES[b] in FERNS : kind === 'bush' ? NAMES[b] in BUSHES : true
 
-/** The share of places at (x, z) that hold a `kind`: `g` is CoverGround.at there, `shade` how near a tree's trunk it is, 1 at it to 0 at its crown's edge. */
-export function share(kind, x, z, g, shade) {
+/** The share of places at (x, z) that hold a `kind`: `g` is CoverGround.at there, `verge` how far off a road's stones, Infinity with none near, `shade` how near a tree's trunk it is, 1 at it to 0 at its crown's edge. */
+export function share(kind, x, z, g, shade, verge = Infinity) {
   const biome = NAMES[g.biome], off = (a, b) => smoothstep(a, b, g.way)
   if (kind === 'pebble') return PEBBLES[biome] * (0.25 + 0.75 * patch(x, z, 12, 501, -0.3, 0.3)) * (0.5 + 0.5 * patch(x, z, 3, 502, -0.4, 0.4)) * (0.5 + 0.5 * off(0.3, 1.5))
   if (kind === 'fern') return (FERNS[biome] ?? 0) * (0.2 + 0.8 * patch(x, z, 11, 503, -0.3, 0.25)) * off(1.2, 2.2)
   const wall = 1 - smoothstep(0.5, kind === 'bush' ? 4 : 2, g.wall)
   if (kind === 'bush') return (BUSHES[biome] ?? 0) * Math.max(patch(x, z, 26, 504, 0.1, 0.35), wall * patch(x, z, 9, 505, -0.2, 0.1), 0.5 * smoothstep(0, 0.3, shade)) * off(2.4, 3.4)
-  if (EVEN.has(biome)) return GRASS[biome] * (0.65 + 0.35 * patch(x, z, 5, 506, -0.4, 0.3)) * off(0.7, 1.6)
+  const open = verge < Infinity ? smoothstep(0, 0.3, verge) : off(0.7, 1.6) // up to a road's stones, but clear of a bare trodden way
+  if (EVEN.has(biome)) return GRASS[biome] * (0.65 + 0.35 * patch(x, z, 5, 506, -0.4, 0.3)) * open
   // Elsewhere it lines the foot of a wall and the shade of a tree, with a patch here and there.
-  return off(0.7, 1.6) * Math.max(0.85 * wall * patch(x, z, 7, 507, -0.25, 0.1), 0.8 * smoothstep(0.25, 0.6, shade) * patch(x, z, 4, 508, -0.5, 0), 0.8 * patch(x, z, biome === 'snow' ? 7 : 5, 509, 0.34, 0.5))
+  return open * Math.max(0.85 * wall * patch(x, z, 7, 507, -0.25, 0.1), 0.8 * smoothstep(0.25, 0.6, shade) * patch(x, z, 4, 508, -0.5, 0), 0.8 * patch(x, z, biome === 'snow' ? 7 : 5, 509, 0.34, 0.5))
 }
 
 /** The square (i, j) of `kind`: a Float32Array of STRIDE numbers for each thing on it. `ground` is a CoverGround, `stands` a Stands, `scales` a bush's [least, most] size and `tones` `{ grass, pebble }`, biome name to the colours one may be; grass with none there takes the ground's, and everything the ground's light with it; `tips` the [gain, spread] of a tuft's (BLADE_DEFAULTS, props/grass-blades.js). */
@@ -49,8 +50,8 @@ export function coverSquare(kind, i, j, { ground, stands, scales, tones, tips: [
     const g = ground.at(x, z)
     if (!g) continue
     const { shade, blocked } = stands.at(x, z, kind === 'bush' ? 1.2 : 0)
-    if (blocked || roll(0) >= share(kind, x, z, g, shade)) continue
-    if (!ground.surface(g.pack, x, z, s) || s[2] < (kind === 'bush' ? 0.86 : 0.8) || (kind !== 'pebble' && (s[0] < 1.6 || g.pool < DRY)) || s[0] < 0.2 || (kind === 'pebble' && ground.paved(x, s[0], z))) continue
+    if (blocked || roll(0) >= share(kind, x, z, g, shade, kind === 'grass' ? ground.verge(x, null, z) : undefined)) continue
+    if (!ground.surface(g.pack, x, z, s) || s[2] < (kind === 'bush' ? 0.86 : 0.8) || (kind !== 'pebble' && (s[0] < 1.6 || g.pool < DRY)) || s[0] < 0.2 || (kind === 'pebble' && ground.verge(x, s[0], z) < 0)) continue
     const name = NAMES[g.biome], yaw = roll(1) * Math.PI * 2, tone = (list, k) => (list ? list[Math.floor(roll(k) * list.length)] : ground.colour(g.pack, x, z, s))
     let size = [1, 1, 1], sunk = 0, colour = [1, 1, 1], lean = 1, tips = 1, seen = Math.min(reach, full / (1e-6 + roll(2)) ** (1 / thin))
     if (kind === 'grass') {

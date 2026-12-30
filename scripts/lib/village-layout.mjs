@@ -1,8 +1,10 @@
-// Lays out a human village on v19's ground: a plaza beside a way, the five shops round it, homes along the ways with their backs to a cliff where there is one, then yards, a pen and props. Works on what groundPacks() and the building meshes on disk say; writes nothing. Design: design/pocket/27-placing-content.md "Villages".
+// Lays out a human village on v19's ground: a plaza beside a way, the five shops round it, homes along the ways with their backs to a cliff where there is one, then, once the roads are laid, a path to each door (house-paths.mjs), yards, a pen and props. Works on what groundPacks() and the building meshes on disk say; writes nothing. Design: design/pocket/27-placing-content.md "Villages".
 import { existsSync, readFileSync } from 'node:fs'
 import { CRAFTED } from '../../src/v2/render/craft-props.js'
 import { KITS, TOWN_PROPS } from '../../src/v2/render/town-props.js'
 import { frontOf } from '../../src/v2/render/building-card.js'
+import { HALF_WIDTH, PATH_HALF, RoadLines } from '../../src/content/road-lines.js'
+import { WALL, housePaths } from './house-paths.mjs'
 
 const root = new URL('../../', import.meta.url), at = (p) => new URL(p, root)
 export const SHOPS = ['inn', 'trading-post', 'alchemist', 'enchanter', 'handler']
@@ -28,13 +30,15 @@ const BY_HAND = ['desert-gong-mallet', 'swamp-bell-mallet', 'jungle-drum-beater'
 const RES = 0.5, REACH = 60, N = (2 * REACH) / RES + 1 // the plan each village is laid out on, m
 const WAY = 1.4 // m either side of a way's line that nothing stands on
 export const PLAZA = 8
-const HILL = 50, STEP = 2, TURNS = 16 // how far from the plaza a house may stand, and the spots and turns tried
-const INTO = 1.5, LANE = 1.4 // how far a house's back may go into a cliff; its door path's width
+const HILL = 50, EDGE = 58, STEP = 2, TURNS = 16 // how far from the plaza a house may stand, and one put behind another; the spots and turns tried
+const INTO = 1.5, LANE = 1.4 // how far a house's back may go into a cliff; the width kept clear before its door
 // A house's floor is the ground at its door: how far (m) the ground may fall below it, which its footing fills, and stand over it at the front wall and, for each metre back, more.
 const FALL = 2.6, BANK = 0.3, DIG = 0.22
 const APART = 28 // m between two copies of one house
 // What a cell already holds.
-const HOUSE = 1, ONWAY = 2, OPEN = 4, PATH = 8, FENCED = 16, THING = 32
+const LEAST = 12 // buildings in a village
+const FORD = 0.6, WADE = 4, HUG = 1.5 // m of water a path may cross, or a swamp house stand in; what a metre of it costs besides, and a metre right beside a wall or a fence
+const HOUSE = 1, ONWAY = 2, OPEN = 4, PATH = 8, FENCED = 16, THING = 32, ROAD = 64 // ROAD: a cobbled way
 
 /** A mesh's size on disk: `[x, y, z]` metres before scaling. */
 function extents(file) {
@@ -64,11 +68,11 @@ function footOf(id) {
 /** From a thing's own frame to the ground's: it stands at (x, z), turned by yaw. */
 export const placeAt = ({ x, z, yaw }, u, v) => { const c = Math.cos(yaw), s = Math.sin(yaw); return [x + u * c + v * s, z - u * s + v * c] }
 
-/** `site` one of villages.json's, `packs` groundPacks()'s, `sectorAt(x, z)` the pack that draws a place, `kinds` buildingKinds(). Returns `{ id, biome, x, z, y, plaza, buildings, lanes, yards, props }`. */
+/** `site` one of villages.json's, `packs` groundPacks()'s, `sectorAt(x, z)` the pack that draws a place, `kinds` buildingKinds(). Returns `{ village, furnish }`: the village `{ id, biome, x, z, y, plaza, buildings, paths, yards, props }`, its paths and props empty until `furnish(roads, signs)`, a RoadLines and the signposts' places. */
 export function layoutVillage(site, packs, sectorAt, kinds) {
   let seed = [...site.id].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261)
   const rand = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296 }, among = (a, b) => a + (b - a) * rand(), shuffled = (l) => l.map((v) => [rand(), v]).sort((a, b) => a[0] - b[0]).map((p) => p[1])
-  const top = new Float32Array(N * N).fill(NaN), good = new Uint8Array(N * N), way = new Float32Array(N * N), held = new Uint8Array(N * N), { biome } = site, kit = KITS[biome], yardKit = YARD[biome]
+  const top = new Float32Array(N * N).fill(NaN), good = new Uint8Array(N * N), ford = new Uint8Array(N * N), deep = new Float32Array(N * N), way = new Float32Array(N * N), held = new Uint8Array(N * N), { biome } = site, kit = KITS[biome], yardKit = YARD[biome]
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const x = site.x - REACH + i * RES, z = site.z - REACH + j * RES, g = packs[sectorAt(x, z)]?.ground, k = j * N + i
     if (!g) continue
@@ -78,6 +82,8 @@ export function layoutVillage(site, packs, sectorAt, kinds) {
     top[k] = plan.top[c]
     way[k] = g.wayFrom(x, z)
     good[k] = plan.floor(c) && !(plan.wet[c] > plan.top[c] - 0.05) ? 1 : 0
+    deep[k] = plan.wet[c] > plan.top[c] - 0.05 ? Math.max(0, plan.wet[c] - plan.top[c]) : 0
+    ford[k] = plan.floor(c) && plan.wet[c] < plan.top[c] + FORD ? 1 : 0
     if (way[k] < WAY) held[k] |= ONWAY
   }
   const cell = (x, z) => { const i = Math.round((x - site.x + REACH) / RES), j = Math.round((z - site.z + REACH) / RES); return i < 0 || j < 0 || i >= N || j >= N ? -1 : j * N + i }
@@ -107,7 +113,15 @@ export function layoutVillage(site, packs, sectorAt, kinds) {
   if (!plaza) throw new Error(`village: ${site.id} has no room for a plaza`)
   for (let k = 0; k < N * N; k++) if (Math.hypot(site.x - REACH + (k % N) * RES - plaza.x, site.z - REACH + Math.floor(k / N) * RES - plaza.z) < PLAZA) held[k] |= OPEN
 
-  const buildings = [], lanes = [], plots = [] // plots: the room kept for yards
+  // The ground a path from the plaza can reach, before any house stands on it: no house goes over a river from the rest.
+  const joined = new Uint8Array(N * N), open = [cell(plaza.x, plaza.z)]
+  joined[open[0]] = 1
+  while (open.length) {
+    const k = open.pop(), i = k % N
+    for (const [o, on] of [[k + 1, i < N - 1], [k - 1, i > 0], [k + N, k + N < N * N], [k - N, k >= N]]) if (on && ford[o] && !joined[o] && Math.abs(top[o] - top[k]) <= WALL * RES) { joined[o] = 1; open.push(o) }
+  }
+
+  const buildings = [], plots = [] // plots: the room kept for yards
   const L = TOWN_PROPS[kit.fence].size
   /** Room for a yard of one of `sizes` (fence lengths wide and deep) against the back or a side of house `b`, or null. */
   const plotFor = (b, sizes) => {
@@ -119,39 +133,40 @@ export function layoutVillage(site, packs, sectorAt, kinds) {
     return null
   }
   const PEN = L > 3 ? [[2, 2], [2, 1]] : [[3, 3], [3, 2], [2, 2], [3, 1], [2, 1]], YARDS = L > 3 ? [[2, 1], [1, 1]] : [[3, 2], [2, 2], [2, 1]]
-  /** The best seat for a building: `near` how hard it is drawn to the plaza; `plot` the sizes of yard it wants, if any. */
-  const seat = (name, near, mirrored, grow, plot = null) => {
+  /** The best seat for a building: `near` how hard it is drawn to the plaza; `plot` the sizes of yard it wants, if any; `last` whether it may stand behind another, and in a swamp on its posts in the shallows. */
+  const seat = (name, near, mirrored, grow, plot = null, last = false) => {
+    const hill = last ? EDGE : HILL, ends = ONWAY | OPEN | (last ? PATH : 0), dry = (k) => good[k] || (last && biome === 'swamp' && ford[k] )
     const shop = SHOPS.includes(name)
     const id = `${biome}-${name}`, kind = kinds.get(id)
     if (!kind) throw new Error(`village: no building ${id}`)
     const hx = kind.hx * grow, hz = kind.hz * grow, face = [mirrored ? -kind.face[0] : kind.face[0], kind.face[1]], door = [(mirrored ? -1 : 1) * kind.door[0] * grow, kind.door[1] * grow], turn = Math.atan2(face[0], face[1]), copies = buildings.filter((b) => b.id === id)
     let best = null
-    for (let gz = -HILL; gz <= HILL; gz += STEP) for (let gx = -HILL; gx <= HILL; gx += STEP) {
+    for (let gz = -hill; gz <= hill; gz += STEP) for (let gx = -hill; gx <= hill; gx += STEP) {
       const x = plaza.x + gx + among(-0.8, 0.8), z = plaza.z + gz + among(-0.8, 0.8), k = cell(x, z), far = Math.hypot(gx, gz)
-      if (far > HILL || k < 0 || !good[k] || held[k] & (HOUSE | ONWAY | OPEN | PATH | FENCED) || copies.some((c) => Math.hypot(c.x - x, c.z - z) < APART)) continue
+      if (far > hill || k < 0 || !dry(k) || held[k] & (HOUSE | ONWAY | OPEN | PATH | FENCED) || copies.some((c) => Math.hypot(c.x - x, c.z - z) < APART)) continue
       const next = Math.min(...buildings.map((b) => Math.hypot(b.x - x, b.z - z) - Math.max(b.hx, b.hz) - Math.max(hx, hz)), 20)
       if (next < -3) continue
       const gap = among(1.2, 3)
       for (let t = 0; t < TURNS; t++) {
         const looks = ((t + among(-0.35, 0.35)) * 2 * Math.PI) / TURNS, spot = { x, z, yaw: looks - turn }
         const half = face[0] ? hx : hz, [dx, dz] = placeAt(spot, ...door), sin = Math.sin(looks), cos = Math.cos(looks), step = cell(dx + sin * 0.6, dz + cos * 0.6)
-        if (step < 0 || !good[step]) continue
-        const y = top[step]
+        if (step < 0 || !dry(step) || !joined[step]) continue
+        const y = top[step] + (deep[step] && deep[step] + 0.1)
         let cliff = 0, low = 0, off = 0, seen = 0
         const fits = over(spot, -hx, hx, -hz, hz, 1, (o, u, v) => {
           if (o < 0 || held[o] & (HOUSE | ONWAY | OPEN | PATH | FENCED)) return false
           const back = half - (u * face[0] + v * face[1]), over = top[o] - y
-          if (!good[o]) return 2 * half - back < INTO && over > 1 // only its back may go into a cliff
+          if (!dry(o)) return 2 * half - back < INTO && over > 1 // only its back may go into a cliff
           low = Math.min(low, over); off += Math.abs(over); seen++
           return over > -FALL && over < BANK + DIG * back
         }) && over(spot, -hx - gap, hx + gap, -hz - gap, hz + gap, 1.5, (o) => o < 0 || !(held[o] & HOUSE))
         if (!fits) continue
-        // Its door path runs straight out to a way or the plaza.
+        // It looks straight out on a way or the plaza.
         let lane = -1
         for (let d = 0.25; d <= 11; d += 0.5) {
           const o = cell(dx + sin * d, dz + cos * d)
-          if (o < 0 || !good[o] || held[o] & (HOUSE | FENCED) || Math.abs(top[o] - y) > 0.25 + d * 0.4) break
-          if (held[o] & (ONWAY | OPEN)) { lane = d; break }
+          if (o < 0 || !dry(o) || held[o] & (HOUSE | FENCED) || Math.abs(top[o] - y) > 0.25 + d * 0.4) break
+          if (held[o] & ends) { lane = d; break }
         }
         if (lane < 2) continue
         const back = half + 1
@@ -167,7 +182,6 @@ export function layoutVillage(site, packs, sectorAt, kinds) {
     mark(best, -hx, hx, -hz, hz, HOUSE)
     const path = { x: best.door[0], z: best.door[1], yaw: best.looks }
     mark(path, -LANE / 2, LANE / 2, 0, best.lane + 0.5, PATH)
-    lanes.push({ ...path, long: best.lane })
     const { score, yard, ...b } = best
     if (yard) { mark(yard.spot, -yard.w, yard.w, 0, yard.d, FENCED); plots.push({ b, ...yard }) }
     buildings.push(b)
@@ -179,8 +193,14 @@ export function layoutVillage(site, packs, sectorAt, kinds) {
     const name = kindsOfHome[tries % kindsOfHome.length], copy = buildings.filter((b) => b.name === name).length
     if (seat(name, 0.35, copy % 2 === 1, copy ? among(0.92, 1.06) : 1, plots.length < 6 && i % 2 === 0 ? YARDS : null)) i++
   }
+  // Where the ground is too broken for enough of them, homes stand behind others, on the same path.
+  for (let tries = 0; buildings.length < LEAST; tries++) {
+    if (tries === 40) throw new Error(`village: ${site.id} has room for ${buildings.length} buildings`)
+    const name = kindsOfHome[tries % kindsOfHome.length], copy = buildings.filter((b) => b.name === name).length
+    seat(name, 0.35, copy % 2 === 1, copy ? among(0.92, 1.06) : 1, null, true)
+  }
 
-  const props = [], yards = []
+  const props = [], yards = plots.map(({ b, spot, w, d }) => ({ of: b.id, ...spot, w, d })), paths = []
   /** Stands a prop there if it has room, `loose` where it may touch a house or stand in the plaza. */
   const stand = (id, x, z, yaw, { bits = HOUSE | ONWAY | PATH | THING | OPEN | FENCED, rise = 0.3 + 0.35 * footOf(id).hx, scale = 1, room = 0.1 } = {}) => {
     const { hx, hz } = footOf(id), k = cell(x, z), spot = { x, z, yaw }
@@ -191,15 +211,33 @@ export function layoutVillage(site, packs, sectorAt, kinds) {
   }
   const INNER = HOUSE | ONWAY | PATH | THING
 
-  // Each shop's sign beside its door, before anything else can take the room.
+  const village = { id: site.id, biome, x: plaza.x, z: plaza.z, y: plaza.y, plaza: { x: plaza.x, z: plaza.z, r: PLAZA }, buildings, paths, yards, props }
+  return { village, furnish }
+
+  function furnish(roads, signs) {
+  const spotOf = (k) => [site.x - REACH + (k % N) * RES, site.z - REACH + Math.floor(k / N) * RES], ring = [[1, 0], [-1, 0], [0, 1], [0, -1]], beside = (k, bits, m) => ring.some(([a, b]) => { for (let d = 1; d <= m; d++) { const o = k + (b * N + a) * d; if (o >= 0 && o < N * N && held[o] & bits) return true } return false })
+  for (let k = 0; k < N * N; k++) { held[k] &= ~PATH; if (good[k]) { const [x, z] = spotOf(k); if (roads.nearest(x, top[k], z, HALF_WIDTH + 0.3)) held[k] |= ONWAY | ROAD } }
+  for (const s of signs) mark({ ...s, yaw: 0 }, -0.6, 0.6, -0.6, 0.6, THING)
+  const laid = housePaths({ n: N, res: RES, x0: site.x - REACH, z0: site.z - REACH, top }, {
+    doors: buildings.map((b) => ({ x: b.door[0], z: b.door[1], looks: b.looks })),
+    shut: (k) => !ford[k] || (held[k] & (HOUSE | FENCED | THING)) !== 0,
+    dear: (k) => (beside(k, HOUSE | FENCED | THING, 2) ? HUG : 0) + (good[k] ? 0 : WADE),
+    goal: (k) => { const [x, z] = spotOf(k); return Math.hypot(x - plaza.x, z - plaza.z) < PLAZA - 0.8 || roads.nearest(x, top[k], z, HALF_WIDTH / 2) !== null },
+  })
+  laid.forEach((p, i) => { if (!p) throw new Error(`village: no path from ${site.id}'s ${buildings[i].name} to a road`) })
+  paths.push(...laid)
+  const near = new RoadLines({ roads: paths.map((p) => ({ ...p, half: PATH_HALF })), plazas: [] })
+  for (let k = 0; k < N * N; k++) { const [x, z] = spotOf(k); if (near.nearest(x, null, z, HALF_WIDTH * 1.25)) held[k] |= PATH }
+
+  // Each shop's sign beside its door, before anything else can take the room; if it must, on a bare way.
   for (const b of buildings.filter((o) => SHOPS.includes(o.name))) {
-    const front = { x: b.door[0], z: b.door[1], yaw: b.looks }, spots = [1.2, 0.7, 0.35, 1.8, 2.4, 3].flatMap((v) => [1.9, 2.4, 3, 3.8, 4.6].flatMap((u) => [[u, v], [-u, v]]))
-    if (!spots.some(([u, v]) => stand(`sign-${b.name}`, ...placeAt(front, u, v), b.looks, { bits: INNER, rise: 0.9, room: 0 }))) throw new Error(`village: no room for ${site.id}'s sign-${b.name}`)
+    const front = { x: b.door[0], z: b.door[1], yaw: b.looks }, spots = [1.2, 0.7, 0.35, 1.8, 2.4, 3, 4, 5].flatMap((v) => [1.4, 1.9, 2.4, 3, 3.8, 4.6, 5.6].flatMap((u) => [[u, v], [-u, v]]))
+    if (![INNER, HOUSE | ROAD | PATH | THING].some((bits) => spots.some(([u, v]) => stand(`sign-${b.name}`, ...placeAt(front, u, v), b.looks, { bits, rise: 0.9, room: 0 })))) throw new Error(`village: no room for ${site.id}'s sign-${b.name}`)
   }
 
   // Yards: whole fence lengths round three sides, the house making the fourth. A pen or a whole yard has a gate, or a gap for one; the others have lost a length or two.
   const inside = { bits: INNER }
-  for (const { b, spot, w, d, wide, deep } of plots) {
+  for (const [nth, { b, spot, w, d, wide, deep }] of plots.entries()) {
     const pen = b.name === 'handler', whole = pen || rand() < 0.4, runs = []
     for (let i = 0; i < wide; i++) runs.push([-w + (i + 0.5) * L, d, 0])
     for (const s of [-1, 1]) for (let i = 0; i < deep; i++) runs.push([s * w, (i + 0.5) * L, Math.PI / 2])
@@ -210,10 +248,9 @@ export function layoutVillage(site, packs, sectorAt, kinds) {
       props.push({ id, x, z, yaw, r: L / 2 })
       mark({ x, z, yaw }, -hx, hx, -hz, hz, THING)
     })
-    yards.push({ of: b.id, ...spot, w, d })
     if (pen) for (const [id, u, v] of [['water-trough', -w + 1.4, 1.4], ['hay-bale', w - 1, d - 1.2], ['hay-bale', w - 2, d - 1]]) stand(id, ...placeAt(spot, u, v), spot.yaw + among(-0.3, 0.3), inside)
     else {
-      if (yardKit.crop && yards.length % 2) for (let row = 0; row < 2; row++) for (let i = 0; i < 4; i++) stand(yardKit.crop, ...placeAt(spot, -w + 0.9 + i * 0.6, d - 0.9 - row * 0.8), among(0, 6.28), { ...inside, room: 0, scale: among(0.9, 1.4) })
+      if (yardKit.crop && nth % 2 === 0) for (let row = 0; row < 2; row++) for (let i = 0; i < 4; i++) stand(yardKit.crop, ...placeAt(spot, -w + 0.9 + i * 0.6, d - 0.9 - row * 0.8), among(0, 6.28), { ...inside, room: 0, scale: among(0.9, 1.4) })
       for (const id of shuffled(yardKit.things).slice(0, 2)) for (let t = 0; t < 12; t++) if (stand(id, ...placeAt(spot, among(-w + 1, w - 1), among(1, d - 1)), spot.yaw + Math.PI + among(-0.4, 0.4), inside)) break
     }
   }
@@ -221,8 +258,8 @@ export function layoutVillage(site, packs, sectorAt, kinds) {
   // The well or statue in the plaza's middle, the rest of the market round its rim, looking in: the quest board first, as every town has one.
   const market = kit.market.filter(([id]) => !BY_HAND.includes(id)), [[centre]] = market
   stand(centre, plaza.x, plaza.z, among(0, 6.28), { bits: INNER })
-  for (const [id, n] of market.slice(1).sort(([a], [b]) => (b === 'quest-board') - (a === 'quest-board'))) for (let i = 0; i < n; i++) for (let t = 0; t < 40; t++) {
-    const a = among(0, 2 * Math.PI), r = PLAZA + among(-2.2, 1.5) + t * 0.12
+  for (const [id, n] of market.slice(1).sort(([a], [b]) => (b === 'quest-board') - (a === 'quest-board'))) for (let i = 0; i < n; i++) for (let t = 0; t < (id === 'quest-board' ? 400 : 40); t++) {
+    const a = among(0, 2 * Math.PI), r = PLAZA + among(-2.2, 1.5) + (t % 40) * 0.12
     if (stand(id, plaza.x + r * Math.sin(a), plaza.z + r * Math.cos(a), a + Math.PI + among(-0.2, 0.2), { bits: INNER, room: 0.35 })) break
   }
 
@@ -237,30 +274,26 @@ export function layoutVillage(site, packs, sectorAt, kinds) {
     if (rand() < 0.35 && biome !== 'desert') { const wall = b.front.endsWith('x') ? b.hx : b.hz, side = rand() < 0.5 ? -1 : 1, out = side * (half + 1.05), [x, z] = [b.x + Math.cos(b.looks) * out, b.z - Math.sin(b.looks) * out]; if (wall > 2) stand(kit.woodpile[0], x, z, b.looks + kit.woodpile[1], { bits: INNER }) }
   }
 
-  // Lamps beside the ways between the houses, and a signpost where a way leaves, its arrow (its own x) at the plaza.
-  const lamp = kit.market.map(([id]) => id).filter((id) => /lantern|torch/.test(id)).at(0), beside = (id, near, far, apart, most) => {
-    let n = 0
-    for (let t = 0; t < 4000 && n < most; t++) {
-      const a = among(0, 2 * Math.PI), r = among(near, far), x = plaza.x + r * Math.sin(a), z = plaza.z + r * Math.cos(a), k = cell(x, z)
-      if (k < 0 || way[k] < WAY + 0.4 || way[k] > WAY + 1.2 || props.some((p) => p.id === id && Math.hypot(p.x - x, p.z - z) < apart)) continue
-      if (stand(id, x, z, id === 'town-signpost' ? a + Math.PI / 2 : among(0, 6.28))) n++
-    }
+  // Lamps beside the ways between the houses.
+  const lamp = kit.market.map(([id]) => id).filter((id) => /lantern|torch/.test(id)).at(0)
+  for (let t = 0, n = 0; t < 4000 && n < 4; t++) {
+      const a = among(0, 2 * Math.PI), r = among(16, 38), x = plaza.x + r * Math.sin(a), z = plaza.z + r * Math.cos(a), k = cell(x, z)
+      if (k < 0 || way[k] < WAY + 0.4 || way[k] > WAY + 1.2 || props.some((p) => p.id === lamp && Math.hypot(p.x - x, p.z - z) < 15)) continue
+      if (stand(lamp, x, z, among(0, 6.28))) n++
   }
-  beside(lamp, 16, 38, 15, 4)
-  beside('town-signpost', 34, 48, 50, 2)
-
-  return { id: site.id, biome, x: plaza.x, z: plaza.z, y: plaza.y, plaza: { x: plaza.x, z: plaza.z, r: PLAZA }, buildings, lanes, yards, props }
+  }
 }
 
-/** `free(x, z, r)` tells whether something `r` metres round fits at (x, z) outside every village's houses, yards, door paths, plaza and props; `trodden(x, z)` how many metres it is to the nearest house, door path or plaza. */
+/** `free(x, z, r)` tells whether something `r` metres round fits at (x, z) outside every village's houses, yards, paths, plaza and props; `trodden(x, z)` how many metres it is to the nearest house, path or plaza. */
 export function villageRoom(villages) {
-  const near = villages.map((v) => ({ v, reach: Math.max(PLAZA, ...v.buildings.map((b) => Math.hypot(b.x - v.x, b.z - v.z) + Math.hypot(b.hx, b.hz)), ...v.props.map((p) => Math.hypot(p.x - v.x, p.z - v.z) + p.r), ...v.yards.map((y) => Math.hypot(y.x - v.x, y.z - v.z) + y.w + y.d)) }))
+  const near = villages.map((v) => ({ v, paths: new RoadLines({ roads: v.paths.map((p) => ({ ...p, half: PATH_HALF })), plazas: [] }), reach: Math.max(PLAZA, ...v.buildings.map((b) => Math.hypot(b.x - v.x, b.z - v.z) + Math.hypot(b.hx, b.hz)), ...v.props.map((p) => Math.hypot(p.x - v.x, p.z - v.z) + p.r), ...v.yards.map((y) => Math.hypot(y.x - v.x, y.z - v.z) + y.w + y.d)) }))
   const off = (spot, u0, u1, v0, v1, x, z) => { const dx = x - spot.x, dz = z - spot.z, c = Math.cos(spot.yaw), s = Math.sin(spot.yaw), u = dx * c - dz * s, v = dx * s + dz * c; return Math.hypot(Math.max(u0 - u, 0, u - u1), Math.max(v0 - v, 0, v - v1)) }
-  const trodden = (x, z) => near.reduce((d, { v, reach }) => (Math.hypot(x - v.x, z - v.z) > reach + 12 ? d : Math.min(d, Math.max(0, Math.hypot(x - v.plaza.x, z - v.plaza.z) - v.plaza.r + 1), ...v.buildings.map((b) => off(b, -b.hx, b.hx, -b.hz, b.hz, x, z)), ...v.lanes.map((l) => off(l, -LANE / 2, LANE / 2, 0, l.long, x, z)))), Infinity)
-  const free = (x, z, r) => near.every(({ v, reach }) => Math.hypot(x - v.x, z - v.z) > reach + r || (
+  const pathOff = (paths, x, z, r) => (paths.nearest(x, null, z, (r * HALF_WIDTH) / PATH_HALF)?.off ?? Infinity) * (PATH_HALF / HALF_WIDTH) - PATH_HALF // metres to the edge of the nearest path, looked for `r` m round
+  const trodden = (x, z) => near.reduce((d, { v, paths, reach }) => (Math.hypot(x - v.x, z - v.z) > reach + 12 ? d : Math.min(d, Math.max(0, Math.hypot(x - v.plaza.x, z - v.plaza.z) - v.plaza.r + 1), ...v.buildings.map((b) => off(b, -b.hx, b.hx, -b.hz, b.hz, x, z)), Math.max(0, pathOff(paths, x, z, 12)))), Infinity)
+  const free = (x, z, r) => near.every(({ v, paths, reach }) => Math.hypot(x - v.x, z - v.z) > reach + r || (
     Math.hypot(x - v.plaza.x, z - v.plaza.z) > v.plaza.r + r
     && v.buildings.every((b) => off(b, -b.hx, b.hx, -b.hz, b.hz, x, z) > r)
-    && v.lanes.every((l) => off(l, -LANE / 2, LANE / 2, 0, l.long, x, z) > r)
+    && pathOff(paths, x, z, r + PATH_HALF) > r
     && v.yards.every((y) => off(y, -y.w, y.w, 0, y.d, x, z) > r)
     && v.props.every((p) => Math.hypot(x - p.x, z - p.z) > p.r + r)))
   return { free, trodden }

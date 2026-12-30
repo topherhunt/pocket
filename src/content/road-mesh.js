@@ -1,13 +1,13 @@
-// The ground's own triangles split finer beside a road, without moving the surface, so that the vertices can carry where on the road they are, as Aurora's do, and the ground shader (src/v19/view.js, ROADS) can cobble it. Three-free. Design: design/pocket/27-placing-content.md "Roads".
-export const EDGE = [1.5, 1.5, 2, 3, 6] // the longest edge (m) beside a road on each level drawn, finest first; the levels past them carry no road
-const PAINTED = 2.3 // m either side of a road's middle that its stones may reach
-const ON = 4 // numbers a vertex: metres along the road and to one side of its middle, how far off the middle with the side as its sign, and 1 more than that without it: FAR where no road is near, and 0 on ground that has none of these
+// The ground's own triangles split finer beside a road, without moving the surface, so that the vertices can carry how far from its middle they are, as Aurora's do, and the ground shader (src/v19/view.js, ROADS) can cobble it. Three-free. Design: design/pocket/27-placing-content.md "Roads".
+export const EDGE = [1.2, 1.5, 2, 3, 6] // the longest edge (m) beside a road on each level drawn, finest first, and half that beside a path; the levels past them carry no road
+const PAINTED = 1.9 // how far from a road's middle its stones may reach, in RoadLines' own measure, which a path's half width fills as a road's does
+const ON = 2 // numbers a vertex: how far off the road's middle with the side as its sign, and 1 more than that without it: FAR where no road is near, and 0 on ground that has none of these
 const FAR = 1000
 
 /** The road's numbers for vertices at world `xyz`, near = within `reach` m. */
 export function roadAt(lines, xyz, reach) {
   const out = new Float32Array((xyz.length / 3) * ON)
-  for (let i = 0, o = 0; i < xyz.length; i += 3, o += ON) { const r = lines.nearest(xyz[i], xyz[i + 1], xyz[i + 2], reach); out.set(r ? [r.along, r.across, r.side, 1 + r.off] : [0, 0, 0, FAR], o) }
+  for (let i = 0, o = 0; i < xyz.length; i += 3, o += ON) { const r = lines.nearest(xyz[i], xyz[i + 1], xyz[i + 2], reach); out.set(r ? [r.side, 1 + r.off] : [0, FAR], o) }
   return out
 }
 export const reachOn = (level) => PAINTED + EDGE[level] * 1.5
@@ -27,7 +27,7 @@ export function pave(lines, t, land) {
     if (cut.has(key)) return cut.get(key)
     const p = a * 15, q = b * 15, mx = (V[p] + V[q]) / 2, my = (V[p + 1] + V[q + 1]) / 2, mz = (V[p + 2] + V[q + 2]) / 2, long = Math.hypot((V[p] - V[q]) * w, (V[p + 1] - V[q + 1]) * tall, (V[p + 2] - V[q + 2]) * w)
     let m = -1
-    if (long > longest && lines.nearest(x0 + mx * w, t.y0 + my * tall, z0 + mz * w, PAINTED + long / 2)) { m = V.length / 15; for (let k = 0; k < 15; k++) V.push((V[p + k] + V[q + k]) / 2) }
+    if (long * 2 > longest && lines.splits(x0 + mx * w, t.y0 + my * tall, z0 + mz * w, long, longest, PAINTED)) { m = V.length / 15; for (let k = 0; k < 15; k++) V.push((V[p + k] + V[q + k]) / 2) }
     cut.set(key, m)
     return m
   }
@@ -48,7 +48,7 @@ export function pave(lines, t, land) {
   }
   const count = V.length / 15, take = (from, size) => { const out = new Float32Array(count * size); for (let i = 0; i < count; i++) for (let k = 0; k < size; k++) out[i * size + k] = V[i * 15 + from + k]; return out }
   const pos = take(0, 3), xyz = pos.map((v, i) => (i % 3 === 1 ? t.y0 + v * tall : (i % 3 ? z0 : x0) + v * w)), road = roadAt(lines, xyz, reachOn(t.l))
-  if (!road.some((v, i) => i % ON === 3 && v < FAR)) return null
+  if (!road.some((v, i) => i % ON === 1 && v < FAR)) return null
   const more = ground.length - (t.is[2] - t.is[1]), idx = new (count > 65535 ? Uint32Array : Uint16Array)(t.ni + more)
   idx.set(ri.subarray(0, t.is[1])); idx.set(ground, t.is[1]); idx.set(ri.subarray(t.is[2]), t.is[1] + ground.length)
   return { pos, beds: take(3, 1), nor: take(4, 3), color: take(7, 4), aux: take(11, 4), road, idx, more }

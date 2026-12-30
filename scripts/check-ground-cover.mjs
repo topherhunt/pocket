@@ -4,7 +4,7 @@
 import { CoverGround, decodeCover } from '../src/content/cover-ground.js'
 import THREE from '../src/three-instance.js'
 import { CAPS, FADING, LOOKS, gather, gathering, halfPebble, squareOf } from '../src/content/cover-view.js'
-import { CoverLand, pavedBy, squareFrom } from '../src/content/cover-brief.js'
+import { CoverLand, vergeOf, squareFrom } from '../src/content/cover-brief.js'
 import { PROP_FADE_SECONDS } from '../src/material.js'
 import { COVER, STRIDE, coverSquare, standsOf } from '../src/content/cover.js'
 import { rand2, rng } from '../src/v16/noise.js'
@@ -17,7 +17,7 @@ const { packs, trees, boulders, sizes, trodden, roads: { lines } } = await place
 check(packs.every((p) => { const now = p.ground.mask(trodden), was = masks.get(p.name); return was.stamp === p.stamp && Buffer.from(was.bytes).equals(Buffer.from(now.bytes)) }), 'the baked ground mask is the one the terrain gives now', 'if not: node scripts/bake-content.mjs')
 
 const GREY = 0.5
-const ground = new CoverGround(packs.map((p, s) => { const mask = masks.get(p.name); return { index: p.ground.index, land: file(`${p.name}/land.bin`), mask, floor: () => [GREY, GREY, GREY], light: () => [1, 1], owns: (x, z) => sectorAt(x, z) === s } }), pavedBy(lines))
+const ground = new CoverGround(packs.map((p, s) => { const mask = masks.get(p.name); return { index: p.ground.index, land: file(`${p.name}/land.bin`), mask, floor: () => [GREY, GREY, GREY], light: () => [1, 1], owns: (x, z) => sectorAt(x, z) === s } }), vergeOf(lines))
 const world = { ground, stands: standsOf(trees, boulders, sizes), ...LOOKS }
 
 // Squares SIDE m a side over open floor, as many of each biome but the swamp, which has little that is dry.
@@ -58,7 +58,9 @@ const thick = (name) => {
 for (const b of PATCHY) { const t = thick(b); check(t.wall > 2 * t.open && t.tree > 2 * t.open && t.open > 0.02, `${b}: grass gathers along walls and under trees, with patches in the open`, `${t.wall.toFixed(2)}, ${t.tree.toFixed(2)} and ${t.open.toFixed(2)} a square metre`) }
 
 const all = plots.flatMap((p) => Object.values(p.has).flat()), wayTo = (o) => ground.at(o.x, o.z).way, plants = all.filter((o) => o.kind !== 'pebble')
-check(plants.every((o) => wayTo(o) >= { grass: 0.7, fern: 1.2, bush: 2.4 }[o.kind]), 'no plant stands on a way')
+const verge = (o) => ground.verge(o.x, null, o.z), beside = plants.filter((o) => verge(o) < 1).length
+check(plants.every((o) => verge(o) >= 0), 'no plant stands on the stones of a road or a house path', `${beside} within a metre of them`)
+check(plants.every((o) => (o.kind === 'grass' && verge(o) < Infinity) || wayTo(o) >= { grass: 0.7, fern: 1.2, bush: 2.4 }[o.kind]), 'nor on a bare trodden way, but for grass by a road')
 check(plants.every((o) => o.y > 1.5), 'no plant stands in the sea or on its beach')
 const s = [0, 0, 0, 0], off = all.filter((_, k) => k % 7 === 0).map((o) => { const g = ground.at(o.x, o.z); return Math.abs(packs[ground.packs.indexOf(g.pack)].ground.height(o.x, o.z) - o.y) }).sort((a, b) => a - b)
 check(off[Math.floor(off.length * 0.99)] < 0.1, 'it all stands on the drawn ground', `99 in 100 within ${off[Math.floor(off.length * 0.99)].toFixed(3)} m`)
@@ -86,7 +88,7 @@ check(JSON.stringify(a) === JSON.stringify(plots[0].has.grass) && JSON.stringify
     read: (x, z) => { const u = Math.min(map.w - 1, Math.max(0, (x - map.x0) / map.res)), v = Math.min(map.h - 1, Math.max(0, (z - map.z0) / map.res)), i = Math.floor(u), j = Math.floor(v), [p, q, r, s] = [at(i, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1)]; return [0, 1, 2].map((c) => ((p[c] * (1 - u + i) + q[c] * (u - i)) * (1 - v + j) + (r[c] * (1 - u + i) + s[c] * (u - i)) * (v - j)) / 255) },
   } }
   const held = packs.map((p, s) => { const { index } = p.ground, floor = speck(index.map, 40), light = speck(index.map, 50); return { index, land: file(`${p.name}/land.bin`), mask: masks.get(p.name), floor, light, owns: (x, z) => sectorAt(x, z) === s } }), as = (way) => held.map((h) => ({ ...h, floor: h.floor[way], light: h.light[way] }))
-  const land = new CoverLand(as('cut'), world.stands, lines), here = { ...world, ground: new CoverGround(as('read'), pavedBy(lines)) }, spots = plots.filter((_, k) => k % 9 === 0).map((p) => [(p.i + 0.5) * SIDE, (p.j + 0.5) * SIDE])
+  const land = new CoverLand(as('cut'), world.stands, lines), here = { ...world, ground: new CoverGround(as('read'), vergeOf(lines)) }, spots = plots.filter((_, k) => k % 9 === 0).map((p) => [(p.i + 0.5) * SIDE, (p.j + 0.5) * SIDE])
   const borders = []
   for (let x = -2000; x < 2000; x += 40) for (let z = -2000; z < 2000; z += 40) if (sectorAt(x, z) !== sectorAt(x + 8, z) && ground.at(x, z) && ground.at(x + 8, z)) borders.push([x + 4, z])
   let same = 0, seen = 0
