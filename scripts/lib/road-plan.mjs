@@ -1,6 +1,7 @@
 // The roads of v19's island: which villages are joined, along which of the walk graph's ways, where the roads fork, and the signposts there. Works on what groundPacks() says; writes nothing. Design: design/pocket/27-placing-content.md "Roads".
 import { HALF_WIDTH, RoadLines } from '../../src/content/road-lines.js'
 import { joinGraph } from './land-survey.mjs'
+import { rounded } from './round-line.mjs'
 
 const STEEP = 0.25 // a rise of this much a metre doubles what a metre costs
 const BUILT = 60 // what a plank, bridge, ladder or tunnel costs besides its length
@@ -8,6 +9,7 @@ const LAID = 0.45 // what a metre costs where a road already runs, so that roads
 const DETOUR = 1.6 // two villages already joined by road within this many times the shortest walk get none of their own
 const SPARE = 1.3 // a stretch whose ends are joined without it within this many times its length is taken up
 const STEP = 1.5, STRAY = 1.1, HOLD = 0.35, ROUNDS = 24 // smoothing: metres between a road's points, how far one may leave the way it follows, in the country and in a village, and how often each is drawn toward its neighbours' middle
+const ROUND = { country: { radius: 14, off: 8 }, town: { radius: 4, off: 3 } } // the tightest a road should turn (m), and how far a corner may leave its way for that
 const GAP = 3 // what a metre costs between a way's end and the middle of its room: a pack's margin has its own middles for its neighbour's rooms
 const TOWN = 60, EXIT = 42, NEXT = 25 // m round a plaza that are its village's; how far out the signpost on a road that leaves it stands, and how near that a fork's does instead
 const POST = 0.6 // half a signpost's foot (m)
@@ -158,11 +160,14 @@ export function planRoads(packs, villages, sectorAt, free) {
   const rough = (x, z) => (free(x, z, HALF_WIDTH + 0.5) ? 1 : 8) * ([[2, 0], [-2, 0], [0, 2], [0, -2]].every(([u, v]) => floorAt(x + u, z + v) !== null) ? 1 : 3)
   const inTown = (x, z) => villages.some((v) => Math.hypot(v.x - x, v.z - z) < TOWN)
   const may = (x, z, [hx, hy, hz]) => { const stray = inTown(hx, hz) ? HOLD : STRAY, y = Math.hypot(x - hx, z - hz) <= stray ? floorAt(x, z) : null; return y !== null && Math.abs(y - hy) < 1.2 && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([u, v]) => floorAt(x + u, z + v) !== null) }
+  const wide = (x, z, [hx, , hz], y) => { const top = Math.hypot(x - hx, z - hz) <= ROUND[inTown(hx, hz) ? 'town' : 'country'].off ? floorAt(x, z) : null; return top !== null && Math.abs(top - y) < 0.5 && free(x, z, HALF_WIDTH + 0.4) && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([u, v]) => floorAt(x + u, z + v) !== null) ? top : null }
+  // Wide bends first, then whatever they left tighter than any road should turn.
+  const eased = (line) => [([x, , z]) => ROUND[inTown(x, z) ? 'town' : 'country'].radius, () => ROUND.town.radius].reduce((l, radius) => rounded(l, { radius, step: STEP, may: wide }), line)
   const forks = new Map(), label = (n) => { if (n >= first) return villages[n - first].id; if (!forks.has(n)) forks.set(n, forks.size); return forks.get(n) }
   const runs = stretches(edges, laid, new Set(towns)), roads = runs.map((s) => {
     const line = []
     for (const [e, fore] of s.edges) { const p = fore ? edges[e].pts : [...edges[e].pts].reverse(), last = line.at(-1); if (last) line.push(...(Math.hypot(last[0] - p[0][0], last[2] - p[0][2]) > 1 ? walked(last, p[0], floorAt, rough) : [p[0]]).slice(1)); line.push(...p.slice(last ? 1 : 0)) }
-    return { from: label(s.a), to: label(s.b), long: s.long, built: s.edges.filter(([e]) => edges[e].built).length, pts: smoothed(line, may).flatMap(([x, y, z]) => { const top = floorAt(x, z); return [x, top !== null && Math.abs(top - y) < 1.2 ? top : y, z] }) }
+    return { from: label(s.a), to: label(s.b), long: s.long, built: s.edges.filter(([e]) => edges[e].built).length, pts: eased(smoothed(line, may).map(([x, y, z]) => { const top = floorAt(x, z); return [x, top !== null && Math.abs(top - y) < 1.2 ? top : y, z] })).flat() }
   })
 
   // A signpost at each fork, and where each road leaves a village, off the roads and on floor.

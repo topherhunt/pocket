@@ -28,6 +28,7 @@
     {"n":26,"date":"2026-12-23","note":"The claw tree hung with moss","ids":["dead-claw-mossy"]},
     {"n":27,"date":"2026-12-29","note":"The Leafkin buildings, the alchemist first","ids":["leafkin-alchemist","leafkin-barrel-house","leafkin-elder-hall","leafkin-face-house","leafkin-hat-house","leafkin-inn","leafkin-kettle-house","leafkin-log-house","leafkin-shield-house","leafkin-spoon-house","leafkin-trading-post"]},
     {"n":28,"date":"2026-12-29","note":"Leafkin village props","ids":["leafkin-bark-marker","leafkin-bucket-scarecrow","leafkin-creature-bed","leafkin-mushroom-basket","leafkin-mushroom-lamp","leafkin-mushroom-rack","leafkin-root-fence","leafkin-singing-stone","leafkin-stump-well","leafkin-teapot-planter","leafkin-toadstool-seat","leafkin-treasure-heap"]},
-    {"n":29,"date":"2026-12-29","note":"Windsworn village buildings and the nest buttress","ids":["windsworn-alchemist","windsworn-bud-house","windsworn-buttress","windsworn-flop-house","windsworn-gale-house","windsworn-gourd-house","windsworn-great-roost","windsworn-hook-house","windsworn-inn","windsworn-patched-house","windsworn-perch-tower","windsworn-trading-post","windsworn-twin-house","windsworn-waist-house"]}
+    {"n":29,"date":"2026-12-29","note":"Windsworn village buildings and the nest buttress","ids":["windsworn-alchemist","windsworn-bud-house","windsworn-buttress","windsworn-flop-house","windsworn-gale-house","windsworn-gourd-house","windsworn-great-roost","windsworn-hook-house","windsworn-inn","windsworn-patched-house","windsworn-perch-tower","windsworn-trading-post","windsworn-twin-house","windsworn-waist-house"]},
+    {"n":30,"date":"2026-12-30","note":"The town signpost split into a bare post and its arrow","ids":["sign-board","sign-post"]}
   ]
 }

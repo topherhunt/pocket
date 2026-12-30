@@ -29,6 +29,8 @@ export const TOWN_PROPS = {
   handcart: { size: 2.4 },
   'water-trough': { size: 1.8 },
   'town-signpost': { size: 2.4 },
+  'sign-post': { size: 2.9 },
+  'sign-board': { size: 1.4 },
   'quest-board': { size: 2.6 },
   'hay-bale': { size: 1.1 },
   'inn-table': { size: 2.0 },

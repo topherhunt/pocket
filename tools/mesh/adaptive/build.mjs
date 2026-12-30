@@ -17,6 +17,7 @@ import { BUILDING_TEX_PX, shipTexPx } from '../../props/gen/prop-roster.mjs'
 import { BUILDINGS, SPECS } from '../../props/gen/specs.mjs'
 import { writeLowSource } from '../../props/gen/source.mjs'
 import { hinge } from './hinge.mjs'
+import { recolour } from './recolour.mjs'
 import { glbJson as readJson, METHOD, stampGlb } from './stamp.mjs'
 import { FLORA, PLANT_PAGES, PLANT_TEX } from '../../trees/flora-species.js'
 import { batchOf } from '../../assets/batch.mjs'
@@ -60,7 +61,7 @@ const prop = id => {
     if (!b.doors?.length) throw new Error(`${id}: give its concept manifest entry doors, boxes in metres round each door and doorframe (still.py game_frame)`)
     const regions = ['doors', 'occluders', 'patches', 'panes', 'skirt'].flatMap(k => b[k] ? [`--${k}`, JSON.stringify(b[k])] : [])
     if (b.hangs) regions.push('--hangs')
-    return { ...at, kind: 'building', metres: ['--height', b.heightM], regions, tris: BUILDING_TRIS, shipTex: BUILDING_TEX_PX, pages: 2, out: `tmp/buildings/${id}` }
+    return { ...at, kind: 'building', metres: ['--height', b.heightM], regions, recolour: b.recolour, tris: BUILDING_TRIS, shipTex: BUILDING_TEX_PX, pages: 2, out: `tmp/buildings/${id}` }
   }
   const spec = SPECS.get(id)
   if (!(spec?.longestM > 0)) throw new Error(`${id}: no size -- give its concept manifest entry a longestM, its longest side in metres`)
@@ -171,7 +172,9 @@ function install(a) {
   const { rms, detail, fill } = JSON.parse(fs.readFileSync(path.join(ROOT, a.out, 'metrics.json'))).textures.mesh
   const built = path.join(ROOT, a.out, 'mesh.glb')
   if (a.spec?.hinge) hinge(built, a.spec.hinge, a.spec.longestM, a.shipTex)
-  stampGlb(built, path.join(ROOT, a.install), { rms, detail, fill })
+  const to = path.join(ROOT, a.install)
+  if (a.recolour) recolour(built, to, a.recolour)
+  stampGlb(a.recolour ? to : built, to, { rms, detail, fill })
 }
 
 const sep = process.argv.indexOf('--')

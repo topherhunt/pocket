@@ -4,10 +4,12 @@ export const guests = {
   trees: false,
   /** Which bake of the water's reflections it uses (scripts/v19-skyline.mjs). */
   skyline: 'skyline',
-  /** The page's roads: `{ pave(t), at(xyz, level), lines }`: a tile's ground split for them and where on a road points are (src/content/road-mesh.js), and their middles as line segments for the paths' overlay; null for none. */
+  /** The page's roads: `{ lines, tile(t) }`: their middles as line segments for the paths' overlay, and the baked tile that stands in for tile t where a road crosses it (src/content/road-ground.js), or null; null for none. */
   roads: null,
   /** Called once a frame before the scene draws, with `{ renderer, scene, camera, packs, owns(pack, x, z), sky, glsl, finished, loading }`. */
   frame: null,
+  /** What the page draws, `[[name, object], …]`, for the count of triangles and draw calls; null for none. */
+  parts: null,
   /** Called twice a second with the point of the ground under the cursor, or null. `sky.uSurvey` and `sky.uSurveyOn` of frame() colour the floors. */
   sees: null,
 }

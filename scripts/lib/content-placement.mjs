@@ -8,8 +8,10 @@ import { treeSizes } from '../../src/content/tree-sizes.js'
 import { loadFloraBank } from '../../src/props/flora-bank.js'
 import { BIOME_TREES, TREE_SCALE, buildNature } from '../../src/props/nature.js'
 import { HALF } from '../../src/v19/world.js'
-import { HALF_WIDTH, RoadLines } from '../../src/content/road-lines.js'
+import { encodeRoadGround } from '../../src/content/road-ground.js'
+import { HALF_WIDTH, PATH_HALF, RoadLines } from '../../src/content/road-lines.js'
 import { nameTowns } from '../../src/v2/layers/names.js'
+import { paver } from './road-ground.mjs'
 import { planRoads } from './road-plan.mjs'
 import { buildingKinds, layoutVillage, villageRoom } from './village-layout.mjs'
 
@@ -97,3 +99,16 @@ const stamped = (packs, what) => JSON.stringify({ stamps: Object.fromEntries(pac
 /** towns.json and roads.json, of `packs` and the villages or roads on them. */
 export const townsJson = ({ packs, villages }) => stamped(packs, { towns: villages.map((v) => ({ ...v, paths: v.paths.map((p) => ({ pts: p.pts.map((n) => +n.toFixed(2)) })) })) })
 export const roadsJson = ({ packs, roads: { roads, plazas, signs } }) => stamped(packs, { roads: roads.map((r) => ({ ...r, pts: r.pts.map((v) => +v.toFixed(2)) })), plazas, signs })
+
+/** Every road, house path and plaza there are stones on, as RoadLines. */
+export const stonesOf = ({ villages, roads: { roads, plazas } }) => new RoadLines({ roads: [...roads, ...villages.flatMap((v) => v.paths.map((p) => ({ ...p, half: PATH_HALF })))], plazas })
+/** road-ground.bin's bytes, and what is in it: `{ tiles, more, laid, square }`, the triangles added, those that wear stones, and those whose stones are laid flat rather than stretched. */
+export function roadGround({ packs, villages, roads }) {
+  const pave = paver(stonesOf({ villages, roads }), roads.plazas), sum = { tiles: 0, more: 0, laid: 0, square: 0 }
+  const list = packs.map(({ name }) => {
+    const land = file(`${name}/land.bin`), out = []
+    for (const t of json(`${name}/index.json`).tiles) { const r = pave(t, land); if (!r) continue; out.push({ at: t.at, ...r }); sum.tiles++; sum.more += r.more; sum.laid += r.laid; sum.square += r.square }
+    return [name, out]
+  })
+  return { ...sum, bytes: encodeRoadGround(Object.fromEntries(packs.map((p) => [p.name, p.stamp])), list) }
+}

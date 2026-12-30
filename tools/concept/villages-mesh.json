@@ -1238,6 +1238,7 @@
     {
       "id": "desert-alchemist",
       "heightM": 7.8,
+      "recolour": {"from": "305286", "to": "304b66"},
       "doors": [{"x": [-1.25,0.16], "y": [0,2.18], "z": [1.26,2.96]}],
       "from": {
         "image": "villages-desert/desert-tents-alchemist.jpg",

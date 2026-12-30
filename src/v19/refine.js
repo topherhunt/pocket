@@ -16,12 +16,12 @@ function lumps(x, y, z, seed) {
 }
 
 /**
- * t: a tile of the pack, land: its buffer. Returns { ground: how many indices the ground now has, idx, pos, nor, color, aux, beds }: pos in metres from the tile's corner (x, y0, z).
+ * t: a tile of the pack, land: its buffer. Returns { ground: how many indices the ground now has, idx, pos, nor, color, aux, beds, road }: pos in metres from the tile's corner (x, y0, z); road, if the tile has one (guests.js), as it holds it.
  */
 export function refine(t, land) {
   const raw = new Uint16Array(land, t.at, t.nv * 4), rn = new Int8Array(land, t.at + t.nv * 8, t.nv * 4), rc = new Uint8Array(land, t.at + t.nv * 12, t.nv * 4), ra = new Uint8Array(land, t.at + t.nv * 16, t.nv * 4), ri = new Uint16Array(land, t.at + t.nv * 20, t.ni)
   const wide = t.s * 1.25, tall = Math.max(t.y1 - t.y0, 1e-3), P = [], B = [], held = [], geo = [], at = new Map() // by point of the mesh; geo: the point under each vertex
-  const F = [], color = [], aux = [], beds = [] // F: each normal as baked; beds: position's fourth, how plainly the rock is bedded (paint.js)
+  const F = [], color = [], aux = [], beds = [], road = t.road && [...t.road] // F: each normal as baked; beds: position's fourth, how plainly the rock is bedded (paint.js)
   for (let v = 0; v < t.nv; v++) {
     const key = raw[v * 4] + raw[v * 4 + 1] * 65536 + raw[v * 4 + 2] * 4294967296
     let g = at.get(key)
@@ -91,6 +91,7 @@ export function refine(t, land) {
       // color.a and aux.b are the roots of distances (edges.js).
       const root = (l, q) => Math.sqrt((l[a * 4 + q] ** 2 + l[b * 4 + q] ** 2) / 2)
       for (let q = 0; q < 4; q++) { color.push(q === 3 ? root(color, 3) : (color[a * 4 + q] + color[b * 4 + q]) / 2); aux.push(q === 2 ? root(aux, 2) : (aux[a * 4 + q] + aux[b * 4 + q]) / 2) }
+      if (road) for (let q = 0; q < 4; q++) road.push((road[a * 4 + q] + road[b * 4 + q]) / 2)
       return o
     }
     for (let f = 0; f < nt; f++) {
@@ -138,5 +139,5 @@ export function refine(t, land) {
   const pos = new Float32Array(nv * 3), idx = new Uint32Array(t.ni - (t.is[2] - t.is[1]) + I.length)
   for (let v = 0; v < nv; v++) for (let q = 0; q < 3; q++) pos[v * 3 + q] = P[geo[v] * 3 + q]
   idx.set(ri.subarray(0, t.is[1])); idx.set(I, t.is[1]); idx.set(ri.subarray(t.is[2]), t.is[1] + I.length)
-  return { ground: I.length, idx, pos, nor, color: new Uint8Array(color), aux: new Uint8Array(aux), beds: new Float32Array(beds) }
+  return { ground: I.length, idx, pos, nor, color: new Uint8Array(color), aux: new Uint8Array(aux), beds: new Float32Array(beds), road: road && new Int16Array(road) }
 }

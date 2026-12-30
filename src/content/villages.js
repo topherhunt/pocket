@@ -1,4 +1,4 @@
-// The human villages drawn (laid out by scripts/lib/village-layout.mjs, baked to public/world-v19/towns.json): a village's buildings are one merged mesh, footings and all, which draws those within NEAR of her, and each of the rest is a card in the shared pool; its props are world/wrecks.js's and the roads' signposts signposts.js's. Design: design/pocket/27-placing-content.md.
+// The human villages drawn (laid out by scripts/lib/village-layout.mjs, baked to public/world-v19/towns.json): a village's buildings are one merged mesh, footings and all, which draws those within NEAR of her, and each of the rest is a card in the shared pool; its props are village-props.js's and the roads' signposts signposts.js's. Design: design/pocket/27-placing-content.md.
 import THREE from '../three-instance.js'
 import { createPropMaterial } from '../material.js'
 import { photograph } from '../props/card-cache.js'
@@ -8,8 +8,9 @@ import { loadCritterGlb } from '../v2/render/critters.js'
 import { ladderGeometries } from '../v2/render/gen-props.js'
 import { CROWN_VIEW, cardPicture } from '../v2/render/shared-cards.js'
 import { mapArray } from '../v2/render/town-props.js'
-import { Wrecks } from '../game/world/wrecks.js'
+import { PartedMesh } from './parted-mesh.js'
 import { Signposts } from './signposts.js'
+import { VillageProps } from './village-props.js'
 
 const NEAR = 60, FAR = 1500, HYSTERESIS = 4 // metres to a house: its mesh within, and its card out to; and how much further a mesh stays than it comes
 const PREBUILD = 300, EVICT = 420 // metres to a village's edge: its mesh is made within, and let go past
@@ -109,7 +110,8 @@ export class Villages {
       material.alphaTest = 0
       biomes.set(biome, { kinds, material, footing: { layer: maps.length - 1, tint: new THREE.Color(tint).toArray() }, stilts: STILTS.has(biome) })
     }
-    const props = await Wrecks.groups(scene, { ground: { surface }, renderer, name: 'village-props', groups: towns.map((t) => ({ id: t.id, x: t.x, z: t.z, pieces: t.props.map((p) => ({ ...p, roll: 0, sink: 0.02 })) })) })
+    const props = await VillageProps.create({ renderer, cards, towns, surface })
+    cards.upload()
     return new Villages(cards, towns, biomes, props, await Signposts.create({ signs, towns, surface }))
   }
 
@@ -119,14 +121,15 @@ export class Villages {
     this.posts = posts
     this.group = new THREE.Group()
     this.group.name = 'villages'
-    this.group.add(posts.group)
+    this.houses = new THREE.Group()
+    this.group.add(this.houses, props.group, posts.group)
     this.towns = towns.map((t) => {
       const { kinds } = biomes.get(t.biome), reach = Math.max(...t.buildings.map((b) => Math.hypot(b.x - t.x, b.z - t.z) + Math.hypot(b.hx, b.hz)))
       const houses = t.buildings.map((b) => {
         const kind = kinds.get(b.id), size = b.height / kind.tall
         return { ...b, kind, size, matrix: new THREE.Matrix4().makeScale(b.mirrored ? -size : size, size, size).setPosition(b.x, b.y, b.z), card: -1, cardAt: -1, cardSeen: 0, near: false, drawn: false, from: 0, count: 0 }
       })
-      return { ...t, reach, houses, mesh: null, index: null, building: null }
+      return { ...t, reach, houses, mesh: null, building: null }
     })
     this.rung = new CardRung(cards, 'villages', this.towns.reduce((n, t) => n + t.houses.length, 0), 'villages-card')
     this.white = new THREE.Color(1, 1, 1)
@@ -134,54 +137,37 @@ export class Villages {
     this.busyUntil = 0
   }
 
-  get materials() { return [...[...this.biomes.values()].map((b) => b.material), this.posts.material, ...[...this.props.sides.values()].flatMap((e) => e.materials)] }
+  get materials() { return [...[...this.biomes.values()].map((b) => b.material), this.posts.material, ...this.props.materials] }
 
-  set visible(on) { this.group.visible = on; this.props.setShown(on) }
+  set visible(on) { this.group.visible = on }
 
-  /** Once a frame, `now` in ms: looks again only when she has moved a metre or something is still swapping, and adds one house a frame to a village being built. */
+  /** Once a frame, `now` in ms: looks again only when she has moved a metre or something is still swapping, and adds one house, or some props, a frame to a village being built. */
   update(head, now) {
     const building = this.towns.find((t) => t.building)
     if (building?.building.next().done) building.building = null
     if (this.last.distanceToSquared(head) > 1) { this.last.copy(head); this.busyUntil = now + 2000 }
     if (now > this.busyUntil && !building) return
     this.rung.begin()
+    this.props.begin()
     for (const t of this.towns) {
       const edge = Math.hypot(t.x - head.x, t.z - head.z) - t.reach
       if (!t.mesh && !t.building && edge < PREBUILD) t.building = this.#build(t)
-      if (t.mesh && edge > EVICT) { this.group.remove(t.mesh); t.mesh.geometry.dispose(); t.mesh = t.index = null; for (const h of t.houses) h.drawn = false }
+      if (t.mesh && edge > EVICT) { t.mesh.dispose(); t.mesh = null; this.props.drop(t.id) }
       if (edge > FAR) continue
       for (const h of t.houses) {
         const away = Math.hypot(h.x - head.x, h.z - head.z)
         h.near = away < NEAR + (h.near ? HYSTERESIS : 0)
         const mesh = h.near && t.mesh !== null, whole = mesh || away > FAR || (this.rung.on(h, h.kind.slot, h.matrix, this.white) && this.rung.whole(h))
-        if (t.mesh) this.#draw(t, h, mesh || (h.drawn && !whole))
+        if (t.mesh) t.mesh.draw(h, mesh || (h.drawn && !whole))
       }
-      if (t.mesh) this.#span(t)
+      this.props.update(t.id, head)
     }
     this.rung.end()
-    this.props.update(head.x, head.z)
+    this.props.end()
     this.posts.update(head)
   }
 
-  /** Puts house `h`'s triangles in its village's mesh, or empties their place there. */
-  #draw(t, h, on) {
-    if (h.drawn === on) return
-    h.drawn = on
-    const index = t.mesh.geometry.index
-    if (on) index.array.set(t.index.subarray(h.from, h.from + h.count), h.from)
-    else index.array.fill(0, h.from, h.from + h.count)
-    index.addUpdateRange(h.from, h.count)
-    index.needsUpdate = true
-  }
-
-  /** Draws a village's mesh from its first house in it to its last. */
-  #span(t) {
-    const drawn = t.houses.filter((h) => h.drawn)
-    t.mesh.visible = drawn.length > 0
-    if (drawn.length) t.mesh.geometry.setDrawRange(drawn[0].from, drawn.at(-1).from + drawn.at(-1).count - drawn[0].from)
-  }
-
-  /** Merges a village's houses and footings into one mesh, a house a step, with none of them drawn. */
+  /** Merges a village's houses and footings into one mesh, a house a step, and then its props, with none of them drawn. */
   *#build(t) {
     const { material, footing, stilts } = this.biomes.get(t.biome), parts = []
     for (const h of t.houses) {
@@ -209,19 +195,13 @@ export class Villages {
       p.h.count = o - p.h.from
       if (p.layer === footing.layer) yield
     }
-    const geometry = new THREE.BufferGeometry()
-    for (const [name, array, size] of [['position', pos, 3], ['normal', nrm, 3], ['uvProj', uv, 2], ['texLayer', layer, 1], ['color', color, 3]]) geometry.setAttribute(name, new THREE.BufferAttribute(array, size))
-    geometry.setIndex(new THREE.BufferAttribute(new Uint32Array(index.length), 1))
-    t.index = index
-    geometry.computeBoundingSphere()
-    t.mesh = new THREE.Mesh(geometry, material)
-    t.mesh.name = t.id
-    t.mesh.visible = false
-    this.group.add(t.mesh)
+    t.mesh = new PartedMesh(t.id, [['position', pos, 3], ['normal', nrm, 3], ['uvProj', uv, 2], ['texLayer', layer, 1], ['color', color, 3]], index, t.houses, material)
+    this.houses.add(t.mesh.mesh)
+    yield* this.props.build(t.id)
   }
 
   get stats() {
-    const drawn = this.towns.flatMap((t) => t.houses.filter((h) => h.drawn)), tris = (g) => (g?.index?.count ?? 0) / 3
-    return { villages: this.towns.length, houses: this.towns.reduce((n, t) => n + t.houses.length, 0), near: this.towns.filter((t) => t.houses.some((h) => h.drawn)).map((t) => t.id), meshes: drawn.length, triangles: drawn.reduce((n, h) => n + h.count / 3, 0) + this.props.group.children.reduce((n, m) => n + tris(m.geometry), 0), cards: this.rung.held.size, props: this.props.stats }
+    const drawn = this.towns.flatMap((t) => t.houses.filter((h) => h.drawn))
+    return { villages: this.towns.length, houses: this.towns.reduce((n, t) => n + t.houses.length, 0), near: this.towns.filter((t) => t.houses.some((h) => h.drawn)).map((t) => t.id), meshes: drawn.length, triangles: drawn.reduce((n, h) => n + h.count / 3, 0), cards: this.rung.held.size, props: this.props.stats }
   }
 }

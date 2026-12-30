@@ -1,10 +1,12 @@
 // The cobbled path from each house's door to the nearest road or plaza of its village: over a grid, the cheapest way for a cost that wanders, with a path already laid costing little, so that they run together where they can. Design: design/pocket/27-placing-content.md "The villages".
 import { noise2 } from '../../src/v16/noise.js'
+import { rounded } from './round-line.mjs'
 
 const WANDER = 8, WIND = 2.2 // m between a path's bends, and how much more than the best ground the worst costs
 const LAID = 0.3 // what a metre costs where a path already runs
 const CLIMB = 3, STEEP = 0.6, SCRAMBLE = 20 // what a metre up costs besides, and past STEEP metres up a metre how much more each costs
 export const WALL = 2 // metres up a metre that no path climbs
+const TIGHT = 2 // m: the tightest a path should turn
 const STEP = 1, ROUNDS = 14 // smoothing: metres between a path's points, and how often each is drawn toward its neighbours' middle
 
 /**
@@ -46,9 +48,9 @@ export function housePaths({ n, res, x0, z0, top }, { shut, dear, goal, doors })
     if (!by) { paths[i] = null; continue }
     const line = [out(0.15), out(0.7)]
     for (let k = start; k >= 0; k = by[k]) { line.push(where(k)); if (laid[k]) break }
-    const pts = smoothed(line, (a, b) => cost[cell(a, b)] < Infinity)
-    for (let p = 1; p < pts.length; p++) for (let f = 0; f <= 1; f += 0.2) laid[cell(pts[p - 1][0] + (pts[p][0] - pts[p - 1][0]) * f, pts[p - 1][1] + (pts[p][1] - pts[p - 1][1]) * f)] = 1
-    paths[i] = { pts: pts.flatMap(([a, b]) => [a, top[cell(a, b)], b]) }
+    const pts = rounded(smoothed(line, (a, b) => cost[cell(a, b)] < Infinity).map(([a, b]) => [a, top[cell(a, b)], b]), { radius: () => TIGHT, step: STEP, may: (a, b, home, y) => (cost[cell(a, b)] < Infinity && Math.abs(top[cell(a, b)] - y) < WALL * res ? top[cell(a, b)] : null) })
+    for (let p = 1; p < pts.length; p++) for (let f = 0; f <= 1; f += 0.2) laid[cell(pts[p - 1][0] + (pts[p][0] - pts[p - 1][0]) * f, pts[p - 1][2] + (pts[p][2] - pts[p - 1][2]) * f)] = 1
+    paths[i] = { pts: pts.flat() }
   }
   return paths
 }

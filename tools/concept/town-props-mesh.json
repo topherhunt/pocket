@@ -109,6 +109,30 @@
       "prompt": "A 2.4 m tall road signpost: one sturdy, slightly crooked round timber post with a small pointed cap on top, and one long, thick wooden arrow board fixed across it near the top, pointing to the right, its point cut as a chunky arrowhead and its tail cut in a notch. The arrow board's face is plain smooth pale cream-painted wood with a thick weathered brown painted border, and it is completely blank. A few stones are heaped round the post's foot."
     },
     {
+      "id": "sign-post",
+      "tris": 450,
+      "group": "Signs",
+      "scope": "every biome",
+      "name": "Signpost, bare",
+      "longestM": 2.9,
+      "aspect": "3:4",
+      "about": "The town signpost's post without its arrow, whole by itself: one stands at every fork and wherever a road leaves a town, with a sign-board for each way.",
+      "intent": "Cut from the town signpost's own mesh by tools/props/gen/signpost.py, its front made from its back where the arrow hid it.",
+      "prompt": "None of its own: cut from town-signpost."
+    },
+    {
+      "id": "sign-board",
+      "tris": 300,
+      "group": "Signs",
+      "scope": "every biome",
+      "name": "Signpost arrow",
+      "longestM": 1.4,
+      "aspect": "4:3",
+      "about": "The town signpost's arrow by itself, blank on both faces: any number hang on one sign-post, each turned down its road, with the town's name drawn on by the game.",
+      "intent": "Cut from the town signpost's own mesh by tools/props/gen/signpost.py, its back made from its face.",
+      "prompt": "None of its own: cut from town-signpost."
+    },
+    {
       "id": "quest-board",
       "tris": 800,
       "group": "Signs",

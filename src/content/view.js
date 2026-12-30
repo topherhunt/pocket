@@ -14,7 +14,7 @@ import { CoverGround, decodeCover } from './cover-ground.js'
 import { Cover } from './cover-view.js'
 import { standsOf } from './cover.js'
 import { PATH_HALF, RoadLines } from './road-lines.js'
-import { pave, reachOn, roadAt } from './road-mesh.js'
+import { decodeRoadGround } from './road-ground.js'
 import { SurveyView } from './survey-view.js'
 import { treeSizes } from './tree-sizes.js'
 import { Villages } from './villages.js'
@@ -65,6 +65,7 @@ airButton.addEventListener('click', () => { aurora = !aurora; setAir() })
 airBar.append(airButton)
 line.after(airBar)
 const survey = new SurveyView(airBar)
+guests.parts = () => [['trees', trees?.group], ['boulders', boulders?.group], ['grass and cover', cover?.group], ['houses', villages?.houses], ['props', villages?.props.group], ['signposts', villages?.posts.group], ['far cards', trees?.photos.cards.group]].filter(([, o]) => o)
 guests.sees = (point) => survey.sees(point)
 let surveyed = false
 guests.frame = (view) => { if (!surveyed && !view.loading) { surveyed = true; survey.start(view) } }
@@ -78,16 +79,12 @@ if (q.get('trees') !== '0') {
   line.textContent = 'trees: loading'
   const art = await loadTreeArt()
   const baked = async (name) => { const r = await fetch(`/world-v19/${name}`); if (!r.ok) fail(`no ${name} is baked (${r.status})`); return r.arrayBuffer() }
-  const [placed, masks, relief, towns, laid] = await Promise.all([baked('content.bin').then(decodePlaced), baked('cover.bin').then(decodeCover), baked('relief.bin').then((b) => new Relief(new Int16Array(b), HALF)), ...['towns.json', 'roads.json'].map((n) => baked(n).then((b) => JSON.parse(new TextDecoder().decode(b))))]), sizes = treeSizes(art.species)
+  const [placed, masks, relief, paved, towns, laid] = await Promise.all([baked('content.bin').then(decodePlaced), baked('cover.bin').then(decodeCover), baked('relief.bin').then((b) => new Relief(new Int16Array(b), HALF)), baked('road-ground.bin').then(decodeRoadGround), ...['towns.json', 'roads.json'].map((n) => baked(n).then((b) => JSON.parse(new TextDecoder().decode(b))))]), sizes = treeSizes(art.species)
   const lines = q.get('roads') === '0' ? null : new RoadLines({ roads: [...laid.roads, ...towns.towns.flatMap((t) => t.paths.map((p) => ({ ...p, half: PATH_HALF })))], plazas: laid.plazas })
   if (lines) {
     const segments = laid.roads.flatMap(({ pts }) => pts.flatMap((v, i) => (i < 3 ? [] : i % 3 ? [] : [pts[i - 3], pts[i - 2] + 0.6, pts[i - 1], v, pts[i + 1] + 0.6, pts[i + 2]])))
-    roads = { km: laid.roads.reduce((s, r) => s + r.long, 0) / 1000, signs: laid.signs.length, tiles: 0, ms: 0, most: 0, triangles: 0 }
-    guests.roads = {
-      lines: segments,
-      at: (xyz, level) => roadAt(lines, xyz, reachOn(level)),
-      pave: (t) => { const from = performance.now(), out = pave(lines, t, t.land), ms = performance.now() - from; if (out) { roads.tiles++; roads.ms += ms; roads.most = Math.max(roads.most, ms); roads.triangles += out.more / 3 } return out },
-    }
+    roads = { km: laid.roads.reduce((s, r) => s + r.long, 0) / 1000, signs: laid.signs.length }
+    guests.roads = { lines: segments, tile: (t) => paved.tiles.get(t.pack.name)?.get(t.at)?.lay(t, t.land) ?? null }
   }
   /** Cuts squares out of one of a pack's maps, its `image`, for CoverLand. */
   const desk = new OffscreenCanvas(96, 96).getContext('2d', { willReadFrequently: true })
@@ -112,6 +109,7 @@ if (q.get('trees') !== '0') {
   const settle = async ({ packs, owns, scene, renderer, sky, glsl }) => {
     if (packs.some((k) => towns.stamps[k.name] !== stampOf(k.index))) fail('the villages were not laid out on the ground as it is now')
     if (packs.some((k) => laid.stamps[k.name] !== stampOf(k.index))) fail('the roads were not laid on the ground as it is now')
+    if (packs.some((k) => paved.stamps[k.name] !== stampOf(k.index))) fail('the ground under the roads was not baked on the ground as it is now')
     const ground = new CoverGround(packs.map((k) => ({ index: k.index, land: k.land, owns: (x, z) => owns(k, x, z) }))), out = []
     const surface = (x, z) => { const pack = ground.packs.find((p) => p.owns(x, z)); if (!pack || !ground.surface(pack, x, z, out)) throw new Error(`content: a village's prop at ${x}, ${z} has no ground`); return out[0] }
     const made = await Villages.create({ scene, renderer, cards: sharedCardsFor(scene), towns: towns.towns, signs: roads ? laid.signs : [], surface })

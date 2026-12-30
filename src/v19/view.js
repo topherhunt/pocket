@@ -15,6 +15,7 @@ import { makeBed, MURK } from './bed.js'
 import { makeOver, seaGeometry } from './surface.js'
 import { guests } from './guests.js'
 import { HALF_WIDTH } from '../content/road-lines.js'
+import { REPEAT, UNIT } from '../content/road-ground.js'
 
 const q = new URLSearchParams(location.search), first = q.get('w') ?? 's0'
 const hud = document.querySelector('#hud'), hudText = hud.querySelector('.qa-hud-text'), copyCam = hud.querySelector('.qa-copy-cam'), spinner = hud.querySelector('.qa-loading')
@@ -104,20 +105,19 @@ const TURF = 3
 const GRASS = 4 // the metres of one repeat of the short woodland grass (design/pocket/art/grass-tiles.html, Forest 1), the ground of forest, jungle and swamp
 const SOIL = ['grass', 'sand', 'grass', 'sand', 'grass', 'snow', 'sand', 'swamp'].map((n) => (n === 'grass' ? -1 : LAYER[n])) // the ground tile of each biome, in world.js order (-1: the grass); a beach is sand, and so is the canyon's floor), then of a lake's bed, and of a swamp's, whose browns are painted under the plain mottle
 const sectorMap = { uOwners: { value: null } }, tiles = { uTiles: { value: await loadGroundArray() } }
-// uMaps: 1 where the floor maps hold the ground's colour, 0 where the vertices do (a layer under the finished ground, where color.a is how bare the rock is), -1 on the rest of the island, which has no biome map either: only its rock is tiled; -2 on the sea's bed (bed.js), rock and sand. SWAP: half of a dithered change between two meshes, uSwap the share of pixels drawn, or if negative the share left out.
+// uMaps: 1 where the floor maps hold the ground's colour, 0 where the vertices do (a layer under the finished ground, where color.a is how bare the rock is), -1 on the rest of the island, which has no biome map either: only its rock is tiled; -2 on the sea's bed (bed.js), rock and sand. ROADS: for the tiles a road crosses, whose vertices say where on its stones they are (src/content/road-ground.js). SWAP: half of a dithered change between two meshes, uSwap the share of pixels drawn, or if negative the share left out.
 const landOf = () => new THREE.ShaderMaterial({
-  defines: guests.roads ? { ROADS: '' } : {}, defaultAttributeValues: { road: [0, 0] },
   uniforms: { ...shared, ...cobble, ...sectorMap, ...tint, ...tiles, ...canyonWalls, uGrass, uGrassMean, uFloor: { value: null }, uLight: { value: null }, uSoil: { value: null }, uSnow: { value: null }, uMaps: { value: 1 }, uMap: { value: new THREE.Vector4() }, uRes: { value: 1 }, uOwn: { value: -1 } },
   vertexShader: /* glsl */ `
     attribute vec4 color; attribute vec4 aux; attribute float beds;
     varying vec3 vPos; varying vec3 vNor; varying vec4 vCol; varying vec4 vAux; varying vec3 vTile; varying vec3 vRel; varying vec2 vEdge; varying vec2 vCanyon; // vRel: from the camera, as a face's slope read off vPos itself is speckled by rounding. vEdge: how far the ground is (edges.js). vCanyon: how much of the canyon's rock, and the height its beds are laid at
     #ifdef ROADS
-      attribute vec2 road; varying vec2 vRoad; // road-mesh.js roadAt
+      attribute vec4 road; varying vec4 vRoad;
     #endif
     ${NOISE}
     void main() {
       #ifdef ROADS
-        vRoad = road;
+        vRoad = road / vec4(${UNIT.map((u) => u.toFixed(1)).join(', ')});
       #endif
       vec4 w = modelMatrix * vec4(position, 1.0);
       #ifdef FINE
@@ -135,14 +135,13 @@ const landOf = () => new THREE.ShaderMaterial({
       uniform float uSwap;
     #endif
     #ifdef ROADS
-      uniform sampler2D uCobble; uniform vec3 uCobbleMean; varying vec2 vRoad;
-      // How much of the ground is a road's stone here, and that stone over its mean colour: whole along the middle, and thinning through the verge to scattered stones, its edge wavy. The stones are laid on the world, not along the road, whose metres stop at its ends and bunch at its bends, and so are stretched by the ground's slope alone.
+      uniform sampler2D uCobble; uniform vec3 uCobbleMean; varying vec4 vRoad;
+      // How much of the ground is a road's stone here, and that stone over its mean colour: whole along the middle, and thinning through the verge to scattered stones, its edge wavy. The stones run along the road, as the bake laid them; the waves of the edge are the world's, so they run on where two roads meet.
       vec4 cobbles() {
-        vec2 p = vPos.xz, wx = dFdx(vRel.xz), wy = dFdy(vRel.xz);
-        float off = vRoad.y - 1.0, side = abs(vRoad.x);
-        if (off < -0.001 || off > 12.0) return vec4(0.0);
-        if (off - side > max(1.2, 0.3 * exp2(vTile.z))) side = off; // between two roads, each on its own side, not across the middle of one
-        vec4 cob = textureGrad(uCobble, p / 3.0, wx / 3.0, wy / 3.0);
+        vec2 p = vPos.xz, s = vRoad.yx / ${REPEAT.toFixed(1)}, sx = dFdx(s), sy = dFdy(s);
+        float side = length(vec2(vRoad.z, max(vRoad.w, 0.0)));
+        if (side > 12.0) return vec4(0.0);
+        vec4 cob = textureGrad(uCobble, s, sx, sy);
         float hem = side / ${HALF_WIDTH.toFixed(2)} + 0.12 * sin(p.x * 0.71 + 1.3 * sin(p.y * 0.53)) + 0.07 * sin(p.x * 1.7 - p.y * 2.3), keep = smoothstep(0.75, 1.3, hem);
         return vec4(cob.rgb / uCobbleMean, max(1.0 - smoothstep(0.7, 0.95, hem), smoothstep(keep, keep + 0.15, cob.a * 2.0 - 1.0) * (1.0 - step(1.3, hem))) * smoothstep(0.5, 0.7, vNor.y));
       }
@@ -287,21 +286,18 @@ const FADE = 0.4, IN = { value: 0 }, OUT = { value: 0 }
 let shown = [], settled = [], change = null
 function tileMesh(t) {
   if (t.mesh) return t.mesh
-  const { pack } = t, b = t.land, nv = t.nv, o = t.at, g = new THREE.BufferGeometry(), r = guests.roads && !pack.layer && !t.back ? guests.roads.pave(t) : null
-  t.paved = r?.more ?? 0
-  if (r) {
-    for (const [name, array, size] of [['position', r.pos, 3], ['beds', r.beds, 1], ['normal', r.nor, 3], ['color', r.color, 4], ['aux', r.aux, 4], ['road', r.road, 2]]) g.setAttribute(name, new THREE.BufferAttribute(array, size))
-    g.setIndex(new THREE.BufferAttribute(r.idx, 1))
-  } else {
-    const pos = new THREE.InterleavedBuffer(new Uint16Array(b, o, nv * 4), 4)
-    g.setAttribute('position', new THREE.InterleavedBufferAttribute(pos, 3, 0, true)); g.setAttribute('beds', new THREE.InterleavedBufferAttribute(pos, 1, 3, true))
-    g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(b, o + nv * 8, nv * 4), 4, true))
-    g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(b, o + nv * 12, nv * 4), 4, true))
-    g.setAttribute('aux', new THREE.BufferAttribute(new Uint8Array(b, o + nv * 16, nv * 4), 4, true))
-    g.setIndex(new THREE.BufferAttribute(new Uint16Array(b, o + nv * 20, t.ni), 1))
-  }
+  t.laid = (guests.roads && !t.pack.layer && !t.back && guests.roads.tile(t)) || null
+  t.paved = t.laid ? t.laid.ni - t.ni : 0
+  const { pack } = t, { land: b, nv, at: o, ni } = t.laid ?? t, g = new THREE.BufferGeometry()
+  const pos = new THREE.InterleavedBuffer(new Uint16Array(b, o, nv * 4), 4)
+  g.setAttribute('position', new THREE.InterleavedBufferAttribute(pos, 3, 0, true)); g.setAttribute('beds', new THREE.InterleavedBufferAttribute(pos, 1, 3, true))
+  g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(b, o + nv * 8, nv * 4), 4, true))
+  g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(b, o + nv * 12, nv * 4), 4, true))
+  g.setAttribute('aux', new THREE.BufferAttribute(new Uint8Array(b, o + nv * 16, nv * 4), 4, true))
+  g.setIndex(new THREE.BufferAttribute(new Uint16Array(b, o + nv * 20, ni), 1))
+  if (t.laid) g.setAttribute('road', new THREE.BufferAttribute(t.laid.road, 4))
   g.boundingBox = new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(1, 1, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0.5, 0.5, 0.5), Math.sqrt(3) / 2)
-  const m = new THREE.Mesh(g, t.back ? pack.backs : pack.material), w = t.s * 1.25
+  const m = new THREE.Mesh(g, t.back ? pack.backs : groundOf(t)), w = t.s * 1.25
   m.position.set(t.x - t.s / 8, t.y0, t.z - t.s / 8); m.scale.set(w, Math.max(t.y1 - t.y0, 1e-3), w)
   m.visible = false; m.userData.tile = t; pack.group.add(m)
   return (t.mesh = m)
@@ -311,6 +307,10 @@ function tileMesh(t) {
 let fine = q.get('fine') === '1', near = Number(q.get('near') ?? 16)
 const SWAP = 0.5, LEAVE = 1.25
 const refined = new Set(), away = (t, p) => Math.hypot(Math.max(t.x - p.x, 0, p.x - t.x - t.s), Math.max(t.y0 - p.y, 0, p.y - t.y1), Math.max(t.z - p.z, 0, p.z - t.z - t.s))
+const ROADS = { ROADS: '' }, roadsOf = (t) => (t.laid ? ROADS : {})
+/** What a tile's ground wears: the stones cost the tiles without a road nothing. */
+const groundOf = (t) => (t.laid ? (t.pack.roads ??= variant(t.pack, ROADS)) : t.pack.material)
+const finely = (t) => (t.pack[t.laid ? 'fineRoads' : 'fine'] ??= variant(t.pack, { FINE: '', ...roadsOf(t) }))
 /** The pack's land material again with other defines or uniforms of its own; the rest of them stay shared. */
 function variant(pack, defines, uniforms = {}) {
   const m = landOf()
@@ -318,20 +318,21 @@ function variant(pack, defines, uniforms = {}) {
   return m
 }
 function fineMesh(t) {
-  const r = refine(t, t.land), g = new THREE.BufferGeometry(), at = (n, a, w, norm) => g.setAttribute(n, new THREE.BufferAttribute(a, w, norm))
+  const r = refine({ ...t, ...t.laid }, (t.laid ?? t).land), g = new THREE.BufferGeometry(), at = (n, a, w, norm) => g.setAttribute(n, new THREE.BufferAttribute(a, w, norm))
   at('position', r.pos, 3); at('normal', r.nor, 3); at('color', r.color, 4, true); at('aux', r.aux, 4, true); at('beds', r.beds, 1)
-  if (guests.roads) at('road', guests.roads.at(r.pos.map((v, i) => v + [t.x, t.y0, t.z][i % 3]), t.l), 2)
+  if (r.road) at('road', r.road, 4)
   g.setIndex(new THREE.BufferAttribute(r.idx, 1))
-  const { pack } = t, m = new THREE.Mesh(g, (pack.fine ??= variant(pack, { FINE: '' })))
+  const { pack } = t, m = new THREE.Mesh(g, finely(t))
   m.position.set(t.x, t.y0, t.z); m.userData.tile = t; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(t.s / 2, (t.y1 - t.y0) / 2, t.s / 2), Math.hypot(t.s, (t.y1 - t.y0) / 2, t.s)); pack.group.add(m); refined.add(t)
   t.fine = m; t.more = r.ground - (t.is[2] - t.is[1]); t.part = 0
-  t.swap ??= [variant(pack, { SWAP: '' }, { uSwap: { value: 0 } }), variant(pack, { SWAP: '', FINE: '' }, { uSwap: { value: 0 } })]
+  t.swap ??= [variant(pack, { SWAP: '', ...roadsOf(t) }, { uSwap: { value: 0 } }), variant(pack, { SWAP: '', FINE: '', ...roadsOf(t) }, { uSwap: { value: 0 } })]
 }
-function coarsen(t) { t.pack.group.remove(t.fine); t.fine.geometry.dispose(); t.fine = null; t.mesh.material = t.pack.material; refined.delete(t) }
-/** The pack's material for a tile going (-1) or coming (1): its ground's, its far sheet's (back) or its refined ground's (fine). */
-function fading(pack, kind, way) {
+function coarsen(t) { t.pack.group.remove(t.fine); t.fine.geometry.dispose(); t.fine = null; t.mesh.material = groundOf(t); refined.delete(t) }
+/** The material for a tile going (-1) or coming (1): its ground's, its far sheet's (back) or its refined ground's (fine). */
+function fading(t, kind, way) {
+  const { pack } = t
   pack.fades ??= {}
-  return (pack.fades[kind + way] ??= variant(pack, kind === 'fine' ? { SWAP: '', FINE: '' } : { SWAP: '' }, { uSwap: way > 0 ? IN : OUT, ...(kind === 'back' ? { uMaps: pack.backs.uniforms.uMaps } : {}) }))
+  return (pack.fades[kind + way + (t.laid ? 'roads' : '')] ??= variant(pack, { SWAP: '', ...(kind === 'fine' ? { FINE: '' } : {}), ...roadsOf(t) }, { uSwap: way > 0 ? IN : OUT, ...(kind === 'back' ? { uMaps: pack.backs.uniforms.uMaps } : {}) }))
 }
 function lod(dt) {
   const p = camera.position
@@ -357,12 +358,12 @@ function lod(dt) {
   let still = !due && !change
   for (const s of list) {
     const [t, n, from, way] = s, m = tileMesh(t)
-    m.visible = true; m.geometry.setDrawRange(from, n + t.paved); s[1] = n + t.paved; m.material = way ? fading(t.pack, t.back ? 'back' : 'ground', way) : t.back ? t.pack.backs : t.pack.material
+    m.visible = true; m.geometry.setDrawRange(from, n + t.paved); s[1] = n + t.paved; m.material = way ? fading(t, t.back ? 'back' : 'ground', way) : t.back ? t.pack.backs : groundOf(t)
     if (!t.fine) continue
     // While its set changes a refined tile is one mesh: the refined one only if it was wholly in.
     if (way) {
       if (t.part < 1) continue
-      m.visible = false; t.fine.visible = true; t.fine.material = fading(t.pack, 'fine', way); t.fine.geometry.setDrawRange(from, n + t.more); s[1] = n + t.more
+      m.visible = false; t.fine.visible = true; t.fine.material = fading(t, 'fine', way); t.fine.geometry.setDrawRange(from, n + t.more); s[1] = n + t.more
       continue
     }
     const on = can(t) && away(t, p) < near * (t.part > 0 ? LEAVE : 1)
@@ -370,7 +371,7 @@ function lod(dt) {
     const both = t.part > 0 && t.part < 1
     if (both) still = false
     m.visible = t.part < 1; t.fine.visible = t.part > 0
-    m.material = both ? t.swap[0] : t.pack.material; t.fine.material = both ? t.swap[1] : t.pack.fine
+    m.material = both ? t.swap[0] : groundOf(t); t.fine.material = both ? t.swap[1] : finely(t)
     t.swap[0].uniforms.uSwap.value = -t.part; t.swap[1].uniforms.uSwap.value = t.part
     t.fine.geometry.setDrawRange(from, n + t.more)
     if (t.part > 0) s[1] = n + t.more + (both ? n + t.paved : 0)
@@ -445,13 +446,18 @@ function setWalls() {
 for (const w of WALLS) { const b = document.createElement('button'); b.type = 'button'; b.className = `qa-wall qa-wall-${w}`; b.dataset.wall = w; b.addEventListener('click', () => { if (!walls.delete(w)) walls.add(w); setWalls() }); canyonBar.append(b) }
 setWalls()
 
-// The ground's triangles in view, and the tiles they are in, each a draw call.
-const cone = new THREE.Frustum(), seen = new THREE.Box3(), both = new THREE.Matrix4()
-function inView() {
+// What is drawn from here, as three draws it: the triangles of what lies in the camera's view, and their draw calls.
+const cone = new THREE.Frustum(), both = new THREE.Matrix4()
+function tally(objects) {
   cone.setFromProjectionMatrix(both.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
-  let n = 0, tiles = 0
-  for (const [t, m] of shown) { seen.min.set(t.x, t.y0, t.z); seen.max.set(t.x + t.s, t.y1, t.z + t.s); if (cone.intersectsBox(seen)) { n += m / 3; tiles++ } }
-  return { n, tiles }
+  const sum = { n: 0, calls: 0 }
+  for (const object of objects) object.traverseVisible((o) => {
+    if (!o.isMesh || (o.frustumCulled && !cone.intersectsObject(o))) return
+    const { index, attributes, drawRange, groups, instanceCount = Infinity } = o.geometry, times = o.isInstancedMesh ? o.count : Number.isFinite(instanceCount) ? instanceCount : 1, n = Math.min(drawRange.count, (index ?? attributes.position).count - drawRange.start)
+    if (!(n > 0) || !times) return
+    sum.n += (n / 3) * times; sum.calls += Array.isArray(o.material) ? groups.length : 1
+  })
+  return sum
 }
 
 // Trees and the rest of what is placed come from the pack. One group holds everything but the sea.
@@ -910,11 +916,14 @@ function frame(now) {
   window.__shot = calm >= 3 && spinner.hidden
   if (now - stamp > 500) {
     stamp = now
-    const { n, tiles } = inView(), k = (n) => `${(n / 1000).toFixed(0)}k`
+    // The rest is all of the last frame but the ground, so what no part claims (water, sky, markers) still counts.
+    const k = (n) => `${(n / 1000).toFixed(n < 9950 ? 1 : 0)}k`, frame = { n: renderer.info.render.triangles, calls: renderer.info.render.calls }, ground = tally(shown.flatMap(([t]) => (t.fine ? [t.mesh, t.fine] : [t.mesh]))), rest = { n: frame.n - ground.n, calls: frame.calls - ground.calls }
+    const parts = (guests.parts?.() ?? []).map(([name, object]) => [name, tally([object])]).filter(([, p]) => p.calls), other = parts.reduce((o, [, p]) => ({ n: o.n - p.n, calls: o.calls - p.calls }), rest)
+    if (parts.length && other.calls) parts.push(['water, sky and the like', other])
     const t = [p.x + Math.sin(yaw) * Math.cos(pitch) * 100, p.y + Math.sin(pitch) * 100, p.z + Math.cos(yaw) * Math.cos(pitch) * 100], c = [p.x, p.y, p.z, ...t].map((v) => v.toFixed(0)).join(',')
     camText = `cam=${c}`
     const say = (className, textContent) => Object.assign(document.createElement('span'), { className, textContent })
-    hudText.replaceChildren(`${about(packs.find((k) => all && k.index.sectors[0] === ownerAt(p.x, p.z)) ?? pack)}${news}\nground${packs.some((p) => p.layer) ? ` (${LAYERS.find(([n]) => n === layer)[1]})` : ''}: `, say('qa-tris', `${k(n)} tris`), ` in ${tiles} draw calls\n`, say('qa-cam', camText), '\u00a0', say('qa-reach', reach()))
+    hudText.replaceChildren(`${about(packs.find((k) => all && k.index.sectors[0] === ownerAt(p.x, p.z)) ?? pack)}${news}\nground${packs.some((p) => p.layer) ? ` (${LAYERS.find(([n]) => n === layer)[1]})` : ''}: `, say('qa-tris', `${k(ground.n)} tris`), ` in ${ground.calls} draw calls\neverything else: `, say('qa-rest', `${k(rest.n)} tris in ${rest.calls} draw calls`), '\n', say('qa-parts', parts.map(([name, p]) => `${name} ${k(p.n)} in ${p.calls}`).join(', ')), parts.length ? '\n' : '', say('qa-cam', camText), '\u00a0', say('qa-reach', reach()))
     aimed()
     if (f || s || u || !(q.get('cam') || q.get('eye'))) { q.delete('eye'); q.set('cam', c); history.replaceState(null, '', `?${q}`) }
   }
