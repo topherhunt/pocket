@@ -39,6 +39,17 @@ The sea is a flat sheet with an opening at each river's mouth, cut along the out
 
 `public/world-v19/bed.bin` (`node scripts/v19-bed.mjs`, about a minute, 63 MB) is the bed past the packs' own, drawn only while the camera is under water and less than 6 m above the sea's level. It has four levels, in tiles of 128, 256, 512 and 1,024 m (1,273k, 466k, 176k and 96k triangles), each drawn within the distances the land's levels are. It is cut to the ten packs as they ship, ending two cells (6 m) in under their ground and 1.5 m below it, because it is made from the bare coast: a river's mouth is dug deeper than that, and the coast would stand up through it as a wall. So it is baked again after any pack is, and the bake throws if a point of it stands above a pack's ground. Where thinning brings it up through the sectors' ground, it is kept as laid round that place and thinned again, 3 times at most.
 
+## What hills hide
+
+The viewer (`cull`, `src/v19/view.js`, so the content planning page too) picks tiles all round the eye, then leaves out two kinds, each a draw call and its triangles saved. Neither changes the picture, the levels of detail, or anything a pixel costs.
+
+- **Outside the view.** Three's own test is on a sphere far wider than the tile, so each tile's box is asked, grown by 0.3 m. In a headset the frustum must hold both eyes.
+- **Behind hills**, by a table baked for each 16 m square that can be walked: which 128 m blocks of the island show from anywhere in it, up to 4 m over its ground. A lookup is one row a frame and one bit a tile. Tiles within 48 m are always drawn, and so is the sea's bed. Where the table knows nothing (flying, a cliff's edge, a way under an arch, a sector not baked) only the boxes are asked.
+
+`node scripts/v19-sight.mjs 6` bakes it for the sectors named, all into one `public/world-v19/sight.bin`; run it again after any pack is baked again. **Only sector 6 is baked so far.** It looks from every 4 m of floor, at a man's height and at 4 m over the ground, round a cube of faces (`scripts/lib/sight-raster.mjs`). Only ground hides ground there, and only as the shader draws it: front faces, within the sector's own border. Trees, houses and water hide nothing. The table is for the whole island's finished ground, so a page of one sector, or of a layer under it, does without. A missing or stale one is told in the readout and not used.
+
+`npm run check-v19-sight` looks from other eyes at a finer grain for ground wrongly left out; `npm run check-v19-sight-browser` compares the page's own pictures with and without. `cull=0` in the URL, or `window.__cull`, turns it off.
+
 ## Known limits
 
 - No foam or mist at a waterfall's foot yet.

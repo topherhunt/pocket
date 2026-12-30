@@ -13,7 +13,10 @@ import { LAYER, LAYERS as TILES, layerMetres } from '../world/ground-layers.js'
 import { makeWater } from './water.js'
 import { makeBed, MURK } from './bed.js'
 import { makeOver, seaGeometry } from './surface.js'
+import { crossingShapes, crossingsOf, piecesOf, woodOf } from './crossings.js'
 import { guests } from './guests.js'
+import { NEAR, decodeSight, groundKey } from './sight.js'
+import { stampOf } from '../content/placed.js'
 import { HALF_WIDTH } from '../content/road-lines.js'
 import { REPEAT, UNIT } from '../content/road-ground.js'
 
@@ -388,6 +391,32 @@ function lod(dt) {
   return still
 }
 
+// Of the tiles shown, those outside the camera's view by their own boxes, or behind hills by the bake (sight.js), are not drawn; cull=0 in the URL draws them all. The bake holds for the whole island's finished ground, so for one sector alone, or a layer, only the boxes are asked.
+const CULL = { view: q.get('cull') !== '0', hills: q.get('cull') !== '0' }, SPARE = 0.3 // metres round a tile's box: more than refining moves its ground (refine.js MOST)
+let baked = null, masked = 0 // what the hills hide (sight.js), once loaded, and how many tiles in view they hide
+function cull() {
+  const p = camera.position
+  camera.updateMatrixWorld()
+  cone.setFromProjectionMatrix(both.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+  const known = CULL.hills && baked !== null && packs.every((k) => !k.layer) && baked.look(p.x, p.y, p.z)
+  masked = 0
+  for (const [t] of shown) {
+    t.box ??= new THREE.Box3(new THREE.Vector3(t.x, t.y0, t.z), new THREE.Vector3(t.x + t.s, t.y1, t.z + t.s)).expandByScalar(SPARE)
+    const out = CULL.view && !cone.intersectsBox(t.box), hid = !out && known && !t.back && away(t, p) >= NEAR && !baked.sees(t)
+    if (hid) masked++
+    if (out || hid) { t.mesh.visible = false; if (t.fine) t.fine.visible = false }
+  }
+}
+/** Takes up the bake of what hills hide, once every pack is loaded, or says in the readout why not. */
+async function openSight() {
+  const run = 'Run: node scripts/v19-sight.mjs', r = await fetch('/world-v19/sight.bin')
+  if (!r.ok || r.headers.get('Content-Type') === 'text/html') throw new Error(`no sight.bin is baked, so ground behind hills is drawn. ${run}`)
+  const table = await decodeSight(await r.arrayBuffer())
+  if (table.head.ground !== groundKey(packs.map(({ name, index }) => ({ name, stamp: stampOf(index), levels: index.levels })))) throw new Error(`sight.bin was baked on other ground, so ground behind hills is drawn. ${run}`)
+  baked = table
+}
+window.__cull = CULL
+
 // The layers under the finished ground (scripts/v19-layers.mjs), each with levels of its own: keys 1 to 5, or layer= in the URL. 4 is the slabs as the plan laid them and, pressed again, as the solver settled them; 5 is the finished ground, the only one that needs no fetching.
 const LAYERS = [['macro', '1 Heightmap'], ['land', '2 Landforms'], ['coast', '3 Coast'], ['planned', '4 Slabs, planned'], ['settled', '4 Slabs, settled'], ['finished', '5 Finished']]
 let layer = 'finished', turn = 0
@@ -561,74 +590,17 @@ if (q.get('trees') !== '0') {
     scene.add(mesh)
   }
 }
-// What is built on the ground, all of instanced boxes and logs: fallen logs, plank walks (on legs where they run low over water), sagging rope bridges, and ladders up the walls.
-const ARCH = { rise: [0.035, 0.17], steep: 0.46 } // how high a boardwalk's middle rises, per metre of its length, and the steepest any length of it climbs (m a metre)
-const ours = index.built.filter((k) => own((k.ax + k.bx) / 2, (k.az + k.bz) / 2)), spans = ours.filter((k) => k.kind !== 'ladder' && k.kind !== 'tunnel' && k.kind !== 'arch'), ladders = ours.filter((k) => k.kind === 'ladder' && k.feet)
-if (spans.length + ladders.length) {
-  const box = new THREE.BoxGeometry(1, 1, 1), log = new THREE.CylinderGeometry(0.5, 0.43, 1, 9).rotateX(Math.PI / 2)
-  for (const g of [box, log]) g.setAttribute('leaf', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(1), 1))
-  const parts = [[], []], m = new THREE.Matrix4(), qt = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1), V = (x, y, z) => new THREE.Vector3(x, y, z)
-  const rnd = (i, k) => { const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v) }
-  // A unit shape stretched from p to q (its z axis along the span), w wide and h tall.
-  const span = (list, p, q, w, h, tone) => list.push({ m: m.compose(p.clone().add(q).multiplyScalar(0.5), qt.setFromUnitVectors(Z, q.clone().sub(p).normalize()), V(w, h, p.distanceTo(q))).clone(), tone })
-  spans.forEach((br, bi) => {
-    const a = V(br.ax, br.ay, br.az), b = V(br.bx, br.by, br.bz), len = a.distanceTo(b), along = b.clone().sub(a).normalize(), side = V(b.z - a.z, 0, a.x - b.x).normalize(), w = br.w
-    if (br.kind === 'log') {
-      // The trunk lies past both banks with its top at the deck, and its middle line clear of the water; a root plate at the thick end, a few broken limbs.
-      const lie = (y) => Math.max(y - w / 2 + 0.08, br.water + 0.08), p = a.clone().addScaledVector(along, -1.6).setY(lie(a.y)), q = b.clone().addScaledVector(along, 1.3).setY(lie(b.y))
-      span(parts[1], q, p, w, w, 0.8)
-      span(parts[1], p.clone().addScaledVector(along, -0.5), p.clone().addScaledVector(along, 0.15), w * 1.9, w * 1.9, 0.6)
-      for (let i = 0; i < 4; i++) {
-        const t = 0.15 + 0.7 * rnd(bi, i), ang = (rnd(bi, i + 9) - 0.5) * 2.4, from = p.clone().lerp(q, t), out = side.clone().multiplyScalar(Math.sin(ang) * (i & 1 ? 1 : -1)).add(V(0, -0.15 + 0.5 * Math.abs(Math.cos(ang)), 0)).addScaledVector(along, 0.5).normalize()
-        span(parts[1], from, from.clone().addScaledVector(out, w * (0.9 + 1.2 * rnd(bi, i + 20))), 0.2 * w, 0.2 * w, 0.65)
-      }
-      return
-    }
-    if (br.kind === 'plank') {
-      // Past 6 m a walk is jointed: lengths of about 4 m meet on a pair of posts, each joint knocked out of line, to alternate sides. One of three lengths or more is a dome, from nearly flat to steeply arched, no length of it steeper than ARCH.steep. Over water every post is a leg driven into the bed.
-      const segs = len > 6 ? Math.ceil(len / 4.2) : 1, J = [], v = rnd(br.ax + br.bz, 220), dome = segs > 2 ? len * Math.min(THREE.MathUtils.lerp(...ARCH.rise, v * v), Math.max(0, ARCH.steep - Math.abs(b.y - a.y) / len) / (segs * Math.sin(Math.PI / segs))) : 0
-      for (let k = 0; k <= segs; k++) {
-        const mid = k > 0 && k < segs, c = a.clone().lerp(b, k / segs).addScaledVector(side, mid ? (0.45 + 0.5 * rnd(bi, k + 200)) * ((k + bi) % 2 ? 1 : -1) : 0)
-        c.y += 0.12 + (mid ? (rnd(bi, k + 210) - 0.5) * 0.1 : 0) + dome * Math.sin((Math.PI * k) / segs)
-        if (br.low) c.y = Math.max(c.y, br.water + 0.3)
-        J.push(c)
-      }
-      J.forEach((c, k) => {
-        const post = (p, sd) => p.clone().addScaledVector(side, (w / 2 + 0.05) * sd)
-        for (const sd of [-1, 1]) {
-          const e = post(c, sd)
-          if (br.low) span(parts[1], e.clone().setY(br.water - 5), e.clone().setY(e.y + (rnd(bi, k * 2 + sd) < 0.5 ? 0.25 : 0.95)), 0.2, 0.2, 0.6)
-          else { span(parts[0], e.clone().setY(e.y - 0.2), e.clone().setY(e.y + 1.05), 0.12, 0.12, 0.65); if (k < segs) span(parts[0], e.clone().setY(e.y + 1), post(J[k + 1], sd).setY(J[k + 1].y + 1), 0.08, 0.1, 0.7) }
-        }
-        if (k === segs) return
-        const d = J[k + 1], fwd = d.clone().sub(c).normalize(), n = Math.ceil(c.distanceTo(d) / 0.42)
-        for (let i = 0; i < n; i++) { const o = c.clone().lerp(d, (i + 0.5) / n), q = k * 40 + i, skew = (rnd(bi, q) - 0.5) * 0.12, wide = w / 2 + 0.12 * rnd(bi, q + 50); span(parts[0], o.clone().addScaledVector(side, -wide).addScaledVector(fwd, skew), o.clone().addScaledVector(side, wide).addScaledVector(fwd, -skew), 0.36, 0.07, 0.75 + 0.4 * rnd(bi, q + 100)) }
-        for (const sd of [-0.32, 0.32]) span(parts[1], c.clone().addScaledVector(side, sd * w).setY(c.y - 0.14), d.clone().addScaledVector(side, sd * w).setY(d.y - 0.14), 0.2, 0.2, 0.55)
-      })
-      return
-    }
-    const n = Math.ceil(len / 0.7), sag = (t) => -br.sag * 4 * t * (1 - t), deck = (t) => a.clone().lerp(b, t).add(V(0, 0.3 + sag(t), 0))
-    for (let i = 0; i < n; i++) span(parts[0], deck(i / n).addScaledVector(side, -0.9), deck(i / n).addScaledVector(side, 0.9), 0.55, 0.09, 0.8 + 0.4 * ((i * 7) % 5) / 5)
-    for (const sd of [-0.95, 0.95]) {
-      for (let i = 0; i < n; i += 3) span(parts[0], deck(i / n).addScaledVector(side, sd).setY(deck(i / n).y + 1.05), deck(Math.min(1, (i + 3) / n)).addScaledVector(side, sd).setY(deck(Math.min(1, (i + 3) / n)).y + 1.05), 0.07, 0.07, 0.6)
-      for (const e of [a, b]) span(parts[0], e.clone().addScaledVector(side, sd).setY(e.y - 0.5), e.clone().addScaledVector(side, sd).setY(e.y + 1.7), 0.24, 0.24, 0.7)
-    }
-  })
-  for (const L of ladders) {
-    // Leant by scripts/v19-finish.mjs: feet and tops lie in the plane that touches the lip, and the wood stands just in front of it.
-    const [fl, fr] = L.feet.map((p) => V(...p)), [tl, tr] = L.tops.map((p) => V(...p)), up = tl.clone().sub(fl).normalize(), side = tr.clone().sub(tl).normalize(), out = up.clone().cross(side).multiplyScalar(0.045)
-    if (out.x * (L.ax - L.bx) + out.z * (L.az - L.bz) < 0) out.negate()
-    for (const [p, q] of [[fl, tl], [fr, tr]]) span(parts[0], p.clone().add(out), q.clone().add(out), 0.08, 0.08, 0.7)
-    const tall = Math.min(tl.distanceTo(fl), tr.distanceTo(fr)), n = Math.floor((tall - 0.2) / 0.36)
-    for (let i = 0; i < n; i++) { const c = tl.clone().add(tr).multiplyScalar(0.5).addScaledVector(up, -0.2 - i * 0.36).add(out); span(parts[0], c.clone().addScaledVector(side, -0.3), c.clone().addScaledVector(side, 0.3), 0.05, 0.05, 0.85) }
-  }
-  parts.forEach((list, shape) => {
-    if (!list.length) return
-    const mesh = new THREE.InstancedMesh(shape ? log : box, treeMat, list.length)
+// What is built on the ground (crossings.js), all of instanced boxes and logs, unless the page draws it.
+if (!guests.crossings) {
+  const { box, log } = crossingShapes(), pieces = crossingsOf(index.built, own).flatMap((k) => piecesOf(k))
+  for (const [shape, geometry] of [box, log].entries()) {
+    const list = pieces.filter((p) => p.shape === shape)
+    if (!list.length) continue
+    const mesh = new THREE.InstancedMesh(geometry, treeMat, list.length)
     mesh.frustumCulled = false
-    list.forEach((p, i) => { mesh.setMatrixAt(i, p.m); mesh.setColorAt(i, new THREE.Color(0.55 * p.tone, 0.4 * p.tone, 0.25 * p.tone)) })
+    list.forEach((p, i) => { mesh.setMatrixAt(i, p.m); mesh.setColorAt(i, woodOf(p.tone)) })
     crossings.add(mesh)
-  })
+  }
 }
 }
 // The pathability overlay (the pack's graph.bin, src/v19/graph.js packGraph): a 3 m disc at each walked room's centre, the ways between rooms, each slide slope (orange, walked down only) and a curtain along each sector boundary. A line is 3 px wide near the camera and 1 px past 100 m. A disc or line the ground hides shows through it at half strength within SEEN[0] m of the camera, fading out by SEEN[1] m, so far paths never show through mountains. Built on first use; &paths=1 opens with it on.
@@ -815,7 +787,7 @@ try {
   pack = await fetchPack(all ? `s${order[0]}` : first)
   loadPack(pack)
   // The other sectors follow one at a time, while the first is flown over.
-  if (all) (async () => { for (const s of order.slice(1)) { const p = await fetchPack(`s${s}`); loadPack(p); if (pathsOn) makePaths(p); if (layer !== 'finished') await openLayer(layer) } loading = false; spinner.hidden = true; window.__idle = true })().catch((e) => { news = `\n${e.message}`; spinner.hidden = true; throw e })
+  if (all) (async () => { for (const s of order.slice(1)) { const p = await fetchPack(`s${s}`); loadPack(p); if (pathsOn) makePaths(p); if (layer !== 'finished') await openLayer(layer) } await openSight().catch((e) => { news = `\n${e.message}`; console.error(e) }); loading = false; spinner.hidden = true; window.__idle = true })().catch((e) => { news = `\n${e.message}`; spinner.hidden = true; throw e })
 } catch (e) { hud.style.display = ''; hudText.textContent = e.message; spinner.hidden = true; throw e }
 if (!all) { spinner.hidden = true; window.__idle = true }
 if (q.get('paths') === '1') showPaths()
@@ -913,8 +885,9 @@ function frame(now) {
   const under = p.y < 0 || submerged(p)
   shared.uUnder.value = under ? 1 : 0; water.dive(under)
   const made = lod(dt)
+  cull()
   sky.position.copy(p); water.uTime.value = now / 1000
-  guests.frame?.({ renderer, scene, camera, packs, owns: (k, x, z) => !all || ownerAt(x, z) === k.index.sectors[0], sky: shared, glsl: NOISE, finished: layer === 'finished', loading })
+  guests.frame?.({ renderer, scene, camera, packs, owns: (k, x, z) => !all || ownerAt(x, z) === k.index.sectors[0], sky: shared, glsl: NOISE, wood: treeMat, finished: layer === 'finished', loading })
   renderer.render(scene, camera)
   calm = !settle && made ? calm + 1 : 0
   window.__shot = calm >= 3 && spinner.hidden
@@ -922,12 +895,12 @@ function frame(now) {
     stamp = now
     // The rest is all of the last frame but the ground, so what no part claims (water, sky, markers) still counts.
     const k = (n) => `${(n / 1000).toFixed(n < 9950 ? 1 : 0)}k`, frame = { n: renderer.info.render.triangles, calls: renderer.info.render.calls }, ground = tally(shown.flatMap(([t]) => (t.fine ? [t.mesh, t.fine] : [t.mesh]))), rest = { n: frame.n - ground.n, calls: frame.calls - ground.calls }
-    const parts = (guests.parts ? [...guests.parts(), ['bridges and ladders', crossings]] : []).map(([name, object]) => [name, tally([object])]).filter(([, p]) => p.calls), other = parts.reduce((o, [, p]) => ({ n: o.n - p.n, calls: o.calls - p.calls }), rest)
+    const parts = (guests.parts?.() ?? []).map(([name, object]) => [name, tally([object])]).filter(([, p]) => p.calls), other = parts.reduce((o, [, p]) => ({ n: o.n - p.n, calls: o.calls - p.calls }), rest)
     if (parts.length && other.calls) parts.push(['water, sky and the like', other])
     const t = [p.x + Math.sin(yaw) * Math.cos(pitch) * 100, p.y + Math.sin(pitch) * 100, p.z + Math.cos(yaw) * Math.cos(pitch) * 100], c = [p.x, p.y, p.z, ...t].map((v) => v.toFixed(0)).join(',')
     camText = `cam=${c}`
     const say = (className, textContent) => Object.assign(document.createElement('span'), { className, textContent })
-    hudText.replaceChildren(`${about(packs.find((k) => all && k.index.sectors[0] === ownerAt(p.x, p.z)) ?? pack)}${news}\nground${packs.some((p) => p.layer) ? ` (${LAYERS.find(([n]) => n === layer)[1]})` : ''}: `, say('qa-tris', `${k(ground.n)} tris`), ` in ${ground.calls} draw calls\neverything else: `, say('qa-rest', `${k(rest.n)} tris in ${rest.calls} draw calls`), '\n', say('qa-parts', parts.map(([name, p]) => `${name} ${k(p.n)} in ${p.calls}`).join(', ')), parts.length ? '\n' : '', say('qa-cam', camText), '\u00a0', say('qa-reach', reach()))
+    hudText.replaceChildren(`${about(packs.find((k) => all && k.index.sectors[0] === ownerAt(p.x, p.z)) ?? pack)}${news}\nground${packs.some((p) => p.layer) ? ` (${LAYERS.find(([n]) => n === layer)[1]})` : ''}: `, say('qa-tris', `${k(ground.n)} tris`), ` in ${ground.calls} draw calls${masked ? `, ${masked} tiles behind hills left out` : ''}\neverything else: `, say('qa-rest', `${k(rest.n)} tris in ${rest.calls} draw calls`), '\n', say('qa-parts', parts.map(([name, p]) => `${name} ${k(p.n)} in ${p.calls}`).join(', ')), parts.length ? '\n' : '', say('qa-cam', camText), '\u00a0', say('qa-reach', reach()))
     aimed()
     if (f || s || u || !(q.get('cam') || q.get('eye'))) { put('eye', null); put('cam', c) }
   }

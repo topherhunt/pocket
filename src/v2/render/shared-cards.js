@@ -9,7 +9,7 @@ import { PropMeshes } from './prop-arena.js'
 // ---------------------------------------------------------------------------
 // THE SHARED CARDS. Every far card of the ground litter (stumps, logs, skeletons, skulls, mushrooms) is one instance of ONE unit quad in ONE InstancedMesh, so the whole band is a single draw call however many kinds there are. A layer's instance carries its picture index in `aLayerShift` (PropArena `cards`); the quad's extents come from a uniform row per picture and its picture from a layer of one 128 px array.
 //
-// A picture is SPUN (the quad turns about the instance's Y to face her, billboardVertex), CANOPY (spun, and lit as a tree card is: material.js facingNormal at the trees' cardFacing and the trees' albedo-weighted night lift, so a clump matches the single cards around it; every other picture is facingNormal at 1, CARD_NORMAL), AXIAL (the piece lies along its own Z and its card stands along it: turned about Y from the piece's X toward her by its picture's turn share, then rolled about its axis from upright toward her by its roll share; a log takes no turn and the whole roll, a boat half the roll and a quarter of the turn, so a boat seen from above leans toward her and never lies flat on the water, and one seen end-on shows some of its side), FIXED (the quad stays in the XY plane the instance matrix put it in: a face on a wall) HEADING (the side view along the instance's +X, turned toward her only as far as keeps it within 45 degrees of face-on: critters.js HEADING_CARD_VERTEX, the wildlife cards' rule), VIEWS (a canopy with a picture for each side she can stand on, and from above: `addViews`), HOUSE (one picture from the level and one from above, on a quad that leans back as a VIEWS card's does: `addHouse`) or ROCK (stood up in world space facing her about the box centre of a rolled, squashed solid, sized to its ellipsoid across the view, pushed toward her and shaded as a lump: `addRockPicture`).
+// A picture is SPUN (the quad turns about the instance's Y to face her, billboardVertex), CANOPY (spun, and lit as a tree card is: material.js facingNormal at the trees' cardFacing and the trees' albedo-weighted night lift, so a clump matches the single cards around it; every other picture is facingNormal at 1, CARD_NORMAL), AXIAL (the piece lies along its own Z and its card stands along it: turned about Y from the piece's X toward her by its picture's turn share, then rolled about its axis from upright toward her by its roll share; a log takes no turn and the whole roll, a boat half the roll and a quarter of the turn, so a boat seen from above leans toward her and never lies flat on the water, and one seen end-on shows some of its side), FIXED (the quad stays in the XY plane the instance matrix put it in: a face on a wall) HEADING (the side view along the instance's +X, turned toward her only as far as keeps it within 45 degrees of face-on: critters.js HEADING_CARD_VERTEX, the wildlife cards' rule), VIEWS (a canopy with a picture for each side she can stand on, and from above: `addViews`), HOUSE (one picture from the level and one from above, on a quad that leans back as a VIEWS card's does: `addHouse`), SPAN (a bridge along its own Z: one picture from its side and one from above, on a quad rolled about its length to face her: `addSpan`) or ROCK (stood up in world space facing her about the box centre of a rolled, squashed solid, sized to its ellipsoid across the view, pushed toward her and shaded as a lump: `addRockPicture`).
 //
 // Pictures are stored top row first (the prop atlas's order); critter bakes arrive bottom row first and `setCritterPixels` flips them.
 //
@@ -27,6 +27,10 @@ const HEADING = 4
 const ROCK = 5
 const VIEWS = 6
 const HOUSE = 7
+const SPAN = 8
+/** How far above the horizon each of a SPAN card's two pictures is taken from, and how high she must stand over or under its length for the second to show, in radians. */
+export const SPAN_VIEWS = [15, 65].map((d) => (d * Math.PI) / 180)
+const SPAN_FROM = (40 * Math.PI) / 180
 /** How far above the horizon a VIEWS card's crown pictures, and a HOUSE card's second, are taken from, and how high she must stand over its middle for them to show, in radians. Two pictures miss a tree's true place by about as much where they change over (design/pocket/flora/ragged-trees.md). */
 export const CROWN_VIEW = (30 * Math.PI) / 180
 const CROWN_FROM = (17 * Math.PI) / 180
@@ -66,7 +70,19 @@ const VERTEX_BODY = /* glsl */ `
     vCardSy = vec3( 0.0 );
     vCardFan = vec2( 0.0 );
     vCardUv = vec2( position.x + 0.5, 0.5 - position.y );
-    if ( ck > 6.5 ) {
+    if ( ck > 7.5 ) {
+      // Its box is (middle along Z, middle up the picture, half length, half height).
+      mat4 cim = modelMatrix * instanceMatrix;
+      vec3 cd = ${HEAD_EYE_GLSL} - cim[ 3 ].xyz;
+      vec3 ce = vec3( dot( cim[ 0 ].xyz, cd ) / dot( cim[ 0 ].xyz, cim[ 0 ].xyz ), dot( cim[ 1 ].xyz, cd ) / dot( cim[ 1 ].xyz, cim[ 1 ].xyz ), dot( cim[ 2 ].xyz, cd ) / dot( cim[ 2 ].xyz, cim[ 2 ].xyz ) );
+      float ca = length( ce.xy ) > 1e-4 ? atan( ce.y, abs( ce.x ) ) : 0.0, cs = sin( ca ), cc = cos( ca );
+      bool cOver = abs( ca ) > ${SPAN_FROM.toFixed(5)};
+      if ( cOver ) { cb = texelFetch( uCardTable, ivec2( ci + 1, 0 ), 0 ); vCardLayer = cardId + 1.0; }
+      float cv = cb.y + 2.0 * position.y * cb.w;
+      transformed = vec3( ( ce.x < 0.0 ? cs : -cs ) * cv, cc * cv, cb.x - 2.0 * position.x * cb.z );
+      // From above it stands toward her until its lower edge clears the banks, smaller by as much as it is nearer.
+      if ( cOver && ca > 0.0 ) transformed = mix( transformed, ce, max( 0.0, cb.w - cb.y ) * cc / cs / length( cd ) );
+    } else if ( ck > 6.5 ) {
       // Built in the world about the foot, then carried back. An instance scaled by -1 along an axis shows its pictures mirrored.
       mat4 cim = modelMatrix * instanceMatrix;
       vec3 cd = ${HEAD_EYE_GLSL} - cim[ 3 ].xyz;
@@ -306,6 +322,13 @@ export class SharedCards {
   addHouse(level, above) {
     const [first] = [level, above].map(({ cx, cy, hw, hh }) => this.addPicture({ kind: 'spun', cx, cy, hw, hh }))
     this.table.image.data.set([HOUSE, 0, 0, 0], (this.room + first) * 4)
+    return first
+  }
+
+  /** A SPAN card: its picture from the side, then the one from above, each SPAN_VIEWS over its level and `{ cx, cy, hw, hh }` about its middle, cx along its Z. Returns the first, the value a layer writes with `setLayerShiftAt`. */
+  addSpan(side, above) {
+    const [first] = [side, above].map(({ cx, cy, hw, hh }) => this.addPicture({ kind: 'axial', cx, cy, hw, hh }))
+    this.table.image.data.set([SPAN, 0, 0, 0], (this.room + first) * 4)
     return first
   }
 

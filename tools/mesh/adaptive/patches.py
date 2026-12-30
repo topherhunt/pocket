@@ -5,9 +5,10 @@
 #                                              what would rise past the roof down to just inside it
 #   panes: [{at: [x, y, z], to: [x, y, z], r: [across, up]}]   a window whose thin glass and bars the collapse would shred: what fills its hole goes,
 #                                              and a solid plug wearing a drawn pane takes its place; `at` is the middle of the rim's ridge, `to` faces out
-#   openings: [{at, to, r, deep, perch?}]      a doorway or other way in, measured as a pane is: a plug across it makes the seal fill the house solid, so what the generator
+#   openings: [{at, to, r, deep, perch?, curtain?}]     a doorway or other way in, measured as a pane is: a plug across it makes the seal fill the house solid, so what the generator
 #                                              modelled inside goes, and no built face stays on the plug; insides.mjs then hangs a dark box `deep` metres deep behind the hole.
-#                                              What hangs in the hole goes too, unless it is a `perch`, whose beam stays
+#                                              A red curtain in the hole is built apart, as its own closed cloth (curtain()), `curtain` metres deep if not CURTAIN's; the rest of what hangs there goes, unless
+#                                              the opening is a `perch`, whose beam stays
 #   skirt: {depth, like: [x, y, z]}           carries the footprint's edge down and out below the ground, in the colour at `like`
 # Every box reads the mesh as generated, so patches do not depend on their order.
 import bmesh
@@ -18,7 +19,7 @@ from mathutils.bvhtree import BVHTree
 
 import warp_texels as W
 
-A, R = W.A, W.R
+A, E, R = W.A, W.E, W.R
 
 CELL = 0.05                                # the footprint's grid, metres
 SKIRT = [(0, 0), (0.35, 0.25), (1.1, 1)]   # the skirt's rings: metres out from the edge, share of its depth down
@@ -28,6 +29,7 @@ BAY = 1.8                                  # a dip in the edge up to twice this 
 
 PANE = {'sunk': 0.1, 'deep': 0.35, 'lap': 1.2, 'px': 96}   # a pane's face behind the rim's ridge and its thickness, metres; its size against the hole's; its picture
 PLUG = {'sunk': 0.12, 'deep': 0.3, 'rim': 0.12, 'back': 0.6}   # an opening's plug: its face behind the rim's front, its thickness, and how far it runs into the rim, metres; its back's size against its face's
+CURTAIN = {'share': 1.12, 'back': 0.9, 'fore': 0.1, 'least': 0.1}   # where a door's curtain hangs: within this share of its ellipse, from behind its plane to before it, metres; a loose piece's least share of the cloth
 GLASS, BAR = ((0.80, 0.45, 0.13), (0.96, 0.70, 0.26)), (0.27, 0.27, 0.28)   # the glass at its top and foot, and its cross, sRGB
 
 
@@ -240,6 +242,35 @@ def in_hole(g, p, share=1, back=0.7):
     at, across, up, to = pane_frame(p)
     d = g - at
     return (np.hypot(d @ across / p['r'][0], d @ up / p['r'][1]) < share) & (d @ to < 0.1) & (d @ to > -back)
+
+
+def curtain(dense, openings, to_dense, to_game):
+    # Takes the curtains in the doorways out of `dense` and returns them as one object, or None. A curtain is the red cloth near a doorway's plane.
+    co, tri = to_game(A.verts(dense)), A.tris_of(dense)
+    pix = E.image_array(A.image_of(dense))
+    h, w = pix.shape[:2]
+    uv = A.loop_uvs(dense).reshape(-1, 2) % 1
+    c = pix[np.minimum((uv[:, 1] * h).astype(int), h - 1), np.minimum((uv[:, 0] * w).astype(int), w - 1), :3].reshape(-1, 3, 3).mean(1)
+    red = (c[:, 0] > 1.75 * c[:, 1]) & (c[:, 0] > 1.75 * c[:, 2])
+    near = np.zeros(len(tri), bool)
+    for p in openings:
+        if not p.get('perch'):
+            at, across, up, to = pane_frame(p)
+            d = co[tri].mean(1) - at
+            near |= (np.hypot(d @ across / p['r'][0], d @ up / p['r'][1]) < CURTAIN['share']) & (d @ to < CURTAIN['fore']) & (d @ to > -p.get('curtain', CURTAIN['back']))
+    # Speckle in the paint: a face goes with most of its neighbourhood.
+    share = red.astype(float)
+    for _ in range(4):
+        at_vert = np.bincount(tri.ravel(), np.repeat(share, 3), len(co)) / np.maximum(np.bincount(tri.ravel(), minlength=len(co)), 1)
+        share = at_vert[tri].mean(1)
+    cloth = near & (share > 0.5)
+    if not cloth.any():
+        return None
+    out = R.copy_of(dense, 'curtain')
+    keep_faces(out, cloth)
+    R.drop_small_parts(out, CURTAIN['least'])
+    keep_faces(dense, ~cloth)
+    return out
 
 
 def dark_material():

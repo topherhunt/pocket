@@ -32,6 +32,7 @@ RUNGS = [(res, snap) for res in (SEAL_RES, 128, 96, 64) for snap in (1.5, 0.5)] 
 HIDDEN = 0.02          # a face seen from less than this share of the sky is hidden, unless glimpsed() or looked_at() finds it
 MAX_CROSSINGS = 0.05   # of the triangles; opaque ones crossing at a seam do not show
 DOOR_K = 2.0           # a building's doors and doorframes: their texel density over the rest's
+CLOTH_RES, CLOTH_TRIS = 96, 160   # a doorway's curtain: its seal's cells along its longest side, and its triangles, on top of --tris
 RIM_M = 0.15           # an occluder's band at its open side, which may show through the opening
 SKIN_M = 0.15          # past the seal's skin round an occluder's wall (2 to 3 cells), where its leak test starts
 
@@ -301,6 +302,15 @@ def building_rung(dense, tris, res, snap, eye, size, ground, hangs, check=None, 
     return low, base, info
 
 
+def cloth_mesh(hung):
+    # A doorway's curtain as a closed cloth of CLOTH_TRIS: too thin and too near the rim for the house's seal.
+    size = float(np.ptp(A.verts(hung), axis=0).max())
+    base, _ = sealed(hung, size, CLOTH_RES, hangs=True)
+    low = collapsed(base, CLOTH_TRIS)
+    bpy.data.meshes.remove(base.data)
+    return low
+
+
 def distance(base, obj, size):
     # Mean and 95th percentile of how far the full surface lies from obj, in percent of the longest side.
     P = A.verts(base)
@@ -512,6 +522,7 @@ def main():
     ground = float(A.verts(dense)[:, 2].min())
     to_dense, to_game = game_frame(dense, float(span[2]) / per_m)
     T.apply(dense, a.shaft, a.floors, to_dense)
+    hung = P.curtain(dense, a.openings, to_dense, to_game) if a.openings else None
     if a.building:
         P.apply(dense, a.patches, a.skirt, a.panes, a.openings, to_dense, to_game)
     if a.occluders:
@@ -524,6 +535,11 @@ def main():
         settle = (lambda base: P.settled(base, dense, to_game)) if a.skirt else None
         plugged = P.plug_finder(dense) if a.openings else None
         low, base, mesh = building_mesh(dense, a.tris, eye, size, ground, a.hangs, check, settle, plugged) if a.building else prop_mesh(T.smoothed(dense, a.smooth, to_dense, to_game) if a.smooth else dense, a.tris, size, plane, a.seal)
+        if hung:
+            cloth = cloth_mesh(hung)
+            mesh['curtain'] = len(cloth.data.polygons)
+            P.join(low, [cloth])
+            P.join(dense, [hung])
         for f in low.data.polygons:
             f.use_smooth = True
     mesh['tris'] = len(low.data.polygons)

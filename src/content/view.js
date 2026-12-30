@@ -15,6 +15,7 @@ import { Cover } from './cover-view.js'
 import { standsOf } from './cover.js'
 import { PATH_HALF, RoadLines } from './road-lines.js'
 import { decodeRoadGround } from './road-ground.js'
+import { Crossings } from './crossings.js'
 import { SurveyView } from './survey-view.js'
 import { treeSizes } from './tree-sizes.js'
 import { Villages } from './villages.js'
@@ -65,16 +66,16 @@ airButton.addEventListener('click', () => { aurora = !aurora; setAir() })
 airBar.append(airButton)
 line.after(airBar)
 const survey = new SurveyView(airBar)
-guests.parts = () => [['trees', trees?.group], ['boulders', boulders?.group], ['grass and cover', cover?.group], ['houses', villages?.houses], ['props', villages?.props.group], ['signposts', villages?.posts.group], ['far cards', trees?.photos.cards.group]].filter(([, o]) => o)
+guests.parts = () => [['trees', trees?.group], ['boulders', boulders?.group], ['grass and cover', cover?.group], ['houses', villages?.houses], ['props', villages?.props.group], ['signposts', villages?.posts.group], ['bridges and ladders', crossings?.group], ['far cards', trees?.photos.cards.group]].filter(([, o]) => o)
 guests.sees = (point) => survey.sees(point)
 let surveyed = false
 guests.frame = (view) => { if (!surveyed && !view.loading) { surveyed = true; survey.start(view) } }
 
-let trees = null, boulders = null, cover = null, villages = null, roads = null, told = 0, planted = 0 // planted: how many packs' trees stand
+let trees = null, boulders = null, cover = null, villages = null, crossings = null, roads = null, told = 0, planted = 0 // planted: how many packs' trees stand
 setAir()
 
 if (q.get('trees') !== '0') {
-  guests.trees = true
+  guests.trees = guests.crossings = true
   guests.skyline = 'skyline-content'
   line.textContent = 'trees: loading'
   const art = await loadTreeArt()
@@ -134,14 +135,16 @@ if (q.get('trees') !== '0') {
       trees = new Trees(art, photographTrees(renderer, art, cards), MAX, { near: NEAR, relief })
       trees.culling = aurora
       boulders = new Boulders(renderer, art.atlas, cards, STONES)
+      crossings = new Crossings(renderer, cards, view.wood)
       if (q.get('cover') !== '0') { cover = new Cover(renderer, art, cards); scene.add(cover.group) }
       for (const m of new Set([...trees.meshes.meshes, ...boulders.meshes.meshes, ...(cover?.group.children ?? [])].map((mesh) => mesh.material))) toned(m, view)
-      scene.add(trees.group, boulders.group)
+      scene.add(trees.group, boulders.group, crossings.group)
     }
-    if (packs.length > planted && !view.loading) { planted = packs.length; plant(view); if (q.get('villages') !== '0' && planted === placed.size) settle(view).catch((e) => fail(e.message)) }
-    trees.group.visible = boulders.group.visible = trees.photos.cards.group.visible = view.finished && !survey.on
+    if (packs.length > planted && !view.loading) { planted = packs.length; plant(view); crossings.place(view); if (q.get('villages') !== '0' && planted === placed.size) settle(view).catch((e) => fail(e.message)) }
+    trees.group.visible = boulders.group.visible = crossings.group.visible = trees.photos.cards.group.visible = view.finished && !survey.on
     trees.update(camera.position)
     boulders.update(camera.position)
+    crossings.update(camera.position, now)
     if (villages) { villages.visible = view.finished && !survey.on; villages.update(camera.position, now) }
     if (cover) { cover.group.visible = view.finished && !survey.on; cover.update(camera) }
     if (now - told < 500) return
@@ -152,4 +155,4 @@ if (q.get('trees') !== '0') {
 }
 
 await import('../v19/view.js')
-window.__content = { survey, get trees() { return trees }, get boulders() { return boulders }, get cover() { return cover }, get villages() { return villages }, get roads() { return roads }, get planted() { return planted } }
+window.__content = { survey, get trees() { return trees }, get boulders() { return boulders }, get cover() { return cover }, get villages() { return villages }, get crossings() { return crossings }, get roads() { return roads }, get planted() { return planted } }

@@ -170,13 +170,13 @@ function runCloud(assets, extra) {
 }
 
 function install(a) {
-  const { frame, textures: { mesh: { rms, detail, fill } } } = JSON.parse(fs.readFileSync(path.join(ROOT, a.out, 'metrics.json')))
+  const { frame, mesh: { curtain = 0 }, textures: { mesh: { rms, detail, fill } } } = JSON.parse(fs.readFileSync(path.join(ROOT, a.out, 'metrics.json')))
   let built = path.join(ROOT, a.out, 'mesh.glb')
   if (a.spec?.hinge) hinge(built, a.spec.hinge, a.spec.longestM, a.shipTex)
   if (a.openings) {
-    const housed = path.join(ROOT, a.out, 'housed.glb'), { tris, patch } = insides(built, housed, a.openings, frame, a.pages)
+    const housed = path.join(ROOT, a.out, 'housed.glb'), { tris, wide, patch } = insides(built, housed, a.openings, frame, curtain, a.pages)
     built = housed
-    console.log(`${a.id}: ${tris} triangles inside, wearing the map's ${patch}`)
+    console.log(`${a.id}: ${tris} triangles inside, back walls ${wide} times their doorways, wearing the map's ${patch}`)
   }
   const to = path.join(ROOT, a.install)
   if (a.recolour) recolour(built, to, a.recolour)

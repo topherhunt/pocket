@@ -1,4 +1,4 @@
-// The human villages' props drawn: each its mesh within near(size) of her and a card in the shared pool past that, out to propCull(size). A village's are merged as its houses are, one mesh for each width of map they wear and each cut, solid or cutout. Design: design/pocket/27-placing-content.md "The villages".
+// The human villages' props drawn: all of a village's are meshes while she is near it, switched together so that nothing is uploaded as she walks about in it, and past that each is a card in the shared pool, out to propCull(size). A village's are merged as its houses are, one mesh for each width of map they wear and each cut, solid or cutout. Design: design/pocket/27-placing-content.md "The villages".
 import THREE from '../three-instance.js'
 import { createPropMaterial } from '../material.js'
 import { photograph } from '../props/card-cache.js'
@@ -9,10 +9,8 @@ import { TOWN_PROPS, loadProp, mapArray } from '../v2/render/town-props.js'
 import { glowCentre, glowFrame, glowMask, glowPhase, propGlow } from '../game/world/prop-glow.js'
 import { PartedMesh } from './parted-mesh.js'
 
-const HYSTERESIS = 2, SINK = 0.02
+const SINK = 0.02
 const FLAT = /-(fence|wall|gate)$/ // kinds whose card stands as the piece does: turned to face her, a row of them would come apart
-/** Metres a prop `size` m long is its mesh within. */
-const near = (size) => 10 + 8 * size
 
 /** A prop's mesh as the layout lays it: its long axis along x, stood on y = 0 at its middle. */
 async function loadKind(id) {
@@ -59,7 +57,7 @@ export class VillageProps {
         const kind = kinds.get(p.id), under = p.on === undefined ? null : props[p.on], c = Math.cos(p.yaw), s = Math.sin(p.yaw)
         if (under === undefined) throw new Error(`village props: ${t.id}'s ${p.id} stands on nothing`)
         const y = under ? under.y + under.kind.tall : Math.min(...[[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => surface(p.x + a * kind.hx * c + b * kind.hz * s, p.z - a * kind.hx * s + b * kind.hz * c)))
-        const own = { x: p.x, y: y - SINK, z: p.z, yaw: p.yaw, kind, phase: glowPhase(p.x, p.z), near: false, drawn: false, from: 0, count: 0, mesh: null, card: -1, cardAt: -1, cardSeen: 0 }
+        const own = { x: p.x, y: y - SINK, z: p.z, yaw: p.yaw, kind, phase: glowPhase(p.x, p.z), drawn: false, from: 0, count: 0, mesh: null, card: -1, cardAt: -1, cardSeen: 0 }
         own.matrix = new THREE.Matrix4().makeRotationY(kind.card === 'fixed' ? p.yaw : 0).setPosition(own.x, own.y, own.z)
         if (kind.glow) { const [gx, gy, gz] = glowCentre(kind.glow, kind.tall); own.glow = kind.glow; own.light = [gx * c + gz * s, gy, -gx * s + gz * c] }
         props.push(own)
@@ -115,13 +113,11 @@ export class VillageProps {
     for (const p of t.props) p.mesh = null
   }
 
-  /** Between begin() and end(), for each village not far off. */
-  update(id, head) {
+  /** Between begin() and end(), for each village not far off; `near` whether she is close enough to it for all its props to be meshes. */
+  update(id, head, near) {
     const t = this.towns.get(id)
     for (const p of t.props) {
-      const away = Math.hypot(p.x - head.x, p.z - head.z)
-      p.near = away < near(p.kind.size) + (p.near ? HYSTERESIS : 0)
-      const mesh = p.near && p.mesh !== null, whole = mesh || away > propCull(p.kind.size) || (this.rung.on(p, p.kind.picture, p.matrix, p.kind.tint) && this.rung.whole(p))
+      const mesh = near && p.mesh !== null, whole = mesh || Math.hypot(p.x - head.x, p.z - head.z) > propCull(p.kind.size) || (this.rung.on(p, p.kind.picture, p.matrix, p.kind.tint) && this.rung.whole(p))
       if (p.mesh) p.mesh.draw(p, mesh || (p.drawn && !whole))
     }
   }

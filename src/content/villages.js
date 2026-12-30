@@ -12,7 +12,7 @@ import { PartedMesh } from './parted-mesh.js'
 import { Signposts } from './signposts.js'
 import { VillageProps } from './village-props.js'
 
-const NEAR = 60, FAR = 1500, HYSTERESIS = 4 // metres to a house: its mesh within, and its card out to; and how much further a mesh stays than it comes
+const NEAR = 60, FAR = 1500, HYSTERESIS = 4 // metres to a house, or for the props to the village's edge: meshes within, and a house's card out to; and how much further a mesh stays than it comes
 const PREBUILD = 300, EVICT = 420 // metres to a village's edge: its mesh is made within, and let go past
 const PX = 512
 // What fills the drop under a house: a stone footing, or in the swamp a deck on posts. The colour multiplies its map.
@@ -129,7 +129,7 @@ export class Villages {
         const kind = kinds.get(b.id), size = b.height / kind.tall
         return { ...b, kind, size, matrix: new THREE.Matrix4().makeScale(b.mirrored ? -size : size, size, size).setPosition(b.x, b.y, b.z), card: -1, cardAt: -1, cardSeen: 0, near: false, drawn: false, from: 0, count: 0 }
       })
-      return { ...t, reach, houses, mesh: null, building: null }
+      return { ...t, reach, houses, near: false, mesh: null, building: null }
     })
     this.rung = new CardRung(cards, 'villages', this.towns.reduce((n, t) => n + t.houses.length, 0), 'villages-card')
     this.white = new THREE.Color(1, 1, 1)
@@ -160,7 +160,8 @@ export class Villages {
         const mesh = h.near && t.mesh !== null, whole = mesh || away > FAR || (this.rung.on(h, h.kind.slot, h.matrix, this.white) && this.rung.whole(h))
         if (t.mesh) t.mesh.draw(h, mesh || (h.drawn && !whole))
       }
-      this.props.update(t.id, head)
+      t.near = edge < NEAR + (t.near ? HYSTERESIS : 0)
+      this.props.update(t.id, head, t.near)
     }
     this.rung.end()
     this.props.end()

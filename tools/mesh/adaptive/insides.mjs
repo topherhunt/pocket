@@ -1,14 +1,16 @@
-// Hangs a dark box behind each doorway of a built house, so it reads as a room she could walk into (design/43-remesh.md "Touch-ups"). build.mjs runs it on a building whose
-// manifest entry has `openings` (patches.py), whose hole the build left bare. The box is a round tunnel, wider than the hole so its edge hides in the rim, wearing one
-// plain patch of the outside's paint, mirrored from tile to tile, that COLOR_0 darkens to black at the back wall. The mesh stays one primitive, the insides last; its
-// extras' `insides` is their [first index, count].
+// Hangs a dark room behind each doorway of a built house, so it reads as one she could walk into (design/43-remesh.md "Touch-ups"). build.mjs runs it on a building whose
+// manifest entry has `openings` (patches.py), whose hole the build left bare. Its mouth is wider than the hole, so its edge hides in the rim, and it opens out toward its
+// back wall as far as the house's shell lets it. It wears one plain patch of the outside's paint, mirrored from tile to tile, that COLOR_0 darkens to black at the
+// back wall's middle. The mesh stays one primitive, the insides last; its extras' `insides` is their [first index, count].
 import { decodeMap } from './stamp.mjs'
 import { writeShaded } from './shaded-mesh.mjs'
 import { readGlbChunks, viewOf } from '../../tripo-pack.mjs'
 import { readAccessor } from '../../props/gen/delight.mjs'
 
-/** Rings from the mouth to the back wall: the share of the depth, of the mouth's width, and of the paint's brightness. */
-const RINGS = [[0, 1, 0.7], [0.45, 0.96, 0.22], [1, 0.8, 0]]
+/** Rings from the mouth to the back wall: the share of the depth, and of the paint's brightness. The back wall goes on darkening, to black at its middle. */
+const RINGS = [[0, 0.7], [0.06, 0.62], [0.16, 0.45], [0.5, 0.16], [1, 0.05]]
+/** How far each ring stays inside the shell and the rooms already there, metres, and how much wider than its mouth a room may grow, or one round a perch. */
+const CLEAR_M = [0.04, 0.05, 0.08, 0.12, 0.12], WIDEST = 4, WIDEST_PERCH = 1.8
 /** How far the mouth lies in front of the hole's edge and runs into the rim past it, metres; and how far from a hole's ellipse, as a share of it, and from its plane its edge may lie. */
 const MOUTH = { fore: 0.02, rim: 0.05 }, EDGE = { share: 1.5, off: 0.6 }
 /** The share of a hole's ellipse inside which nothing of the outside belongs. */
@@ -77,21 +79,45 @@ function withoutScraps(game, idx, openings) {
   return idx.filter((_, i) => !scrap(i - i % 3))
 }
 
-/** Writes the built `file` to `dest` with an inside behind each of `openings`; `frame` { unit, origin } takes the manifest's game metres into the file (still.py), and the map is `pages` x `pages` texture-array layers. */
-export function insides(file, dest, openings, { unit, origin }, pages) {
+/** How far a ray from `p` along the unit `d` goes before it leaves the solid the triangles `tris` ([corner, edge, edge]) bound. */
+function wayOut(tris, p, d) {
+  let far = Infinity
+  for (const [a, e, f] of tris) {
+    const h = [d[1] * f[2] - d[2] * f[1], d[2] * f[0] - d[0] * f[2], d[0] * f[1] - d[1] * f[0]], det = dot(e, h)
+    if (det > -1e-9) continue // it enters here
+    const s = [p[0] - a[0], p[1] - a[1], p[2] - a[2]], u = dot(s, h) / det
+    if (u < 0 || u > 1) continue
+    const q = [s[1] * e[2] - s[2] * e[1], s[2] * e[0] - s[0] * e[2], s[0] * e[1] - s[1] * e[0]], v = dot(d, q) / det
+    if (v < 0 || u + v > 1) continue
+    const t = dot(f, q) / det
+    if (t > 0 && t < far) far = t
+  }
+  return far
+}
+
+/** Writes the built `file` to `dest` with an inside behind each of `openings`; `frame` { unit, origin } takes the manifest's game metres into the file, the last `curtain` triangles are its curtain (both still.py), and the map is `pages` x `pages` texture-array layers. */
+export function insides(file, dest, openings, { unit, origin }, curtain, pages) {
   const { json, bin } = readGlbChunks(file)
   if (json.meshes[0].extras?.insides) throw new Error(`insides: ${file} has its insides already`)
   const prim = json.meshes[0].primitives[0], read = (k) => Array.from(readAccessor(json, bin, k))
   const out = { pos: read(prim.attributes.POSITION), nrm: read(prim.attributes.NORMAL), uv: read(prim.attributes.TEXCOORD_0), idx: read(prim.indices) }
   const game = Array.from({ length: out.pos.length / 3 }, (_, i) => origin.map((o, d) => (out.pos[3 * i + d] - o) / unit)), whole = out.idx.length
+  const cloth = out.idx.splice(whole - 3 * curtain)
   out.idx = withoutScraps(game, out.idx, openings)
   out.shade = Array(out.pos.length / 3).fill(1)
   const map = decodeMap(viewOf(json, bin, json.images[0].bufferView)), px = Math.sqrt((map.pam.length - map.start) / 4)
-  const [u0, v0, u1, v1] = plainPatch(out.uv, out.idx, map, px, pages), from = out.idx.length
+  const [u0, v0, u1, v1] = plainPatch(out.uv, out.idx, map, px, pages)
   const bare = bareEdges(out.pos, out.idx).map((p) => p.map((v, d) => (v - origin[d]) / unit))
+  const solid = (a, b, c) => [a, b.map((v, d) => v - a[d]), c.map((v, d) => v - a[d])]
+  const shell = Array.from({ length: out.idx.length / 3 }, (_, t) => solid(...[0, 1, 2].map((k) => game[out.idx[3 * t + k]])))
+  out.idx.push(...cloth)
+  const from = out.idx.length
   const tile = (a, b) => [(u0 + (u1 - u0) * a) / px, (v0 + (v1 - v0) * b) / px]
-  const push = (p, n, uv, shade) => { out.pos.push(...p.map((v, d) => origin[d] + v * unit)); out.nrm.push(...n); out.uv.push(...uv); out.shade.push(shade); return out.pos.length / 3 - 1 }
-  for (const opening of openings) {
+  const push = (p, n, uv, shade) => { game.push(p); out.pos.push(...p.map((v, d) => origin[d] + v * unit)); out.nrm.push(...n); out.uv.push(...uv); out.shade.push(shade); return out.pos.length / 3 - 1 }
+  let shut = 0 // the insides' triangles already in `shell`
+  const rooms = [] // each back wall's width over its mouth's
+  // The perches' rooms come first, being the smaller: the door's then grows round them.
+  for (const opening of openings.toSorted((a, b) => Boolean(b.perch) - Boolean(a.perch))) {
     const { r, deep } = opening, { at, x, y, z } = frameOf(opening)
     const n = sidesOf(r[0]), point = (a, b, c) => at.map((v, d) => v + x[d] * a + y[d] * b + z[d] * c)
     // The hole's edge as [angle, radius, depth], the radius in units of its ellipse: the mouth follows it and clears it on every side.
@@ -102,18 +128,30 @@ export function insides(file, dest, openings, { unit, origin }, pages) {
       if (!near.length) throw new Error(`insides: ${file}'s hole at ${at} has a side with no edge`)
       return { reach: Math.max(1, ...near.map(([, far]) => far)) / Math.cos(Math.PI / n), c: near.reduce((s, [, , c]) => s + c, 0) / near.length + MOUTH.fore }
     })
-    const even = mouth.reduce((s, m) => s + m.reach, 0) / n
-    const rings = RINGS.map(([share, wide, shade], k) => Array.from({ length: n }, (_, i) => {
-      const t = (i + 0.5) / n * 2 * Math.PI, c = Math.cos(t), s = Math.sin(t), [rx, ry] = r.map((v) => (v * (k ? even : mouth[i].reach) + MOUTH.rim) * wide), e = Math.hypot(c / rx, s / ry)
-      return push(point(c * rx, s * ry, mouth[i].c * (1 - share) - share * deep), x.map((v, d) => -(v * c / rx + y[d] * s / ry) / e), tile(i % 2, k % 2), shade)
+    // Each ring as metres from the axis at its angles: the mouth's, then what a straight wall from there to the widest back would have, wherever the shell leaves room for it.
+    const wide = Array.from({ length: n }, (_, i) => Math.hypot(Math.cos((i + 0.5) / n * 2 * Math.PI) * (r[0] * mouth[i].reach + MOUTH.rim), Math.sin((i + 0.5) / n * 2 * Math.PI) * (r[1] * mouth[i].reach + MOUTH.rim)))
+    const way = Array.from({ length: n }, (_, i) => { const a = Math.cos((i + 0.5) / n * 2 * Math.PI) * r[0], b = Math.sin((i + 0.5) / n * 2 * Math.PI) * r[1], l = Math.hypot(a, b); return [a / l, b / l] })
+    const depth = (share, i) => mouth[i].c * (1 - share) - share * deep
+    const room = (k, i) => Math.min(...[-0.5, -0.25, 0, 0.25, 0.5].map((s) => {
+      const j = (i + Math.sign(s) + n) % n, [a, b] = way[i].map((v, k) => v * (1 - Math.abs(s)) + way[j][k] * Math.abs(s)), l = Math.hypot(a, b)
+      return wayOut(shell, point(0, 0, depth(RINGS[k][0], i)), x.map((v, d) => (v * a + y[d] * b) / l))
+    })) - CLEAR_M[k]
+    const back = wide.map((w, i) => Math.min(w * (opening.perch ? WIDEST_PERCH : WIDEST), room(RINGS.length - 1, i)))
+    rooms.push(+(back.reduce((s, v) => s + v, 0) / wide.reduce((s, v) => s + v, 0)).toFixed(2))
+    const rings = RINGS.map(([share, shade], k) => Array.from({ length: n }, (_, i) => {
+      const straight = wide[i] + (back[i] - wide[i]) * share, far = Math.min(straight, room(k, i))
+      if (!(far > 0)) throw new Error(`insides: ${file}'s shell leaves no room ${share * deep} m behind its hole at ${at}`)
+      const [a, b] = way[i]
+      return push(point(a * far, b * far, depth(share, i)), x.map((v, d) => -(v * a + y[d] * b)), tile(i % 2, k % 2), shade)
     }))
     for (let k = 1; k < rings.length; k++) for (let i = 0; i < n; i++) {
       const j = (i + 1) % n, [a, b] = [rings[k - 1], rings[k]]
       out.idx.push(a[i], b[j], b[i], a[i], a[j], b[j])
     }
-    const back = rings.at(-1)
-    for (let i = 2; i < n; i++) out.idx.push(back[0], back[i - 1], back[i])
+    const last = rings.at(-1), middle = push(point(0, 0, -deep), z, tile(0, 0), 0)
+    for (let i = 0; i < n; i++) out.idx.push(middle, last[i], last[(i + 1) % n])
+    for (let t = from + 3 * shut; t < out.idx.length; t += 3, shut++) shell.push(solid(...[0, 1, 2].map((k) => game[out.idx[t + k]])))
   }
   writeShaded(dest, { json, bin }, out, { insides: [from, out.idx.length - from] })
-  return { tris: (out.idx.length - from) / 3, scraps: (whole - from) / 3, patch: [u0, v0, u1, v1] }
+  return { tris: (out.idx.length - from) / 3, scraps: (whole - from) / 3, wide: rooms, patch: [u0, v0, u1, v1] }
 }

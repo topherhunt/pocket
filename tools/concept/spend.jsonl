@@ -1811,3 +1811,9 @@
 {"at":"2026-12-30T10:59:21.230Z","manifest":"villages-mirefolk","id":"mirefolk-mounds-village","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
 {"at":"2026-12-30T10:59:23.580Z","manifest":"villages-mirefolk","id":"mirefolk-sloughs-village","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
 {"at":"2026-12-30T10:59:39.260Z","manifest":"villages-mirefolk","id":"mirefolk-shells-village","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-30T11:44:27.306Z","manifest":"villages-mirefolk","id":"mirefolk-husks-hulks","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-30T11:44:27.415Z","manifest":"villages-mirefolk","id":"mirefolk-husks-insects","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-30T11:44:27.995Z","manifest":"villages-mirefolk","id":"mirefolk-husks-waters","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-30T11:45:19.003Z","manifest":"villages-mirefolk","id":"mirefolk-husks-hulks","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-30T11:45:19.143Z","manifest":"villages-mirefolk","id":"mirefolk-husks-waters","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-30T11:45:19.211Z","manifest":"villages-mirefolk","id":"mirefolk-husks-insects","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
